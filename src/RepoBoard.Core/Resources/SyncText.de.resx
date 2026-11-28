@@ -415,6 +415,27 @@
   <data name="Discarded_Both" xml:space="preserve">
     <value>Verworfen – die Änderungen liegen als „{0}“ in der Stash-Liste, die neuen Dateien im Papierkorb</value>
   </data>
+  <data name="Discarded_Restored" xml:space="preserve">
+    <value>Verworfen – die Dateien haben wieder ihren gestagten Stand; was sie hatten, ist der Stand des letzten Commits</value>
+  </data>
+  <data name="Discard_OddName" xml:space="preserve">
+    <value>{0} hat einen Namen, den Windows beim Öffnen ändert (Punkt oder Leerzeichen am Ende) – RepoBoard lässt die Datei in Ruhe; im Terminal entfernen</value>
+  </data>
+  <data name="Discard_Failed" xml:space="preserve">
+    <value>{0} – die gestagten Dateien sind wieder wie vorher</value>
+  </data>
+  <data name="Discard_FailedEntryLeft" xml:space="preserve">
+    <value>{0} – die gestagten Dateien sind wieder wie vorher; der Eintrag „{1}“, den git in der Stash-Liste gelassen hat, enthält die Änderungen</value>
+  </data>
+  <data name="Discard_IndexNotRestored" xml:space="preserve">
+    <value>{0} – auch das Zurücksetzen der gestagten Dateien ist gescheitert: {1}</value>
+  </data>
+  <data name="Stash_IntentToAdd" xml:space="preserve">
+    <value>{0} ist mit „git add -N“ vorgemerkt – so kann git keinen Stash anlegen; die Datei erst stagen oder aus dem Index nehmen</value>
+  </data>
+  <data name="Stash_NothingSaved" xml:space="preserve">
+    <value>git hat nichts in die Stash-Liste gelegt – Änderungen in einem Submodul lassen sich nicht stashen</value>
+  </data>
   <data name="Stash_Conflicts" xml:space="preserve">
     <value>erst die Konflikte lösen – mit Konfliktdateien legt git keinen Stash an</value>
   </data>

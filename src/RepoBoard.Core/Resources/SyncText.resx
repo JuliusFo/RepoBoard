@@ -484,6 +484,32 @@
     <value>Discarded – the changes are kept in the stash list as “{0}”, the new files are in the recycle bin</value>
     <comment>{0} = message of the stash entry</comment>
   </data>
+  <data name="Discarded_Restored" xml:space="preserve">
+    <value>Discarded – the files are back to their staged version; what they held is the last commit’s</value>
+  </data>
+  <data name="Discard_OddName" xml:space="preserve">
+    <value>{0} has a name Windows would change when opening it (a dot or space at the end) – RepoBoard leaves it alone; remove it in a terminal</value>
+    <comment>{0} = path of the new file</comment>
+  </data>
+  <data name="Discard_Failed" xml:space="preserve">
+    <value>{0} – the staged files are back as they were</value>
+    <comment>{0} = git's message</comment>
+  </data>
+  <data name="Discard_FailedEntryLeft" xml:space="preserve">
+    <value>{0} – the staged files are back as they were; the entry “{1}” it left in the stash list holds the changes</value>
+    <comment>{0} = git's message, {1} = message of the stash entry</comment>
+  </data>
+  <data name="Discard_IndexNotRestored" xml:space="preserve">
+    <value>{0} – putting the staged files back failed too: {1}</value>
+    <comment>{0} = git's message, {1} = git's message of the second command</comment>
+  </data>
+  <data name="Stash_IntentToAdd" xml:space="preserve">
+    <value>{0} is marked with “git add -N” – git cannot stash while it is; stage it or unstage it first</value>
+    <comment>{0} = path of the file</comment>
+  </data>
+  <data name="Stash_NothingSaved" xml:space="preserve">
+    <value>git kept nothing in the stash list – changes inside a submodule cannot be stashed</value>
+  </data>
   <data name="Stash_Conflicts" xml:space="preserve">
     <value>resolve the conflicts first – git cannot stash while files are conflicted</value>
   </data>

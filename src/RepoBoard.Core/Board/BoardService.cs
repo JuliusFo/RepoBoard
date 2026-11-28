@@ -1182,6 +1182,13 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
                 return (GitResult.Failed(TextFormat.Format(SyncText.Discard_NotInRepo, path)), null);
             }
 
+            // Windows drops a dot or space at the end of a name when it opens one: "foo." would send "foo" beside it to the
+            // recycle bin (code review WP-06). Only a path that stays exactly as git wrote it goes there.
+            if (!string.Equals(file, Path.Combine(root, path.Replace('/', Path.DirectorySeparatorChar)), StringComparison.Ordinal))
+            {
+                return (GitResult.Failed(TextFormat.Format(SyncText.Discard_OddName, path)), null);
+            }
+
             full.Add(file);
         }
 
@@ -1193,26 +1200,76 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
         string? message = null;
         if (tracked.Count > 0)
         {
-            message = TextFormat.Format(SyncText.Discard_StashMessage, TextCut.Cut(string.Join(", ", tracked), 120));
-            var stashed = await git.DiscardIntoStashAsync(repo.Path, message, tracked, c);
-            if (!stashed.Success)
+            var (failed, stashedAs) = await DiscardTrackedAsync(repo, tracked, c);
+            if (failed is not null)
             {
-                return (stashed, null);
+                return (failed, null);
             }
+
+            message = stashedAs;
         }
 
-        if (full.Count > 0 && await recycleBin!.RecycleAsync(full, c) is { } failed)
+        if (full.Count > 0 && await recycleBin!.RecycleAsync(full, c) is { } recycleFailed)
         {
             var text = message is null
-                ? TextFormat.Format(SyncText.Discard_RecycleFailed, failed)
-                : TextFormat.Format(SyncText.Discard_RecycleFailedAfterStash, failed, message);
+                ? TextFormat.Format(SyncText.Discard_RecycleFailed, recycleFailed)
+                : TextFormat.Format(SyncText.Discard_RecycleFailedAfterStash, recycleFailed, message);
             return (GitResult.Failed(text), null);
         }
 
-        var done = message is null ? SyncText.Discarded_Recycled
-            : full.Count == 0 ? TextFormat.Format(SyncText.Discarded_Stashed, message)
-            : TextFormat.Format(SyncText.Discarded_Both, message);
+        var done = message is not null
+            ? full.Count == 0 ? TextFormat.Format(SyncText.Discarded_Stashed, message) : TextFormat.Format(SyncText.Discarded_Both, message)
+            : full.Count > 0 ? SyncText.Discarded_Recycled
+            : SyncText.Discarded_Restored;
         return (new GitResult(0, "", ""), Info(done));
+    }
+
+    /// <summary>
+    /// Puts the tracked files back to their staged version; returns the message of the stash entry that keeps their changes
+    /// (null if none was needed) or the failure. A file whose worktree content is HEAD's goes back from the index without an
+    /// entry – <c>stash push</c> would find nothing to put back and fail halfway; what it loses is in the last commit. The
+    /// others go into one entry. git changes the index before it puts the files back: if it fails after that, the index goes
+    /// back to how it was (code review WP-06).
+    /// </summary>
+    private async Task<(GitResult? Failed, string? Message)> DiscardTrackedAsync(RepoState repo, IReadOnlyList<string> tracked,
+        CancellationToken c)
+    {
+        if (await git.ChangedFromHeadAsync(repo.Path, c) is not { } changed || await git.IndexTreeAsync(repo.Path, c) is not { } index)
+        {
+            return (GitResult.Failed(SyncText.Pick_Unknown), null);
+        }
+
+        var top = await git.StashTopAsync(repo.Path, c);
+        List<string> restore = [.. tracked.Where(f => !changed.Contains(f))];
+        List<string> stash = [.. tracked.Where(changed.Contains)];
+        if (restore.Count > 0 && await git.RestoreFromIndexAsync(repo.Path, restore, c) is { Success: false } restoreFailed)
+        {
+            return (restoreFailed, null);
+        }
+
+        if (stash.Count == 0)
+        {
+            return (null, null);
+        }
+
+        var message = TextFormat.Format(SyncText.Discard_StashMessage, TextCut.Cut(string.Join(", ", stash), 120));
+        var stashed = await git.DiscardIntoStashAsync(repo.Path, message, stash, c);
+        // CancellationToken.None from here: a click elsewhere must not stop the index going back.
+        var saved = await git.StashTopAsync(repo.Path, CancellationToken.None) is { } now && now != top;
+        if (stashed.Success)
+        {
+            return saved ? (null, message) : (GitResult.Failed(SyncText.Stash_NothingSaved), null);
+        }
+
+        if (await git.IndexTreeAsync(repo.Path, CancellationToken.None) is { } after && after == index)
+        {
+            return (saved ? GitResult.Failed(TextFormat.Format(SyncText.Discard_FailedEntryLeft, stashed.Message, message)) : stashed, null);
+        }
+
+        var back = await git.ReadIndexTreeAsync(repo.Path, index, CancellationToken.None);
+        return (GitResult.Failed(!back.Success ? TextFormat.Format(SyncText.Discard_IndexNotRestored, stashed.Message, back.Message)
+            : saved ? TextFormat.Format(SyncText.Discard_FailedEntryLeft, stashed.Message, message)
+            : TextFormat.Format(SyncText.Discard_Failed, stashed.Message)), null);
     }
 
     /// <summary>
@@ -1235,9 +1292,18 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
                     return GitResult.Failed(SyncText.Pick_Unknown);
                 }
 
-                return StashCheck.Create(status, GitClient.OperationIn(gitDir), includeUntracked) is { } blocked
-                    ? GitResult.Failed(blocked)
-                    : await git.StashAsync(repo.Path, text, includeUntracked, c);
+                if (StashCheck.Create(status, GitClient.OperationIn(gitDir), includeUntracked) is { } blocked)
+                {
+                    return GitResult.Failed(blocked);
+                }
+
+                // git succeeds without saving anything when nothing it can keep changed (a submodule's files): compared by
+                // the top of the list, not trusted from the exit code (code review WP-06).
+                var top = await git.StashTopAsync(repo.Path, c);
+                var stashed = await git.StashAsync(repo.Path, text, includeUntracked, c);
+                return !stashed.Success || await git.StashTopAsync(repo.Path, CancellationToken.None) is { } now && now != top
+                    ? stashed
+                    : GitResult.Failed(SyncText.Stash_NothingSaved);
             },
             () => Info(text.Length == 0 ? SyncText.Stashed : TextFormat.Format(SyncText.StashedAs, text)), ct);
     }
@@ -1269,6 +1335,17 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
                 if ((await FindStashAsync(repo, entry.Id, c)).Failed is { } gone)
                 {
                     return gone;
+                }
+
+                // git overwrites an ignored file where the entry brings one, as revert and merge do (code review WP-06).
+                if (await git.StashFilesAsync(repo.Path, entry.Id, c) is not { } files)
+                {
+                    return GitResult.Failed(SyncText.Pick_Unknown);
+                }
+
+                if (await IgnoredInTheWayAsync(repo, files, c) is { } ignored)
+                {
+                    return ignored;
                 }
 
                 var applied = await git.ApplyStashAsync(repo.Path, entry.Id, c);

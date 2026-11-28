@@ -94,6 +94,97 @@ public sealed class StashTests : IDisposable
         Assert.Equal(["a.txt"], await _board.StashFilesAsync(repo, Assert.Single(repo.Details!.Stashes), Ct));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_file_whose_content_is_heads_goes_back_from_the_index_without_losing_the_staged_version(bool withChangedFile)
+    {
+        // Staged and changed back to HEAD's content, added and deleted: "stash push" alone found nothing to put back, failed
+        // after it had staged them, and the staged version was gone (code review WP-06, reproduced).
+        GitSandbox.Commit(_git.Mine, "b.txt", "b");
+        File.WriteAllText(Mine("a.txt"), "staged");
+        File.WriteAllText(Mine("n.txt"), "new staged");
+        GitSandbox.Git(_git.Mine, "add", "a.txt", "n.txt");
+        File.WriteAllText(Mine("a.txt"), "one"); // HEAD's content (GitSandbox commits "a.txt" with "one")
+        File.Delete(Mine("n.txt"));
+        string[] files = withChangedFile ? ["a.txt", "n.txt", "b.txt"] : ["a.txt", "n.txt"];
+        if (withChangedFile)
+        {
+            File.WriteAllText(Mine("b.txt"), "b changed");
+        }
+
+        var repo = await OpenMineAsync();
+
+        Assert.True(await _board.DiscardChangesAsync(repo, files, Ct), repo.Error);
+
+        Assert.Equal("staged", Read("a.txt"));
+        Assert.Equal("new staged", Read("n.txt"));
+        Assert.Equal(["a.txt", "n.txt"], GitSandbox.Git(_git.Mine, "diff", "--cached", "--name-only").Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        Assert.Equal("b", Read("b.txt"));
+        if (withChangedFile)
+        {
+            // Only the file that held something of its own is discarded into the entry.
+            var message = Assert.Single(repo.Details!.Stashes).Message;
+            Assert.EndsWith(TextFormat.Format(SyncText.Discard_StashMessage, "b.txt"), message, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Empty(StashList());
+            Assert.Contains(_board.Activity.Entries, e => e.Text == SyncText.Discarded_Restored);
+        }
+    }
+
+    [Fact]
+    public async Task Discard_works_with_the_users_apply_whitespace_error()
+    {
+        // git puts the files back with "apply -R": HEAD's trailing space counted as an error and the staged version was lost
+        // (code review WP-06, reproduced).
+        GitSandbox.Git(_git.Mine, "config", "apply.whitespace", "error");
+        GitSandbox.Commit(_git.Mine, "w.txt", "x  \n");
+        File.WriteAllText(Mine("w.txt"), "y\n");
+        var repo = await OpenMineAsync();
+
+        Assert.True(await _board.DiscardChangesAsync(repo, ["w.txt"], Ct), repo.Error);
+
+        Assert.Equal("x  \n", Read("w.txt"));
+        Assert.Single(repo.Details!.Stashes);
+    }
+
+    [Fact]
+    public async Task Discard_leaves_a_new_file_alone_whose_name_windows_would_change()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows drops a dot at the end of a name.");
+        File.WriteAllText(@"\\?\" + Mine("foo."), "dot");
+        File.WriteAllText(Mine("foo"), "beside");
+        var repo = await OpenMineAsync();
+
+        // "foo." became "foo" on the way to the recycle bin (code review WP-06, reproduced with GetFullPath).
+        Assert.False(await _board.DiscardChangesAsync(repo, ["foo."], Ct));
+
+        Assert.Contains(TextFormat.Format(SyncText.Discard_OddName, "foo."), repo.Error, StringComparison.Ordinal);
+        Assert.Equal("beside", Read("foo"));
+        Assert.Empty(_bin.Recycled);
+    }
+
+    [Fact]
+    public async Task Apply_refuses_to_overwrite_an_ignored_file()
+    {
+        File.WriteAllText(Mine("gen.txt"), "stashed");
+        GitSandbox.Git(_git.Mine, "add", "gen.txt");
+        var repo = await OpenMineAsync();
+        Assert.True(await _board.StashAsync(repo, "gen", includeUntracked: false, Ct), repo.Error);
+        File.AppendAllText(Path.Combine(_git.Mine, ".git", "info", "exclude"), "gen.txt\n");
+        File.WriteAllText(Mine("gen.txt"), "mine, ignored");
+        await _board.RefreshAsync(repo, Ct);
+
+        // git would overwrite it without a word (code review WP-06; checked without the board's check).
+        Assert.False(await _board.ApplyStashAsync(repo, repo.Details!.Stashes[0], pop: true, Ct));
+
+        Assert.Contains(TextFormat.Format(SyncText.Pick_Ignored, "gen.txt"), repo.Error, StringComparison.Ordinal);
+        Assert.Equal("mine, ignored", Read("gen.txt"));
+        Assert.Single(repo.Details!.Stashes);
+    }
+
     [Fact]
     public async Task Discard_refuses_when_a_file_changed_since_the_question()
     {

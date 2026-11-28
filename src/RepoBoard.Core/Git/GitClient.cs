@@ -794,9 +794,54 @@ public sealed class GitClient(GitRunner runner)
     public Task<GitResult> DiscardIntoStashAsync(string repo, string message, IReadOnlyList<string> paths, CancellationToken ct) =>
         paths.Count == 0
             ? Task.FromResult(GitResult.Failed(SyncText.Discard_Nothing))
-            // The longer limit: ended halfway, the files are half put back (as an abort, review WP-07).
-            : runner.RunAsync(repo, ["stash", "push", "--keep-index", "--quiet", "-m", message, "--pathspec-from-file=-", "--pathspec-file-nul"],
-                GitCallMode.Interactive, GitRunner.CommitTimeout, string.Concat(paths.Select(p => ":(literal)" + p + "\0")), ct);
+            // The longer limit: ended halfway, the files are half put back (as an abort, review WP-07). git puts the files back
+            // with "apply -R" after it saved the entry and staged them: the user's apply.whitespace=error made that fail with
+            // the staged version gone from the index (code review WP-06).
+            : runner.RunAsync(repo, ["-c", "apply.whitespace=nowarn", "stash", "push", "--keep-index", "--quiet", "-m", message,
+                    "--pathspec-from-file=-", "--pathspec-file-nul"],
+                GitCallMode.Interactive, GitRunner.CommitTimeout, LiteralPathspecFile(paths), ct);
+
+    /// <summary>
+    /// The tracked files whose worktree content differs from HEAD's (after git's filters); null if git fails. A file staged
+    /// and then changed back to HEAD's content, or added and then deleted, is not among them: <c>stash push</c> cannot discard
+    /// such a file alone – it finds nothing to put back and fails after it changed the index (code review WP-06).
+    /// </summary>
+    public async Task<IReadOnlySet<string>?> ChangedFromHeadAsync(string repo, CancellationToken ct)
+    {
+        var result = await Local(repo, ct, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", "HEAD", "--");
+        return result.Success ? result.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal) : null;
+    }
+
+    /// <summary>
+    /// Puts the tracked files <paramref name="paths"/> back to their staged version (ADR 0016) – only for files whose worktree
+    /// content is HEAD's (not in <see cref="ChangedFromHeadAsync"/>): what they lose is in the last commit, so no stash entry
+    /// is needed. The caller checks that right before.
+    /// </summary>
+    public Task<GitResult> RestoreFromIndexAsync(string repo, IReadOnlyList<string> paths, CancellationToken ct) =>
+        paths.Count == 0
+            ? Task.FromResult(GitResult.Failed(SyncText.Discard_Nothing))
+            : runner.RunAsync(repo, ["restore", "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"],
+                GitCallMode.Interactive, GitRunner.CommitTimeout, LiteralPathspecFile(paths), ct);
+
+    /// <summary>The index as a tree, to put it back if a discard fails halfway; null if git cannot write it.</summary>
+    public async Task<string?> IndexTreeAsync(string repo, CancellationToken ct)
+    {
+        var result = await Local(repo, ct, "write-tree");
+        var tree = result.Output.Trim();
+        return result.Success && IsCommitId(tree) ? tree : null;
+    }
+
+    /// <summary>Puts the index back to <paramref name="tree"/> (from <see cref="IndexTreeAsync"/>); the files stay as they are.</summary>
+    public Task<GitResult> ReadIndexTreeAsync(string repo, string tree, CancellationToken ct) =>
+        IsCommitId(tree)
+            ? Local(repo, ct, "read-tree", tree)
+            : Task.FromResult(GitResult.Failed(TextFormat.Format(SyncText.InvalidCommit, tree)));
+
+    /// <summary>The newest stash entry (<c>refs/stash</c>); null without a stash.</summary>
+    public Task<string?> StashTopAsync(string repo, CancellationToken ct) => CommitOfAsync(repo, "refs/stash", ct);
+
+    /// <summary>Paths for <c>--pathspec-from-file=- --pathspec-file-nul</c>, each as <c>:(literal)</c> (see <see cref="LiteralPaths"/>).</summary>
+    private static string LiteralPathspecFile(IReadOnlyList<string> paths) => string.Concat(paths.Select(p => ":(literal)" + p + "\0"));
 
     /// <summary>
     /// Stashes every change (<paramref name="includeUntracked"/>: new files too, which git then removes from the worktree);
