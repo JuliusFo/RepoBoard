@@ -827,13 +827,13 @@ Log: {1}</value>
     <comment>{0} = number of files</comment>
   </data>
   <data name="Discard_TextStash" xml:space="preserve">
-    <value>The files go back to their staged version, or the last commit’s. Their changes are kept in the stash list – “Apply” there brings them back.</value>
+    <value>The files go back to their staged version, or the last commit’s. Their changes are kept in the stash list – “Apply” there brings them back. A file that holds the last commit’s content again needs no entry.</value>
   </data>
   <data name="Discard_TextRecycle" xml:space="preserve">
     <value>The new files go to the recycle bin.</value>
   </data>
   <data name="Discard_TextBoth" xml:space="preserve">
-    <value>Changed files go back to their staged version, or the last commit’s; their changes are kept in the stash list, where “Apply” brings them back. New files go to the recycle bin.</value>
+    <value>Changed files go back to their staged version, or the last commit’s; their changes are kept in the stash list, where “Apply” brings them back (a file that holds the last commit’s content again needs no entry). New files go to the recycle bin.</value>
   </data>
   <data name="Discard_Confirm" xml:space="preserve">
     <value>Discard</value>

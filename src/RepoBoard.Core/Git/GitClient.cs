@@ -808,7 +808,10 @@ public sealed class GitClient(GitRunner runner)
     /// </summary>
     public async Task<IReadOnlySet<string>?> ChangedFromHeadAsync(string repo, CancellationToken ct)
     {
-        var result = await Local(repo, ct, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", "HEAD", "--");
+        // autoRefreshIndex: with the user's "false", git listed a file whose timestamp alone changed, and the stash then
+        // failed on it (second review pass WP-06).
+        var result = await Local(repo, ct, "-c", "diff.autoRefreshIndex=true", "diff", "--name-only", "-z", "--no-renames",
+            "--no-ext-diff", "--no-textconv", "HEAD", "--");
         return result.Success ? result.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal) : null;
     }
 
@@ -831,10 +834,14 @@ public sealed class GitClient(GitRunner runner)
         return result.Success && IsCommitId(tree) ? tree : null;
     }
 
-    /// <summary>Puts the index back to <paramref name="tree"/> (from <see cref="IndexTreeAsync"/>); the files stay as they are.</summary>
+    /// <summary>
+    /// Puts the index back to <paramref name="tree"/> (from <see cref="IndexTreeAsync"/>); the files stay as they are. With
+    /// <c>-m</c>, git keeps the skip-worktree and assume-unchanged flags of the entries: a plain <c>read-tree</c> dropped them,
+    /// and a sparse checkout showed every file outside the cone as deleted (second review pass WP-06).
+    /// </summary>
     public Task<GitResult> ReadIndexTreeAsync(string repo, string tree, CancellationToken ct) =>
         IsCommitId(tree)
-            ? Local(repo, ct, "read-tree", tree)
+            ? Local(repo, ct, "read-tree", "-m", tree)
             : Task.FromResult(GitResult.Failed(TextFormat.Format(SyncText.InvalidCommit, tree)));
 
     /// <summary>The newest stash entry (<c>refs/stash</c>); null without a stash.</summary>

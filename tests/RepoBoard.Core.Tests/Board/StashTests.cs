@@ -95,22 +95,37 @@ public sealed class StashTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_file_whose_content_is_heads_goes_back_from_the_index_without_losing_the_staged_version(bool withChangedFile)
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)] // the note names both (second review pass WP-06)
+    [InlineData(false, false, true)] // git listed a.txt as changed without autoRefreshIndex (second review pass WP-06)
+    public async Task A_file_whose_content_is_heads_goes_back_from_the_index_without_losing_the_staged_version(bool withChangedFile,
+        bool withNewFile, bool autoRefreshOff)
     {
         // Staged and changed back to HEAD's content, added and deleted: "stash push" alone found nothing to put back, failed
         // after it had staged them, and the staged version was gone (code review WP-06, reproduced).
+        if (autoRefreshOff)
+        {
+            GitSandbox.Git(_git.Mine, "config", "diff.autoRefreshIndex", "false");
+        }
+
         GitSandbox.Commit(_git.Mine, "b.txt", "b");
         File.WriteAllText(Mine("a.txt"), "staged");
         File.WriteAllText(Mine("n.txt"), "new staged");
         GitSandbox.Git(_git.Mine, "add", "a.txt", "n.txt");
         File.WriteAllText(Mine("a.txt"), "one"); // HEAD's content (GitSandbox commits "a.txt" with "one")
         File.Delete(Mine("n.txt"));
-        string[] files = withChangedFile ? ["a.txt", "n.txt", "b.txt"] : ["a.txt", "n.txt"];
+        List<string> files = ["a.txt", "n.txt"];
         if (withChangedFile)
         {
             File.WriteAllText(Mine("b.txt"), "b changed");
+            files.Add("b.txt");
+        }
+
+        if (withNewFile)
+        {
+            File.WriteAllText(Mine("c.txt"), "new");
+            files.Add("c.txt");
         }
 
         var repo = await OpenMineAsync();
@@ -130,8 +145,68 @@ public sealed class StashTests : IDisposable
         else
         {
             Assert.Empty(StashList());
-            Assert.Contains(_board.Activity.Entries, e => e.Text == SyncText.Discarded_Restored);
+            var note = withNewFile ? SyncText.Discarded_RestoredAndRecycled : SyncText.Discarded_Restored;
+            Assert.Contains(_board.Activity.Entries, e => e.Text == note);
         }
+    }
+
+    /// <summary>
+    /// git changes the index before it puts the files back: failing after that, the index goes back – with the flags of its
+    /// entries, or a sparse checkout shows every file outside the cone as deleted (second review pass WP-06).
+    /// </summary>
+    [Fact]
+    public async Task A_stash_that_fails_halfway_puts_the_index_back_with_its_flags()
+    {
+        GitSandbox.Commit(_git.Mine, "b.txt", "b");
+        GitSandbox.Commit(_git.Mine, "s.txt", "skipped");
+        GitSandbox.Git(_git.Mine, "update-index", "--skip-worktree", "s.txt");
+        File.WriteAllText(Mine("b.txt"), "b changed");
+        // Stages what changed, as "stash push" does first, and then fails.
+        var board = new BoardService(new GitClient(new StashPushGit(repo => { GitSandbox.Git(repo, "add", "-u"); return false; })),
+            new ConfigStore(Path.Combine(_git.Root, "config.json"), _time), _time, recycleBin: _bin);
+        var repo = await OpenAsync(board, _git.Mine, Ct);
+
+        Assert.False(await board.DiscardChangesAsync(repo, ["b.txt"], Ct));
+
+        Assert.Contains(TextFormat.Format(SyncText.Discard_Failed, "stash push failed"), repo.Error, StringComparison.Ordinal);
+        Assert.Equal("", GitSandbox.Git(_git.Mine, "diff", "--cached", "--name-only").Trim());
+        Assert.Equal("b changed", Read("b.txt"));
+        Assert.StartsWith("S ", GitSandbox.Git(_git.Mine, "ls-files", "-v", "s.txt"), StringComparison.Ordinal);
+    }
+
+    /// <summary>git can succeed and save nothing: the top of the list decides, not the exit code (code review WP-06).</summary>
+    [Fact]
+    public async Task A_stash_that_saves_nothing_is_not_reported_as_done()
+    {
+        File.WriteAllText(Mine("a.txt"), "changed");
+        var board = new BoardService(new GitClient(new StashPushGit(_ => true)),
+            new ConfigStore(Path.Combine(_git.Root, "config.json"), _time), _time, recycleBin: _bin);
+        var repo = await OpenAsync(board, _git.Mine, Ct);
+
+        Assert.False(await board.StashAsync(repo, "wip", includeUntracked: false, Ct));
+        Assert.Contains(SyncText.Stash_NothingSaved, repo.Error, StringComparison.Ordinal);
+
+        Assert.False(await board.DiscardChangesAsync(repo, ["a.txt"], Ct));
+        Assert.Contains(SyncText.Stash_NothingSaved, repo.Error, StringComparison.Ordinal);
+        Assert.Equal("changed", Read("a.txt"));
+        Assert.Empty(StashList());
+    }
+
+    /// <summary>A submodule's own changes stay in the submodule: neither offered to discard nor "nothing to stash" (code review WP-06).</summary>
+    [Fact]
+    public async Task A_changed_submodule_is_not_discarded_and_stash_says_why()
+    {
+        GitSandbox.Git(_git.Mine, "-c", "protocol.file.allow=always", "submodule", "add", _git.Remote, "lib");
+        GitSandbox.Git(_git.Mine, "commit", "-m", "submodule");
+        File.WriteAllText(Path.Combine(_git.Mine, "lib", "a.txt"), "changed in the submodule");
+        var repo = await OpenMineAsync();
+
+        var lib = Assert.Single(repo.Status!.Changes);
+        Assert.True(lib.Submodule);
+        Assert.False(StashCheck.CanDiscard(lib));
+        Assert.False(await _board.StashAsync(repo, "", includeUntracked: true, Ct));
+        Assert.Contains(SyncText.Stash_OnlySubmodule, repo.Error, StringComparison.Ordinal);
+        Assert.Empty(StashList());
     }
 
     [Fact]
@@ -291,6 +366,19 @@ public sealed class StashTests : IDisposable
     }
 
     public void Dispose() => _git.Dispose();
+
+    /// <summary>Runs git, but "stash push" only calls <paramref name="push"/>: true is git's success, false its failure.</summary>
+    private sealed class StashPushGit(Func<string, bool> push) : GitRunner
+    {
+        public override Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> args, GitCallMode mode, TimeSpan timeout,
+            string? input, CancellationToken cancellationToken)
+        {
+            var at = args.ToList().IndexOf("stash");
+            return at >= 0 && at + 1 < args.Count && args[at + 1] == "push"
+                ? Task.FromResult(push(workingDirectory) ? new GitResult(0, "", "") : new GitResult(1, "", "stash push failed"))
+                : base.RunAsync(workingDirectory, args, mode, timeout, input, cancellationToken);
+        }
+    }
 
     /// <summary>Moves the files into a folder of the test, as the system's recycle bin would keep them.</summary>
     private sealed class FakeRecycleBin(string folder) : IRecycleBin

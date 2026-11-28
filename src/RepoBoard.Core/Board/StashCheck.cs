@@ -47,6 +47,7 @@ public static class StashCheck
             : tracked ? null
             : includeUntracked && untracked ? null
             : untracked ? SyncText.Stash_OnlyNew
+            : status.Changes.Any(c => c.Submodule) ? SyncText.Stash_OnlySubmodule // not "no changes" (second review pass WP-06)
             : SyncText.Stash_Nothing;
     }
 

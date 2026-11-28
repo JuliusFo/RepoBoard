@@ -48,7 +48,7 @@ public sealed class StashCheckTests
         { Status(false, Changed, IntentToAdd), null, false, TextFormat.Format(SyncText.Stash_IntentToAdd, "i.txt") },
         // git would succeed and save nothing: a repository of its own is no new file, a submodule's files are not kept.
         { Status(false, Nested), null, true, SyncText.Stash_Nothing },
-        { Status(false, Submodule), null, false, SyncText.Stash_Nothing },
+        { Status(false, Submodule), null, false, SyncText.Stash_OnlySubmodule }, // not "no changes" (second review pass WP-06)
         { Status(false, Submodule with { Index = 'M', WorkTree = '.' }), null, false, null }, // a staged commit of it is kept
     };
 

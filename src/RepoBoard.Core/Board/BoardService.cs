@@ -1219,8 +1219,9 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
 
         var done = message is not null
             ? full.Count == 0 ? TextFormat.Format(SyncText.Discarded_Stashed, message) : TextFormat.Format(SyncText.Discarded_Both, message)
-            : full.Count > 0 ? SyncText.Discarded_Recycled
-            : SyncText.Discarded_Restored;
+            : full.Count == 0 ? SyncText.Discarded_Restored
+            : tracked.Count > 0 ? SyncText.Discarded_RestoredAndRecycled // tracked ones went back from the index (second review pass WP-06)
+            : SyncText.Discarded_Recycled;
         return (new GitResult(0, "", ""), Info(done));
     }
 

@@ -733,13 +733,13 @@ Log: {1}</value>
     <value>Änderungen an {0} Dateien verwerfen?</value>
   </data>
   <data name="Discard_TextStash" xml:space="preserve">
-    <value>Die Dateien gehen auf ihren gestagten Stand zurück, sonst auf den des letzten Commits. Ihre Änderungen bleiben in der Stash-Liste – „Anwenden“ dort holt sie zurück.</value>
+    <value>Die Dateien gehen auf ihren gestagten Stand zurück, sonst auf den des letzten Commits. Ihre Änderungen bleiben in der Stash-Liste – „Anwenden“ dort holt sie zurück. Eine Datei, die wieder den Stand des letzten Commits hat, braucht keinen Eintrag.</value>
   </data>
   <data name="Discard_TextRecycle" xml:space="preserve">
     <value>Die neuen Dateien kommen in den Papierkorb.</value>
   </data>
   <data name="Discard_TextBoth" xml:space="preserve">
-    <value>Geänderte Dateien gehen auf ihren gestagten Stand zurück, sonst auf den des letzten Commits; ihre Änderungen bleiben in der Stash-Liste, wo „Anwenden“ sie zurückholt. Neue Dateien kommen in den Papierkorb.</value>
+    <value>Geänderte Dateien gehen auf ihren gestagten Stand zurück, sonst auf den des letzten Commits; ihre Änderungen bleiben in der Stash-Liste, wo „Anwenden“ sie zurückholt (eine Datei, die wieder den Stand des letzten Commits hat, braucht keinen Eintrag). Neue Dateien kommen in den Papierkorb.</value>
   </data>
   <data name="Discard_Confirm" xml:space="preserve">
     <value>Verwerfen</value>

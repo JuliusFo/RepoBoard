@@ -418,6 +418,9 @@
   <data name="Discarded_Restored" xml:space="preserve">
     <value>Verworfen – die Dateien haben wieder ihren gestagten Stand; was sie hatten, ist der Stand des letzten Commits</value>
   </data>
+  <data name="Discarded_RestoredAndRecycled" xml:space="preserve">
+    <value>Verworfen – die Dateien haben wieder ihren gestagten Stand, die neuen Dateien liegen im Papierkorb</value>
+  </data>
   <data name="Discard_OddName" xml:space="preserve">
     <value>{0} hat einen Namen, den Windows beim Öffnen ändert (Punkt oder Leerzeichen am Ende) – RepoBoard lässt die Datei in Ruhe; im Terminal entfernen</value>
   </data>
@@ -441,6 +444,9 @@
   </data>
   <data name="Stash_OnlyNew" xml:space="preserve">
     <value>nur neue Dateien – „Mit neuen Dateien“ ankreuzen, um sie zu stashen</value>
+  </data>
+  <data name="Stash_OnlySubmodule" xml:space="preserve">
+    <value>nur ein Submodul geändert – seine Änderungen liegen im Submodul; dort stashen</value>
   </data>
   <data name="Stash_Nothing" xml:space="preserve">
     <value>keine Änderungen zum Stashen</value>

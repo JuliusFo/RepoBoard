@@ -30,9 +30,7 @@ internal sealed class ShellRecycleBin : IRecycleBin
             return null;
         }
 
-        var owner = Application.Current is { } app
-            ? await app.Dispatcher.InvokeAsync(() => app.MainWindow is { } window ? new WindowInteropHelper(window).Handle : IntPtr.Zero)
-            : IntPtr.Zero;
+        var owner = await OwnerAsync();
         var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
@@ -52,6 +50,25 @@ internal sealed class ShellRecycleBin : IRecycleBin
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         return await done.Task;
+    }
+
+    /// <summary>
+    /// The main window's handle, or none: the window is only the owner of Windows' question. A dispatcher that is shutting
+    /// down throws when awaited – that must not fail the discard after the stash entry is written, whose message the
+    /// failure text would lose (second review pass WP-06).
+    /// </summary>
+    private static async Task<IntPtr> OwnerAsync()
+    {
+        try
+        {
+            return Application.Current is { } app
+                ? await app.Dispatcher.InvokeAsync(() => app.MainWindow is { } window ? new WindowInteropHelper(window).Handle : IntPtr.Zero)
+                : IntPtr.Zero;
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException)
+        {
+            return IntPtr.Zero;
+        }
     }
 
     private static string? Recycle(IReadOnlyList<string> files, IntPtr owner)

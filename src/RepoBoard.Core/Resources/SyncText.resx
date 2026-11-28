@@ -487,6 +487,9 @@
   <data name="Discarded_Restored" xml:space="preserve">
     <value>Discarded – the files are back to their staged version; what they held is the last commit’s</value>
   </data>
+  <data name="Discarded_RestoredAndRecycled" xml:space="preserve">
+    <value>Discarded – the files are back to their staged version, the new files are in the recycle bin</value>
+  </data>
   <data name="Discard_OddName" xml:space="preserve">
     <value>{0} has a name Windows would change when opening it (a dot or space at the end) – RepoBoard leaves it alone; remove it in a terminal</value>
     <comment>{0} = path of the new file</comment>
@@ -515,6 +518,9 @@
   </data>
   <data name="Stash_OnlyNew" xml:space="preserve">
     <value>only new files changed – tick “With new files” to stash them</value>
+  </data>
+  <data name="Stash_OnlySubmodule" xml:space="preserve">
+    <value>only a submodule changed – its changes stay in the submodule; stash there</value>
   </data>
   <data name="Stash_Nothing" xml:space="preserve">
     <value>no changes to stash</value>
