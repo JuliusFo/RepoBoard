@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
 using RepoBoard.Core.IO;
 using RepoBoard.Core.Resources;
 
@@ -9,7 +11,8 @@ namespace RepoBoard.App.Services;
 /// can be restored from there. No confirmation, no progress or error window – RepoBoard asked already and reports failures
 /// itself – but <c>FOF_WANTNUKEWARNING</c>: where a file cannot be recycled (a network share, a drive without a recycle
 /// bin) Windows asks before it deletes it for good. On a thread of its own in a single-threaded apartment, as the shell
-/// expects; never on the UI thread.
+/// expects; never on the UI thread. The main window owns Windows' question, so it comes up in front of RepoBoard instead of
+/// behind it while the repository's gate waits (code review WP-06).
 /// </summary>
 internal sealed class ShellRecycleBin : IRecycleBin
 {
@@ -20,19 +23,22 @@ internal sealed class ShellRecycleBin : IRecycleBin
     private const ushort FOF_NOERRORUI = 0x0400;
     private const ushort FOF_WANTNUKEWARNING = 0x4000;
 
-    public Task<string?> RecycleAsync(IReadOnlyList<string> files, CancellationToken ct)
+    public async Task<string?> RecycleAsync(IReadOnlyList<string> files, CancellationToken ct)
     {
         if (files.Count == 0)
         {
-            return Task.FromResult<string?>(null);
+            return null;
         }
 
+        var owner = Application.Current is { } app
+            ? await app.Dispatcher.InvokeAsync(() => app.MainWindow is { } window ? new WindowInteropHelper(window).Handle : IntPtr.Zero)
+            : IntPtr.Zero;
         var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
             try
             {
-                done.SetResult(Recycle(files));
+                done.SetResult(Recycle(files, owner));
             }
             catch (Exception ex)
             {
@@ -45,13 +51,14 @@ internal sealed class ShellRecycleBin : IRecycleBin
         };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        return done.Task;
+        return await done.Task;
     }
 
-    private static string? Recycle(IReadOnlyList<string> files)
+    private static string? Recycle(IReadOnlyList<string> files, IntPtr owner)
     {
         var operation = new ShFileOperation
         {
+            Window = owner,
             Function = FO_DELETE,
             // A list of full paths, each ended by NUL, the list by another.
             From = string.Concat(files.Select(f => f + '\0')) + '\0',
