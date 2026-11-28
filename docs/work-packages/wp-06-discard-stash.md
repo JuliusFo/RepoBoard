@@ -64,3 +64,25 @@ Der Nutzer hat den Plan mit diesen Empfehlungen freigegeben („Ja, so umsetzen�
   - Pop mit einem per CLI committeten Konflikt in `app.txt`: Die Datei steht unter „Konflikte“, der Eintrag bleibt, „Anwenden“/„Pop“ und „Stashen“ sind mit Grund gesperrt.
   - Log: 0 Warnungen und Fehler.
 - Aus dem E2E behoben: Der Tooltip von „Anwenden“/„Pop“ bei offenem Konflikt sprach vom Anlegen eines Stash – jetzt ein eigener Text (`StashApply_Conflicts`).
+
+## Nachtrag: Code-Review (2026-11-28)
+Ein eigener Reviewer-Agent hat den Branch geprüft (Skill `branch-code-review`). Entscheidung des Nutzers: „Alle beheben“.
+1. **S – Verwerfen nicht atomar:** behoben. `stash push --keep-index` speichert den Eintrag und staged die Dateien, bevor es sie zurücksetzt. Haben alle Dateien den Inhalt von HEAD (gestaged und zurückgeändert, `AD`), findet es nichts und scheitert mit verlorenem gestagtem Stand (nachgestellt); ebenso mit `apply.whitespace=error` (nachgestellt). Jetzt gehen Dateien mit dem Inhalt von HEAD ohne Eintrag per `restore --worktree` aus dem Index zurück, der Stash läuft mit `-c apply.whitespace=nowarn`, vorher sichert `write-tree` den Index, und ein Fehler setzt ihn zurück. Tests scheitern ohne die Änderung; das Netz deckt seit dem zweiten Durchgang ein Test mit einem `stash push`, der mittendrin scheitert.
+2. **S – Anwenden/Pop überschreibt ignorierte Dateien:** behoben, Prüfung über `IgnoredInTheWayAsync` wie bei Revert und Merge; Test scheitert ohne sie.
+3. **M – Submodul als verwerfbar angeboten:** behoben. `FileChange.Submodule` aus dem `sub`-Feld; nicht angeboten, zählt beim Anlegen nicht. Verwerfen und Anlegen vergleichen `refs/stash` vor und nach dem Aufruf.
+4. **M – Rückfrage von Windows ohne Besitzerfenster (Verdacht):** nicht nachgestellt (bräuchte ein Netzlaufwerk), auf Wunsch trotzdem eingebaut: das Hauptfenster ist Besitzer. Ungetestet.
+5. **K – `git add -N` sperrt mit kryptischer Meldung:** behoben, eigener Text `Stash_IntentToAdd` (git lehnt jeden Stash ab, nachgestellt).
+6. **K – „Mit neuen Dateien“ bei nur einem verschachtelten Repo:** behoben, zählt nicht als neue Datei.
+7. **K – `foo.` schickte `foo` in den Papierkorb (Verdacht):** nachgestellt (`GetFullPath` streicht den Punkt) und behoben: nur ein Pfad, der nach dem Normalisieren gleich bleibt (`Discard_OddName`); Test nur unter Windows.
+8. **K – Rennen zwischen Suchen und Löschen eines Eintrags (Verdacht):** als Restrisiko in ADR 0016 festgehalten; git löscht nur nach `stash@{n}`.
+9. **K – Löschen-Rückfrage ohne lesbare Dateien:** behoben, eigener Text in Rückfrage und aufgeklappter Liste.
+- Regeln: `git.md` (Ablauf von `stash push --keep-index`, `stash apply` bei ignorierten Dateien, Submodul und `add -N`), `board.md` (Punkt am Namensende).
+
+### Zweiter Durchgang
+Derselbe Reviewer hat die Fix-Commits geprüft: jeder Fix deckt seinen Befund. Fünf neue kleine Punkte; Entscheidung des Nutzers: „Alle beheben“.
+1. **K – Netz verlor die Flags des Index:** behoben. `read-tree <baum>` löschte skip-worktree und assume-unchanged (ein Sparse-Checkout zeigte danach alles außerhalb des Cones als gelöscht), jetzt `read-tree -m` (nachgestellt). Test mit skip-worktree scheitert ohne `-m`.
+2. **K – `diff.autoRefreshIndex=false`:** behoben. `diff HEAD` nannte eine Datei mit dem Inhalt von HEAD als geändert, der Stash scheiterte (das Netz fing es ab); jetzt `-c diff.autoRefreshIndex=true`. Fall im bestehenden Theory-Test, scheitert ohne.
+3. **K – Texte zum Weg aus dem Index:** behoben. `CLAUDE.md` §2 nennt ihn, die Rückfrage sagt, dass eine Datei mit dem Stand des letzten Commits keinen Eintrag braucht, und die Meldung nennt bei Index und Papierkorb beides (`Discarded_RestoredAndRecycled`, Test scheitert ohne).
+4. **K – fehlende Tests:** ergänzt. `refs/stash`-Vergleich für Anlegen und Verwerfen (git meldet Erfolg, speichert nichts) und ein echtes Submodul (`submodule add`).
+5. **K – Submodul-Grund und Fensterhandle:** behoben. Ist nur ein Submodul geändert, sagt „Stashen“ das (`Stash_OnlySubmodule`) statt „keine Änderungen“. Scheitert die Abfrage des Hauptfensters (Dispatcher beim Beenden), läuft der Papierkorb ohne Besitzer weiter, statt nach dem Stash-Eintrag zu scheitern; nicht nachgestellt, ungetestet (Verdacht).
+- Regeln: `git.md` (`read-tree -m`, `diff.autoRefreshIndex`).
