@@ -791,6 +791,12 @@ Log: {1}</value>
   <data name="Stash_DropText" xml:space="preserve">
     <value>„{0}“ verlässt die Stash-Liste samt seinen Änderungen an diesen Dateien. RepoBoard kann ihn nicht zurückholen.</value>
   </data>
+  <data name="Stash_DropTextNoFiles" xml:space="preserve">
+    <value>„{0}“ verlässt die Stash-Liste samt seinen Änderungen – welche Dateien das sind, konnte git nicht lesen. RepoBoard kann ihn nicht zurückholen.</value>
+  </data>
+  <data name="Stash_FilesUnreadable" xml:space="preserve">
+    <value>git konnte die Dateien dieses Eintrags nicht lesen</value>
+  </data>
   <data name="Stash_DropConfirm" xml:space="preserve">
     <value>Löschen</value>
   </data>

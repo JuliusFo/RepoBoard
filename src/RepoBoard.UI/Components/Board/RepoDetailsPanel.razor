@@ -188,7 +188,11 @@
                         @if (open)
                         {
                             <div class="stash-files">
-                                @if (_stashFiles is null)
+                                @if (_stashFilesFailed)
+                                {
+                                    <span class="muted">@BoardText.Stash_FilesUnreadable</span>
+                                }
+                                else if (_stashFiles is null)
                                 {
                                     <span class="muted">@BoardText.Loading</span>
                                 }
@@ -418,6 +422,7 @@
     private string? _openStash;
 
     private IReadOnlyList<string>? _stashFiles;
+    private bool _stashFilesFailed;
 
     /// <summary>Discard: asks with every file and where its changes go (ADR 0016); the board acts only on files that still have them.</summary>
     private void AskDiscard(IReadOnlyList<FileChange> files) =>
@@ -429,8 +434,9 @@
     private Task AskDrop(StashEntry entry) => GuardAsync(async () =>
     {
         var files = await Board.StashFilesAsync(Repo, entry, default);
-        _question = new Question(QuestionKind.DropStash, BoardText.Stash_DropTitle, TextFormat.Format(BoardText.Stash_DropText, entry.Message),
-            BoardText.Stash_DropConfirm, files, entry.Id, null, entry);
+        // Without its files the question says so instead of "these files" over an empty list (code review WP-06).
+        var text = TextFormat.Format(files is null ? BoardText.Stash_DropTextNoFiles : BoardText.Stash_DropText, entry.Message);
+        _question = new Question(QuestionKind.DropStash, BoardText.Stash_DropTitle, text, BoardText.Stash_DropConfirm, files, entry.Id, null, entry);
     });
 
     private Task StashChanges() => GuardAsync(async () =>
@@ -452,11 +458,13 @@
 
         _openStash = entry.Id;
         _stashFiles = null;
+        _stashFilesFailed = false;
         var files = await Board.StashFilesAsync(Repo, entry, default);
         // Only if it is still the open one: a click on another entry meanwhile wins.
         if (_openStash == entry.Id)
         {
             _stashFiles = files ?? [];
+            _stashFilesFailed = files is null;
         }
     });
 

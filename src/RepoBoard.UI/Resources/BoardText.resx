@@ -887,6 +887,13 @@ Log: {1}</value>
     <value>“{0}” leaves the stash list with its changes to these files. RepoBoard cannot bring it back.</value>
     <comment>{0} = git's subject of the stash entry</comment>
   </data>
+  <data name="Stash_DropTextNoFiles" xml:space="preserve">
+    <value>“{0}” leaves the stash list with its changes – git could not read which files they are. RepoBoard cannot bring it back.</value>
+    <comment>{0} = git's subject of the stash entry</comment>
+  </data>
+  <data name="Stash_FilesUnreadable" xml:space="preserve">
+    <value>git could not read the files of this entry</value>
+  </data>
   <data name="Stash_DropConfirm" xml:space="preserve">
     <value>Drop</value>
   </data>
