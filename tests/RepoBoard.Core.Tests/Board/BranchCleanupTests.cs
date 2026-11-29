@@ -185,6 +185,29 @@ public sealed class BranchCleanupTests : IDisposable
     }
 
     [Fact]
+    public async Task Two_branches_on_the_same_squash_merged_commit_both_go()
+    {
+        Branch("feature");
+        TheyMerge("feature", squash: true);
+        TheyDelete("feature");
+        GitSandbox.Git(_git.Mine, "branch", "--track", "feature-copy", "feature"); // a copy that follows the same, now deleted, upstream
+        GitSandbox.Git(_git.Mine, "config", "branch.feature-copy.remote", "origin");
+        GitSandbox.Git(_git.Mine, "config", "branch.feature-copy.merge", "refs/heads/feature");
+        Fetch();
+        var repo = await AddMineAsync();
+
+        var cleanup = await _board.FindBranchCleanupAsync(repo, Ct);
+        Assert.Equal(["feature", "feature-copy"], cleanup.Candidates.Where(c => c.Ticked).Select(c => c.Name).Order(StringComparer.Ordinal));
+
+        // The first takes the second's other copy, but its changes are in main: no loss, no refusal (code review WP-08).
+        await _board.DeleteBranchesAsync([.. cleanup.Candidates.Where(c => c.Ticked)], Ct);
+
+        Assert.False(Exists("feature"));
+        Assert.False(Exists("feature-copy"));
+        Assert.Null(repo.Error);
+    }
+
+    [Fact]
     public async Task The_checked_out_branch_is_never_deleted()
     {
         Branch("feature");
@@ -197,6 +220,25 @@ public sealed class BranchCleanupTests : IDisposable
         Assert.False(await _board.DeleteBranchAsync(asked with { Block = null }, Ct)); // checked again, whatever was asked
         Assert.True(Exists("feature"));
         Assert.Contains(TextFormat.Format(SyncText.Branch_Block_Current, "feature"), repo.Error);
+    }
+
+    [Fact]
+    public async Task A_branch_a_worktree_is_rebasing_counts_as_checked_out_there()
+    {
+        Branch("feature", "a.txt");
+        GitSandbox.Commit(_git.Theirs, "a.txt", "theirs"); // main changes the same line: the rebase stops at a conflict
+        GitSandbox.Git(_git.Theirs, "push");
+        Fetch();
+        var worktree = Path.Combine(_git.Root, "wt");
+        GitSandbox.Git(_git.Mine, "worktree", "add", worktree, "feature");
+        Assert.False(GitSandbox.TryGit(worktree, "rebase", "origin/main")); // detached in "worktree list" while it runs
+        var repo = await AddMineAsync();
+
+        var asked = await AskAsync(repo, "feature");
+
+        // git would refuse with its own message; the question says why instead (code review WP-08).
+        Assert.Equal(BranchBlock.CheckedOut, asked.Block);
+        Assert.Equal(Path.GetFullPath(worktree), asked.CheckedOutAt);
     }
 
     private static BranchInfo Remote(string name) => new(name, false, true, null, 0, 0, false, null);

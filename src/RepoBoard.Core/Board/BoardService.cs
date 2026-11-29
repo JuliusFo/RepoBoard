@@ -1663,11 +1663,16 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
                 return GitResult.Failed(TextFormat.Format(SyncText.Branch_Moved, confirmed.Name));
             }
 
-            if (now.OnlyHere > confirmed.OnlyHere || (now.LosesCommits && !confirmed.LosesCommits))
+            // Only commits it would lose that the question did not name. More commits only on it alone are no loss when their
+            // changes are in the default branch: a twin on the same squash-merged commit, deleted just before (code review WP-08).
+            if (now.LosesCommits && (!confirmed.LosesCommits || now.OnlyHere > confirmed.OnlyHere))
             {
                 return GitResult.Failed(TextFormat.Format(SyncText.Branch_MoreOnlyHere, confirmed.Name, Commits(now.OnlyHere)));
             }
 
+            // branch -D takes no old value: between this check and git a ref update from elsewhere could slip in. Nothing commits
+            // on a branch no worktree has checked out; what is left is an update-ref of another tool within milliseconds
+            // (accepted, ADR 0017; code review WP-08).
             return await git.DeleteBranchAsync(repo.Path, confirmed.Name, c);
         }, () => Info(TextFormat.Format(SyncText.Branch_Deleted, confirmed.Name, confirmed.Tip[..7], confirmed.Tip)), ct);
     }
@@ -1788,7 +1793,24 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
         var target = await git.DefaultBranchAsync(repo.Path, ct);
         var commit = target is null ? null : await git.CommitOfAsync(repo.Path, "refs/remotes/" + target, ct);
         var name = target?[(target.IndexOf('/', StringComparison.Ordinal) + 1)..]; // origin/main -> main
-        return new BranchContext(target, commit, name, await git.WorktreesAsync(repo.Path, ct));
+        if (await git.WorktreesAsync(repo.Path, ct) is not { } worktrees)
+        {
+            return new BranchContext(target, commit, name, null);
+        }
+
+        // A worktree in the middle of a rebase is detached for "worktree list", but git still refuses to delete the branch it
+        // rebases: that one counts as checked out there (code review WP-08). Never on another host's share (review 0.4.0, A9).
+        var list = new List<WorktreeInfo>(worktrees.Count);
+        foreach (var worktree in worktrees)
+        {
+            var rebasing = worktree.Branch is null && !worktree.IsBare && (!Paths.IsShare(worktree.Path) || Paths.IsShare(repo.Path))
+                && Directory.Exists(worktree.Path) && await git.GitDirAsync(worktree.Path, ct) is { } gitDir
+                    ? OperationInfo.Read(gitDir)?.Branch
+                    : null;
+            list.Add(rebasing is null ? worktree : worktree with { Branch = rebasing });
+        }
+
+        return new BranchContext(target, commit, name, list);
     }
 
     /// <param name="info">The branch as the list read it (upstream, gone); null when only the check inside the gate needs it.</param>
