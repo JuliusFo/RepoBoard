@@ -44,7 +44,7 @@ Der Nutzer hat den Plan mit diesen Antworten freigegeben („Ja, umsetzen“):
 - **Doku:** ADR 0017, `CLAUDE.md` §2, README, CHANGELOG, Regel `git.md`, Backlog, Roadmap.
 
 ## Geprüft
-- `dotnet build -warnaserror` und `dotnet test`.
+- `dotnet build -warnaserror` und `dotnet test` (663 Tests), unter Linux grün (`Test-Linux.ps1`: 494 Core, 167 UI).
   - Neu sind `BranchCleanupTests` (Core) und `BranchToolsTests` (UI).
   - `BranchCleanupTests` gegen echte Repos (`GitSandbox`):
     - Aufräumen erkennt gemergt, per Squash gemergt, verlassen (Commits nur hier), gemergt mit lebendem Upstream, Konflikt mit `main` (kein Squash-Merge), in einem Worktree ausgecheckt; nicht gelistet sind eigene ungepushte Arbeit, ein frischer Branch und `main`. Vorangehakt sind nur „gemergt“ und „Squash“; nach dem Löschen nennt das Protokoll Commit und Befehl.
