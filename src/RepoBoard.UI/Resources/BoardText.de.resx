@@ -421,7 +421,7 @@ Log: {1}</value>
     <value>Worktree {0} entfernen</value>
   </data>
   <data name="Worktrees_RemoveExplain" xml:space="preserve">
-    <value>Entfernen löscht den Ordner des Worktrees mit git worktree remove. Branches und Commits bleiben; einen Worktree mit geänderten oder neuen Dateien lehnt git ab.</value>
+    <value>Entfernen löscht den Ordner des Worktrees mit git worktree remove. Commits bleiben, der Branch auch, außer bei „Branch … mitlöschen“; einen Worktree mit geänderten oder neuen Dateien lehnt git ab.</value>
   </data>
   <data name="Worktrees_NoDefaultBranch" xml:space="preserve">
     <value>origin/HEAD ist nicht gesetzt, daher sind gemergte Branches nicht erkennbar. „git remote set-head origin --auto“ setzt es.</value>
@@ -799,5 +799,98 @@ Log: {1}</value>
   </data>
   <data name="Stash_DropConfirm" xml:space="preserve">
     <value>Löschen</value>
+  </data>
+  <data name="Branches_CleanUp" xml:space="preserve">
+    <value>Aufräumen …</value>
+  </data>
+  <data name="Branches_CleanUp_Hint" xml:space="preserve">
+    <value>Branches finden, die erledigt aussehen (Upstream gelöscht, gemergt, per Squash gemergt), und löschen</value>
+  </data>
+  <data name="Branches_CleanUpAll" xml:space="preserve">
+    <value>Branches aufräumen</value>
+  </data>
+  <data name="Branches_CleanUpAll_Hint" xml:space="preserve">
+    <value>In allen Repos die Branches finden, die erledigt aussehen (Upstream gelöscht, gemergt, per Squash gemergt), und löschen</value>
+  </data>
+  <data name="BranchCleanup_Title" xml:space="preserve">
+    <value>Branches von {0} aufräumen</value>
+  </data>
+  <data name="BranchCleanup_TitleAll" xml:space="preserve">
+    <value>Branches aller Repos aufräumen</value>
+  </data>
+  <data name="BranchCleanup_Explain" xml:space="preserve">
+    <value>Löschen entfernt den Branch, nicht sofort seine Commits: das Aktivitätsprotokoll behält die Commit-ID und den Befehl, der den Branch zurückholt. Angehakt sind Branches, deren Upstream gelöscht ist und die keine Commits verlieren.</value>
+  </data>
+  <data name="BranchCleanup_NoDefaultBranch" xml:space="preserve">
+    <value>{0}: origin/HEAD ist nicht gesetzt, daher sind gemergte Branches nicht erkennbar. „git remote set-head origin --auto“ setzt es.</value>
+  </data>
+  <data name="BranchCleanup_Nothing" xml:space="preserve">
+    <value>Kein Branch sieht erledigt aus.</value>
+  </data>
+  <data name="BranchCleanup_DeleteOne" xml:space="preserve">
+    <value>{0} Branch löschen</value>
+  </data>
+  <data name="BranchCleanup_DeleteOther" xml:space="preserve">
+    <value>{0} Branches löschen</value>
+  </data>
+  <data name="BranchCleanup_LosingTitle" xml:space="preserve">
+    <value>Commits löschen, die es sonst nirgends gibt?</value>
+  </data>
+  <data name="BranchCleanup_LosingText" xml:space="preserve">
+    <value>Diese Branches haben Commits, die kein anderer Branch hat. Nach dem Löschen holt sie nur die Commit-ID im Aktivitätsprotokoll zurück – bis git nicht mehr erreichbare Commits aufräumt.</value>
+  </data>
+  <data name="BranchCleanup_LosingLine" xml:space="preserve">
+    <value>{1} in {0} – {2}</value>
+  </data>
+  <data name="Branch_Delete_Hint" xml:space="preserve">
+    <value>Diesen Branch löschen …</value>
+  </data>
+  <data name="Branch_DeleteTitle" xml:space="preserve">
+    <value>Branch {0} löschen?</value>
+  </data>
+  <data name="Branch_DeleteText_Safe" xml:space="preserve">
+    <value>Jeder Commit von {0} liegt auch auf einem anderen Branch. Das Aktivitätsprotokoll behält seine Commit-ID.</value>
+  </data>
+  <data name="Branch_DeleteText_Content" xml:space="preserve">
+    <value>{0} hat {1}, die kein anderer Branch hat, aber seine Änderungen sind schon in {2} (Squash-Merge). Das Aktivitätsprotokoll behält seine Commit-ID.</value>
+  </data>
+  <data name="Branch_DeleteText_Loses" xml:space="preserve">
+    <value>{1} von {0} liegen auf keinem anderen Branch. Nach dem Löschen holt sie nur die Commit-ID im Aktivitätsprotokoll zurück – bis git nicht mehr erreichbare Commits aufräumt.</value>
+  </data>
+  <data name="Branch_DeleteConfirm" xml:space="preserve">
+    <value>Branch löschen</value>
+  </data>
+  <data name="Branch_DeleteAnyway" xml:space="preserve">
+    <value>Trotzdem löschen</value>
+  </data>
+  <data name="Branch_DeleteRemote_Hint" xml:space="preserve">
+    <value>Diesen Branch auf seinem Remote löschen …</value>
+  </data>
+  <data name="Branch_DeleteRemoteTitle" xml:space="preserve">
+    <value>{0} auf dem Remote löschen?</value>
+  </data>
+  <data name="Branch_DeleteRemoteText" xml:space="preserve">
+    <value>{0} verschwindet auf dem Remote für alle. RepoBoard löscht ihn nur, wenn seit deinem letzten Fetch niemand darauf gepusht hat; das Aktivitätsprotokoll behält seine Commit-ID.</value>
+  </data>
+  <data name="Branch_DeleteRemoteConfirm" xml:space="preserve">
+    <value>Auf dem Remote löschen</value>
+  </data>
+  <data name="Branch_UpstreamGone" xml:space="preserve">
+    <value>Upstream {0} gelöscht</value>
+  </data>
+  <data name="Branch_MergedInto" xml:space="preserve">
+    <value>in {0} gemergt</value>
+  </data>
+  <data name="Branch_ContentIn" xml:space="preserve">
+    <value>Änderungen schon in {0} (Squash-Merge)</value>
+  </data>
+  <data name="Branch_OnlyHere" xml:space="preserve">
+    <value>{0} auf keinem anderen Branch</value>
+  </data>
+  <data name="Worktrees_DeleteBranch" xml:space="preserve">
+    <value>Branch {0} mitlöschen</value>
+  </data>
+  <data name="Worktrees_BranchStays" xml:space="preserve">
+    <value>Branch {0} bleibt – {1} auf keinem anderen Branch</value>
   </data>
 </root>

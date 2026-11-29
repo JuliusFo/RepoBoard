@@ -232,6 +232,7 @@
         <section class="pane">
             <header>
                 <h3>@BoardText.Branches</h3>
+                <button class="btn small ghost" title="@BoardText.Branches_CleanUp_Hint" @onclick="() => _branchCleanup = true">@BoardText.Branches_CleanUp</button>
             </header>
             <form class="new-branch" @onsubmit="CreateBranch">
                 <input placeholder="@BoardText.NewBranch_Placeholder" @bind="_newBranch" @bind:event="oninput" />
@@ -259,6 +260,9 @@
                                             title="@(mergeBlocker ?? TextFormat.Format(BoardText.Branch_Rebase_Hint, branch.Name, current))"
                                             @onclick="() => GuardAsync(() => Board.RebaseAsync(Repo, branch, default))">@BoardText.Branch_Rebase</button>
                                     <button class="btn small ghost" title="@BoardText.Switch_Hint" @onclick="() => GuardAsync(() => Board.SwitchAsync(Repo, branch, default))">@BoardText.Switch</button>
+                                    @* Deleting asks first, with what it would lose (WP-08, ADR 0017). *@
+                                    <button class="btn small ghost icon-only danger-hover b-more" title="@(branch.IsRemote ? BoardText.Branch_DeleteRemote_Hint : BoardText.Branch_Delete_Hint)"
+                                            @onclick="() => AskDeleteBranch(branch)">@Icons.Trash</button>
                                 </span>
                             }
                         </div>
@@ -312,11 +316,16 @@
     }
 </div>
 
+@if (_branchCleanup)
+{
+    <BranchCleanupDialog Repo="Repo" OnClose="() => _branchCleanup = false" />
+}
+
 @if (_question is { } question)
 {
     <ConfirmDialog Title="@question.Title" Text="@question.Text" Files="question.Files" ConfirmLabel="@question.Confirm"
                    Danger="question.Kind != QuestionKind.Markers"
-                   CancelLabel="@(question.Kind is QuestionKind.Abort or QuestionKind.Skip ? BoardText.Dialog_Back : null)"
+                   CancelLabel="@(question.Confirm.Length == 0 ? BoardText.Dialog_Close : question.Kind is QuestionKind.Abort or QuestionKind.Skip ? BoardText.Dialog_Back : null)"
                    OnConfirm="Confirm" OnCancel="() => _question = null" />
 }
 
@@ -414,14 +423,14 @@
     private IReadOnlyList<string>? StageAllPaths => OperationTools.StageAllPaths(Repo);
     private IReadOnlyList<string>? UnstageAllPaths => OperationTools.UnstageAllPaths(Repo);
 
-    private enum QuestionKind { Abort, Skip, Markers, Discard, DropStash }
+    private enum QuestionKind { Abort, Skip, Markers, Discard, DropStash, DeleteBranch, DeleteRemoteBranch }
 
     /// <summary>
-    /// An open question (WP-07, WP-06) with what the board checks again when it is confirmed (ADR 0015, ADR 0016): the key of
-    /// the operation, the files, the stash entry.
+    /// An open question (WP-07, WP-06, WP-08) with what the board checks again when it is confirmed (ADR 0015, ADR 0016, ADR
+    /// 0017): the key of the operation, the files, the stash entry, the branch as it was read.
     /// </summary>
     private sealed record Question(QuestionKind Kind, string Title, string Text, string Confirm, IReadOnlyList<string>? Files, string Key,
-        string? Path, StashEntry? Stash = null);
+        string? Path, StashEntry? Stash = null, BranchCandidate? Branch = null, BranchInfo? Remote = null);
 
     /// <summary>Open or closed sections, shared by every opened row; a change in another row draws this one again.</summary>
     [Inject] private PanelLayout Layout { get; set; } = null!;
@@ -454,6 +463,30 @@
         // Without its files the question says so instead of "these files" over an empty list (code review WP-06).
         var text = TextFormat.Format(files is null ? BoardText.Stash_DropTextNoFiles : BoardText.Stash_DropText, entry.Message);
         _question = new Question(QuestionKind.DropStash, BoardText.Stash_DropTitle, text, BoardText.Stash_DropConfirm, files, entry.Id, null, entry);
+    });
+
+    /// <summary>Branch clean-up of this repository is open (WP-08).</summary>
+    private bool _branchCleanup;
+
+    /// <summary>
+    /// Delete a branch (WP-08, ADR 0017): a local one asks with what it would lose, read now – or says why it stays; a remote
+    /// one asks before it goes on the remote for everyone.
+    /// </summary>
+    private Task AskDeleteBranch(BranchInfo branch) => GuardAsync(async () =>
+    {
+        if (branch.IsRemote)
+        {
+            _question = new Question(QuestionKind.DeleteRemoteBranch, TextFormat.Format(BoardText.Branch_DeleteRemoteTitle, branch.Name),
+                TextFormat.Format(BoardText.Branch_DeleteRemoteText, branch.Name), BoardText.Branch_DeleteRemoteConfirm, null, "", null,
+                Remote: branch);
+            return;
+        }
+
+        var found = await Board.InspectBranchAsync(Repo, branch, default);
+        var candidate = found.Candidates[0];
+        var (text, confirm) = BranchTools.DeleteQuestion(candidate, found.DefaultBranch);
+        _question = new Question(QuestionKind.DeleteBranch, TextFormat.Format(BoardText.Branch_DeleteTitle, branch.Name), text, confirm,
+            null, "", null, Branch: candidate);
     });
 
     private Task StashChanges() => GuardAsync(async () =>
@@ -536,6 +569,8 @@
             QuestionKind.Skip => Board.SkipAsync(Repo, question.Key, question.Files!, default),
             QuestionKind.Discard => Board.DiscardChangesAsync(Repo, question.Files!, default),
             QuestionKind.DropStash => Board.DropStashAsync(Repo, question.Stash!, default),
+            QuestionKind.DeleteBranch => Board.DeleteBranchAsync(question.Branch!, default),
+            QuestionKind.DeleteRemoteBranch => Board.DeleteRemoteBranchAsync(Repo, question.Remote!, default),
             _ => Board.MarkResolvedAsync(Repo, question.Path!, default),
         });
     });

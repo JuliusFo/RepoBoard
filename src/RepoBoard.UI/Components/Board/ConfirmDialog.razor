@@ -30,7 +30,10 @@
     <footer>
         <span class="spacer"></span>
         <button class="btn ghost" @onclick="OnCancel">@(CancelLabel ?? BoardText.Dialog_Cancel)</button>
-        <button class="btn @(Danger ? "danger" : "primary")" @onclick="OnConfirm">@ConfirmLabel</button>
+        @if (ConfirmLabel.Length > 0)
+        {
+            <button class="btn @(Danger ? "danger" : "primary")" @onclick="OnConfirm">@ConfirmLabel</button>
+        }
     </footer>
 </div>
 
@@ -41,6 +44,7 @@
     /// <summary>The files the action puts back; null if it names none.</summary>
     [Parameter] public IReadOnlyList<string>? Files { get; set; }
 
+    /// <summary>The action's button; empty for none – the question only says why the action cannot go (WP-08: a branch that must stay).</summary>
     [Parameter, EditorRequired] public string ConfirmLabel { get; set; } = "";
 
     /// <summary>

@@ -461,7 +461,7 @@ Log: {1}</value>
     <comment>{0} = worktree folder name</comment>
   </data>
   <data name="Worktrees_RemoveExplain" xml:space="preserve">
-    <value>Removing deletes the worktree’s folder with git worktree remove. Branches and commits stay; git refuses a worktree with changed or new files.</value>
+    <value>Removing deletes the worktree’s folder with git worktree remove. Commits stay, and so does the branch unless you tick “Delete branch … too”; git refuses a worktree with changed or new files.</value>
   </data>
   <data name="Worktrees_NoDefaultBranch" xml:space="preserve">
     <value>origin/HEAD is not set, so merged branches can’t be recognized. “git remote set-head origin --auto” sets it.</value>
@@ -896,5 +896,118 @@ Log: {1}</value>
   </data>
   <data name="Stash_DropConfirm" xml:space="preserve">
     <value>Drop</value>
+  </data>
+  <data name="Branches_CleanUp" xml:space="preserve">
+    <value>Clean up …</value>
+    <comment>Button in the branch list of an opened row that opens the branch clean-up dialog</comment>
+  </data>
+  <data name="Branches_CleanUp_Hint" xml:space="preserve">
+    <value>Find the branches that look done (upstream deleted, merged, squash-merged) and delete them</value>
+  </data>
+  <data name="Branches_CleanUpAll" xml:space="preserve">
+    <value>Clean up branches</value>
+    <comment>Toolbar button: branch clean-up over every repository on the board</comment>
+  </data>
+  <data name="Branches_CleanUpAll_Hint" xml:space="preserve">
+    <value>Find the branches of every repository that look done (upstream deleted, merged, squash-merged) and delete them</value>
+  </data>
+  <data name="BranchCleanup_Title" xml:space="preserve">
+    <value>Clean up branches of {0}</value>
+    <comment>{0} = repository name</comment>
+  </data>
+  <data name="BranchCleanup_TitleAll" xml:space="preserve">
+    <value>Clean up branches of all repositories</value>
+  </data>
+  <data name="BranchCleanup_Explain" xml:space="preserve">
+    <value>Deleting removes the branch, not at once its commits: the activity log keeps the commit id and the command that brings the branch back. Ticked are branches whose upstream was deleted and that lose no commits.</value>
+  </data>
+  <data name="BranchCleanup_NoDefaultBranch" xml:space="preserve">
+    <value>{0}: origin/HEAD is not set, so merged branches can’t be recognized. “git remote set-head origin --auto” sets it.</value>
+    <comment>{0} = repository name</comment>
+  </data>
+  <data name="BranchCleanup_Nothing" xml:space="preserve">
+    <value>No branch looks done.</value>
+  </data>
+  <data name="BranchCleanup_DeleteOne" xml:space="preserve">
+    <value>Delete {0} branch</value>
+    <comment>{0} = 1</comment>
+  </data>
+  <data name="BranchCleanup_DeleteOther" xml:space="preserve">
+    <value>Delete {0} branches</value>
+    <comment>{0} = number of branches</comment>
+  </data>
+  <data name="BranchCleanup_LosingTitle" xml:space="preserve">
+    <value>Delete commits that are nowhere else?</value>
+  </data>
+  <data name="BranchCleanup_LosingText" xml:space="preserve">
+    <value>These branches have commits no other branch has. Once deleted, only the commit id in the activity log brings them back – until git cleans up unreachable commits.</value>
+  </data>
+  <data name="BranchCleanup_LosingLine" xml:space="preserve">
+    <value>{1} in {0} – {2}</value>
+    <comment>A line of the list in the question above: {0} = repository name, {1} = branch name, {2} = number of commits with their word ("2 commits")</comment>
+  </data>
+  <data name="Branch_Delete_Hint" xml:space="preserve">
+    <value>Delete this branch …</value>
+  </data>
+  <data name="Branch_DeleteTitle" xml:space="preserve">
+    <value>Delete branch {0}?</value>
+    <comment>{0} = branch name</comment>
+  </data>
+  <data name="Branch_DeleteText_Safe" xml:space="preserve">
+    <value>Every commit of {0} is on another branch too. The activity log keeps its commit id.</value>
+    <comment>{0} = branch name</comment>
+  </data>
+  <data name="Branch_DeleteText_Content" xml:space="preserve">
+    <value>{0} has {1} no other branch has, but its changes are already in {2} (squash merge). The activity log keeps its commit id.</value>
+    <comment>{0} = branch name, {1} = number of commits with their word ("2 commits"), {2} = the remote's default branch (origin/main)</comment>
+  </data>
+  <data name="Branch_DeleteText_Loses" xml:space="preserve">
+    <value>{1} of {0} are on no other branch. Once deleted, only the commit id in the activity log brings them back – until git cleans up unreachable commits.</value>
+    <comment>{0} = branch name, {1} = number of commits with their word ("2 commits")</comment>
+  </data>
+  <data name="Branch_DeleteConfirm" xml:space="preserve">
+    <value>Delete branch</value>
+  </data>
+  <data name="Branch_DeleteAnyway" xml:space="preserve">
+    <value>Delete anyway</value>
+    <comment>Button of a question before deleting what has commits no other branch has</comment>
+  </data>
+  <data name="Branch_DeleteRemote_Hint" xml:space="preserve">
+    <value>Delete this branch on its remote …</value>
+  </data>
+  <data name="Branch_DeleteRemoteTitle" xml:space="preserve">
+    <value>Delete {0} on the remote?</value>
+    <comment>{0} = remote branch (origin/feature)</comment>
+  </data>
+  <data name="Branch_DeleteRemoteText" xml:space="preserve">
+    <value>{0} disappears on the remote for everyone. RepoBoard deletes it only if nobody pushed to it since your last fetch; the activity log keeps its commit id.</value>
+    <comment>{0} = remote branch (origin/feature)</comment>
+  </data>
+  <data name="Branch_DeleteRemoteConfirm" xml:space="preserve">
+    <value>Delete on remote</value>
+  </data>
+  <data name="Branch_UpstreamGone" xml:space="preserve">
+    <value>upstream {0} deleted</value>
+    <comment>{0} = upstream branch (origin/feature)</comment>
+  </data>
+  <data name="Branch_MergedInto" xml:space="preserve">
+    <value>merged into {0}</value>
+    <comment>{0} = the remote's default branch (origin/main)</comment>
+  </data>
+  <data name="Branch_ContentIn" xml:space="preserve">
+    <value>changes already in {0} (squash merge)</value>
+    <comment>{0} = the remote's default branch (origin/main)</comment>
+  </data>
+  <data name="Branch_OnlyHere" xml:space="preserve">
+    <value>{0} on no other branch</value>
+    <comment>{0} = number of commits with their word ("2 commits")</comment>
+  </data>
+  <data name="Worktrees_DeleteBranch" xml:space="preserve">
+    <value>Delete branch {0} too</value>
+    <comment>{0} = branch name</comment>
+  </data>
+  <data name="Worktrees_BranchStays" xml:space="preserve">
+    <value>Branch {0} stays – {1} on no other branch</value>
+    <comment>{0} = branch name, {1} = number of commits with their word ("2 commits")</comment>
   </data>
 </root>

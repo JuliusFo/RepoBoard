@@ -29,7 +29,9 @@
                 @foreach (var candidate in _candidates)
                 {
                     var worktree = candidate.Worktree;
-                    <label class="pick-item @(candidate.CanRemove ? "" : "blocked")" @key="worktree">
+                    @* A div, not a label: the branch's own checkbox (WP-08) must not tick the worktree. *@
+                    <div class="pick-item stacked @(candidate.CanRemove ? "" : "blocked")" @key="worktree">
+                    <label class="pick-main">
                         <input type="checkbox" checked="@_selected.Contains(worktree)" disabled="@(!candidate.CanRemove)" @onchange="() => Select(worktree)" />
                         <span class="pick-text">
                             <span class="wt-name">
@@ -62,6 +64,20 @@
                             }
                         </span>
                     </label>
+                    @if (candidate.CanDeleteBranch)
+                    {
+                        <label class="pick-sub">
+                            <input type="checkbox" checked="@_withBranch.Contains(worktree)" disabled="@(!_selected.Contains(worktree))"
+                                   @onchange="() => SelectBranch(worktree)" />
+                            @TextFormat.Format(BoardText.Worktrees_DeleteBranch, VisibleText.Of(candidate.Branch!.Name))
+                        </label>
+                    }
+                    else if (candidate is { CanRemove: true, Branch: { LosesCommits: true } kept })
+                    {
+                        <span class="pick-sub muted">@TextFormat.Format(BoardText.Worktrees_BranchStays, VisibleText.Of(kept.Name),
+                            TextFormat.Plural(kept.OnlyHere, SyncText.CommitsOne, SyncText.CommitsOther))</span>
+                    }
+                    </div>
                 }
             </div>
             @if (_selected.Any(w => w.IsClaudeWorktree))
@@ -92,6 +108,9 @@
     private IReadOnlyList<WorktreeCandidate>? _candidates;
     private string? _defaultBranch;
     private readonly HashSet<RepoState> _selected = [];
+
+    /// <summary>The worktrees whose branch goes too ("Delete branch … too", WP-08).</summary>
+    private readonly HashSet<RepoState> _withBranch = [];
     private bool _removing;
 
     private string Title => Worktree is { } one
@@ -130,6 +149,9 @@
 
         // What stays cannot be ticked; of what may go, only what WorktreeCandidate.Ticked says.
         _selected.UnionWith(_candidates.Where(c => c.Ticked).Select(c => c.Worktree));
+        // The branch too where clean-up would tick it (WP-08): gone on the remote, nothing lost. For the one worktree the user
+        // picked, as well – its row's remove button was the choice of the worktree, not of the branch (proposal, not confirmed).
+        _withBranch.UnionWith(_candidates.Where(c => c.BranchTicked).Select(c => c.Worktree));
     }
 
     private void Select(RepoState worktree)
@@ -140,14 +162,24 @@
         }
     }
 
+    private void SelectBranch(RepoState worktree)
+    {
+        if (!_withBranch.Remove(worktree))
+        {
+            _withBranch.Add(worktree);
+        }
+    }
+
     private Task Remove() => GuardAsync(async () =>
     {
         _removing = true;
         // In the board's order, not the order of the clicks; the board checks each again (ADR 0010).
         // With the ignored files shown: the board removes none that has others now (ADR 0010).
         var worktrees = _candidates!.Where(c => _selected.Contains(c.Worktree)).ToList();
+        // Only the branches the user can see ticked: a worktree unticked takes its branch's tick with it.
+        var withBranch = worktrees.Where(c => c.CanDeleteBranch && _withBranch.Contains(c.Worktree)).Select(c => c.Worktree).ToList();
         await OnClose.InvokeAsync();
-        await Board.RemoveWorktreesAsync(worktrees, default);
+        await Board.RemoveWorktreesAsync(worktrees, default, withBranch);
     });
 
     private static string BranchText(RepoState worktree) =>
