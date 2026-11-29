@@ -95,8 +95,9 @@
 
     private bool _deleting;
 
-    private string Title => Repo is { } repo
-        ? TextFormat.Format(BoardText.BranchCleanup_Title, repo.Name)
+    /// <summary>The second question has its own title, naming what it asks (code review WP-08).</summary>
+    private string Title => _confirmLosing ? BoardText.BranchCleanup_LosingTitle
+        : Repo is { } repo ? TextFormat.Format(BoardText.BranchCleanup_Title, repo.Name)
         : BoardText.BranchCleanup_TitleAll;
 
     /// <summary>Esc closes, so the dialog takes the keyboard when it opens (review 0.4.0, A30).</summary>

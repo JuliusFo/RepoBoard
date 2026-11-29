@@ -3,9 +3,9 @@
 @inherits BoardComponent
 
 <div class="modal-backdrop" @onclick="OnCancel"></div>
-<div class="dialog confirm-dialog" role="alertdialog" aria-modal="true" aria-label="@Title" tabindex="-1" @ref="_dialog" @onkeydown="Key">
+<div class="dialog confirm-dialog" role="alertdialog" aria-modal="true" aria-label="@VisibleText.Of(Title)" tabindex="-1" @ref="_dialog" @onkeydown="Key">
     <header>
-        <span>@Title</span>
+        <span>@VisibleText.Of(Title)</span>
         <button class="btn icon-only ghost" title="@BoardText.Dialog_Close" @onclick="OnCancel">@Icons.Close</button>
     </header>
     <div class="dialog-body">
