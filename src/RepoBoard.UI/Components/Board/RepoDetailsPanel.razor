@@ -1,5 +1,6 @@
 @* The opened row: changes and commit, branches, history; a selected file's diff or commit in place of the last two. *@
 @inherits BoardComponent
+@implements IDisposable
 
 @{
     var selected = DiffSelection.Resolve(_diffTarget, Status);
@@ -157,12 +158,12 @@
             var createBlocker = StashTools.CreateBlocker(Repo, _stashUntracked);
             var applyBlocker = StashTools.ApplyBlocker(Repo);
             <div class="stash">
-                @* Collapsed at first: open, it took the room of the files above (E2E WP-06). *@
-                <button class="files-head stash-head" title="@BoardText.Stash_Shared_Hint" aria-expanded="@(_stashOpen ? "true" : "false")"
-                        @onclick="() => _stashOpen = !_stashOpen">
-                    @(_stashOpen ? Icons.ChevronDown : Icons.ChevronRight) @TextFormat.Format(BoardText.Stash_Head, stashes.Count)
+                @* Collapsed at first: open, it took the room of the files above (E2E WP-06). Open or closed holds for every row. *@
+                <button class="files-head stash-head" title="@BoardText.Stash_Shared_Hint" aria-expanded="@(Layout.StashOpen ? "true" : "false")"
+                        @onclick="() => Layout.StashOpen = !Layout.StashOpen">
+                    @(Layout.StashOpen ? Icons.ChevronDown : Icons.ChevronRight) @TextFormat.Format(BoardText.Stash_Head, stashes.Count)
                 </button>
-                @if (_stashOpen && Status is { IsClean: false })
+                @if (Layout.StashOpen && Status is { IsClean: false })
                 {
                     <form class="stash-new" @onsubmit="StashChanges">
                         <input placeholder="@BoardText.Stash_Message_Placeholder" @bind="_stashMessage" @bind:event="oninput" />
@@ -174,7 +175,7 @@
                                 title="@(createBlocker ?? BoardText.Stash_Create_Hint)">@BoardText.Stash_Create</button>
                     </form>
                 }
-                @if (_stashOpen)
+                @if (Layout.StashOpen)
                 {
                 <div class="stash-list">
                     @foreach (var entry in stashes)
@@ -422,8 +423,15 @@
     private sealed record Question(QuestionKind Kind, string Title, string Text, string Confirm, IReadOnlyList<string>? Files, string Key,
         string? Path, StashEntry? Stash = null);
 
-    /// <summary>Whether the stash section is open; closed at first, so the files keep their room.</summary>
-    private bool _stashOpen;
+    /// <summary>Open or closed sections, shared by every opened row; a change in another row draws this one again.</summary>
+    [Inject] private PanelLayout Layout { get; set; } = null!;
+
+    protected override void OnInitialized() => Layout.Changed += OnLayoutChanged;
+
+    private void OnLayoutChanged() => Fire(() => { StateHasChanged(); return Task.CompletedTask; });
+
+    public void Dispose() => Layout.Changed -= OnLayoutChanged;
+
     private string _stashMessage = "";
     private bool _stashUntracked;
 

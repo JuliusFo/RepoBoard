@@ -99,6 +99,7 @@ public partial class App : Application
         builder.Services.AddSingleton<IAppUpdater>(new VelopackUpdater(_args));
         builder.Services.AddSingleton<AppExit>();
         builder.Services.AddSingleton<UpdateState>();
+        builder.Services.AddSingleton<PanelLayout>();
         builder.Services.AddHostedService<RepoWatchService>();
         builder.Services.AddHostedService<AutoSyncService>();
         builder.Services.AddSingleton<MainWindow>();
