@@ -20,7 +20,7 @@
 
 - **Commits nur auf diesem Branch** (`GitClient.CountOnlyOnAsync`): `rev-list --count refs/heads/<name> --not --exclude=<name> --branches --remotes --tags`. Ein Branch-Name enthält keines von `*?[` (`check-ref-format`), `--exclude` nimmt ihn also wörtlich. 0 heißt: jeder Commit liegt auch auf einem anderen Ref, Löschen entfernt nur den Namen.
 - **Gemergt** (`BranchMerge.Merged`): `merge-base --is-ancestor <tip> <origin/HEAD>`.
-- **Inhalt schon drin** (`BranchMerge.ContentMerged`, `GitClient.IsContentInAsync`): `merge-tree --write-tree --no-messages <origin/HEAD> <tip>` (git ≥ 2.38) ergibt den Baum des Standardbranches – ein Merge änderte nichts. Das erkennt Squash-Merges, auch mehrerer Commits. Exit 1 (Konflikt) heißt „nein“, ein Fehler (älteres git) „weiß nicht“ (wie nicht gemergt). `merge-tree` schreibt nur Objekte, keinen Index und keinen Worktree.
+- **Inhalt schon drin** (`BranchMerge.ContentMerged`, `GitClient.IsContentInAsync`): **jeder** Commit des Branches, den der Standardbranch nicht enthält, ändert nichts, wenn man ihn von seinem Elternteil aus auf den Standardbranch spielt (`merge-tree --write-tree --no-messages --merge-base=<eltern> <origin/HEAD> <commit>`, git ≥ 2.40, Ergebnis = Baum des Standardbranches). Das erkennt Squash-Merges, auch mehrerer Commits. Den Branch als Ganzes zu mergen reicht nicht: ein späterer Commit, der einen Teil des gemergten Stands zurücknimmt, fiele auf die Seite des Standardbranches und zählte als „drin“, obwohl er in keinem Ref liegt (Code-Review WP-08, nachgestellt). Ein Konflikt oder eine Änderung heißt „nein“; ein Merge-Commit auf dem Branch, mehr als 100 Commits oder ein älteres git „weiß nicht“ (wie nicht gemergt, also mit Rückfrage). Mehrere Commits, die dieselbe Stelle nacheinander ändern, ergeben damit öfter „nein“ – vorsichtig, nur eine Rückfrage mehr. `merge-tree` schreibt nur Objekte, keinen Index und keinen Worktree.
 - **Verliert Commits** (`BranchCandidate.LosesCommits`): Commits nur auf diesem Branch **und** Inhalt nicht im Standardbranch. Nur dann gibt es die eigene Rückfrage mit „Trotzdem löschen“.
 
 Warum `branch -D` statt `-d`: `-d` misst „gemergt“ am Upstream des Branches oder sonst an HEAD. Ein Branch, dessen Upstream gelöscht ist und den nur `origin/main` enthält, fällt durch, sobald HEAD ein anderer Feature-Branch ist; ein Squash-Merge fällt immer durch. RepoBoard prüft selbst (oben) und löscht dann mit `-D` – die Prüfung von git ersetzt die eigene, sie ergänzt sie nicht.
@@ -33,7 +33,9 @@ Warum `branch -D` statt `-d`: `-d` misst „gemergt“ am Upstream des Branches 
   - Commits nur hier, Inhalt aber im Standardbranch → „Branch löschen“ mit Hinweis auf den Squash-Merge;
   - Commits nur hier → „Trotzdem löschen“, mit Anzahl;
   - hier oder in einem Worktree ausgecheckt → nur der Grund, kein Knopf (git lehnt das ohnehin ab).
-- **Im Tor** (`BoardService.DeleteBranchAsync`), unmittelbar vor git: noch auf dem Commit der Rückfrage (`Tip`), nirgends ausgecheckt, nicht mehr Commits nur hier als die Rückfrage nannte, und nicht neu „verliert Commits“ (der Remote-Branch wurde inzwischen gelöscht). Sonst lehnt es ab und sagt warum (Regel `board.md`: zwischen Frage und Klick arbeitet eine Session weiter).
+- **Im Tor** (`BoardService.DeleteBranchAsync`), unmittelbar vor git: noch auf dem Commit der Rückfrage (`Tip`), nirgends ausgecheckt (auch nicht als Branch eines laufenden Rebase in einem Worktree, den `worktree list` als detached zeigt), und keine Commits, die er verlöre und die die Rückfrage nicht nannte (der Remote-Branch wurde inzwischen gelöscht). Mehr Commits ohne Kopie allein sind kein Grund, wenn ihr Inhalt im Standardbranch ist: zwei Branches auf demselben per Squash gemergten Commit gehen beide (Code-Review WP-08). Sonst lehnt es ab und sagt warum (Regel `board.md`: zwischen Frage und Klick arbeitet eine Session weiter).
+- **Restrisiko:** `branch -D` nimmt keinen alten Wert. Zwischen der Prüfung und git könnte ein Ref-Update eines anderen Werkzeugs liegen (Millisekunden); einen Commit auf einen Branch, den kein Worktree ausgecheckt hat, gibt es dort nicht. Hingenommen.
+- **Veralteter Remote-Tracking-Branch:** Ist der Branch auf dem Server schon gelöscht, aber noch nicht gefetcht, zählt sein Remote-Tracking-Branch als Kopie der Commits („liegt auch woanders“); der nächste Fetch mit `--prune` nimmt diese Kopie weg. Das lässt sich nicht vermeiden; das Protokoll behält die Commit-ID.
 - **Zurückholen:** Das Aktivitätsprotokoll nennt den Commit und den Befehl `git branch <name> <id>`. Der Commit bleibt vorhanden, bis `git gc` nicht mehr erreichbare Objekte aufräumt (`gc.pruneExpire`, Standard zwei Wochen); steht er im Reflog von HEAD (war der Branch einmal ausgecheckt), hält der ihn länger (`gc.reflogExpireUnreachable`, 30 Tage). Der Reflog des Branches selbst geht mit ihm. Ein Knopf „Wiederherstellen“ steht im Backlog.
 
 ### Aufräumen
@@ -47,10 +49,12 @@ Warum `branch -D` statt `-d`: `-d` misst „gemergt“ am Upstream des Branches 
 ### Remote-Branch löschen
 
 - Eine Methode: `GitClient.DeleteRemoteBranchAsync`: `push --force-with-lease=refs/heads/<name>:<id> <remote> --delete refs/heads/<name>`, interaktiv (Anmeldung möglich), Netzwerk-Zeitlimit.
-  - **Lease:** nur wenn der Branch auf dem Remote noch auf dem Commit steht, den der letzte Fetch sah. Was ein anderer inzwischen gepusht hat, löscht RepoBoard nie ungesehen. Die Lease macht das Löschen strenger, nicht freier – kein `--force`.
+  - **Lease:** nur wenn der Branch auf dem Remote noch auf dem Commit steht, den die Rückfrage zeigte. Was ein anderer inzwischen gepusht hat, löscht RepoBoard nie ungesehen. Die Lease macht das Löschen strenger, nicht freier – kein `--force`.
   - Der volle Ref (`refs/heads/…`), damit nie ein gleichnamiger Tag gemeint ist.
   - Remote und Name über `GitClient.LocalNameOf` (längster Remote, wie beim Wechseln).
-- Nie der Standardbranch des Remotes (`refs/remotes/<remote>/HEAD`).
+- **Rückfrage** (`BoardService.InspectRemoteBranchAsync`, `RemoteBranchCandidate`), gelesen beim Öffnen: der Commit, die Commits ohne andere Kopie (`rev-list … --not --exclude=<remote>/<name> --remotes --branches --tags`; `--exclude` gilt nur für das nächste `--remotes`) – git entfernt mit dem Remote-Branch auch den Remote-Tracking-Branch, sie sind dann auch lokal weg: dann „Trotzdem löschen“ wie beim lokalen Branch (Code-Review WP-08).
+- **Im Tor** (`DeleteRemoteBranchAsync`): noch auf dem Commit der Rückfrage – ein Auto-Fetch kann bei offener Rückfrage fremde Commits geholt haben –, nicht mehr Commits ohne Kopie, nicht der Standardbranch. Die Lease nimmt denselben Commit.
+- **Nie der Standardbranch des Remotes:** verglichen über den vollen Ref von `refs/remotes/<remote>/HEAD` (`--short` antwortete `remotes/origin/main`, sobald ein lokaler Branch `origin/main` heißt). Ein Remote ohne lokales `HEAD` (aus `git remote add`) wird im Tor gefragt (`ls-remote --symref <remote> HEAD`); antwortet er nicht, löscht RepoBoard nichts (Code-Review WP-08).
 - Rückfrage: der Branch verschwindet für alle; das Protokoll nennt Commit und Befehl zum erneuten Pushen.
 
 ### Worktree mit Branch entfernen
@@ -62,5 +66,5 @@ Warum `branch -D` statt `-d`: `-d` misst „gemergt“ am Upstream des Branches 
 ## Folgen
 
 - Löschen eines Branches ist mit dem Protokoll umkehrbar, solange git den Commit nicht aufgeräumt hat.
-- Je Branch drei bis vier git-Aufrufe beim Lesen (`rev-parse`, `rev-list`, `merge-base`, ggf. `merge-tree`); bei sehr vielen Branches dauert das Aufräumen über alle Repos spürbar. Messen, wenn es stört (Backlog).
+- Je Branch drei bis vier git-Aufrufe beim Lesen (`rev-parse`, `rev-list`, `merge-base`), bei einem nicht gemergten dazu ein `merge-tree` je eigenem Commit; bei sehr vielen Branches dauert das Aufräumen über alle Repos spürbar. Messen, wenn es stört (Backlog).
 - `merge-tree` kann einen Merge-Treiber aus der Konfiguration des Repos starten (`merge.<treiber>.driver`), wenn der Branch und der Standardbranch dieselbe Datei ändern – wie jeder Merge im Terminal. Repos auf dem Board sind vom Nutzer gewählt (ADR 0014).
