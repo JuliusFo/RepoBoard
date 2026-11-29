@@ -934,6 +934,85 @@ public sealed class GitClient(GitRunner runner)
             ? Local(repo, ct, "stash", "drop", "--quiet", $"stash@{{{position}}}")
             : Task.FromResult(GitResult.Failed(SyncText.Stash_Gone));
 
+    // ---------- deleting branches (WP-08, ADR 0017) ----------
+
+    /// <summary>
+    /// Deletes a local branch, merged or not (<c>branch -D</c>): <c>-d</c> measures "merged" against the branch's upstream or
+    /// else HEAD, so it refuses a branch whose upstream is gone and that only the remote's default branch contains, and every
+    /// squash-merged one. Only after the board's own check (ADR 0017: the commits the branch alone has, counted again inside
+    /// the gate, and a question when there are any). git still refuses a branch checked out in a worktree. The caller checks
+    /// the name (<see cref="IsBranchNameAsync"/>).
+    /// </summary>
+    public Task<GitResult> DeleteBranchAsync(string repo, string branch, CancellationToken ct) =>
+        Local(repo, ct, "branch", "-D", "--", branch);
+
+    /// <summary>
+    /// How many commits of the local branch <paramref name="branch"/> no other branch, remote branch or tag contains – what
+    /// deleting it would leave to its commit id alone. Null if git cannot tell. A branch name holds none of <c>*?[</c>
+    /// (<c>check-ref-format</c>), so <c>--exclude</c> takes it as it is.
+    /// </summary>
+    public async Task<int?> CountOnlyOnAsync(string repo, string branch, CancellationToken ct)
+    {
+        if (branch.StartsWith('-'))
+        {
+            return null;
+        }
+
+        var result = await Local(repo, ct, "rev-list", "--count", "refs/heads/" + branch, "--not", "--exclude=" + branch, "--branches",
+            "--remotes", "--tags");
+        return result.Success && int.TryParse(result.Output.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
+    }
+
+    /// <summary>
+    /// True if merging <paramref name="branch"/> into <paramref name="target"/> would change nothing: its changes are in the
+    /// target already – a squash merge of its pull request. <c>merge-tree --write-tree</c> (git 2.38) merges without a worktree
+    /// or index and writes only objects; the result is compared with the target's tree. False on a conflict, null if git
+    /// cannot tell (an older git).
+    /// </summary>
+    public async Task<bool?> IsContentInAsync(string repo, string branch, string target, CancellationToken ct)
+    {
+        if (branch.StartsWith('-') || target.StartsWith('-'))
+        {
+            return null;
+        }
+
+        var merged = await Local(repo, ct, "merge-tree", "--write-tree", "--no-messages", target, branch);
+        if (merged.ExitCode == 1)
+        {
+            return false; // a conflict: the branch has changes the target does not
+        }
+
+        var tree = await Local(repo, ct, "rev-parse", "--verify", "--quiet", target + "^{tree}");
+        return merged.Success && tree.Success && merged.Output.Split('\n')[0].Trim() is { Length: > 0 } result
+            ? result == tree.Output.Trim()
+            : null;
+    }
+
+    /// <summary>
+    /// Deletes <paramref name="branch"/> on <paramref name="remote"/> – only while it is still on <paramref name="expected"/>,
+    /// the commit of its remote-tracking branch: a lease, so commits someone pushed since the last fetch are never deleted
+    /// unseen (ADR 0017). The full ref, so a tag of the same name is never meant. git removes the remote-tracking branch too.
+    /// </summary>
+    public Task<GitResult> DeleteRemoteBranchAsync(string repo, string remote, string branch, string expected, CancellationToken ct) =>
+        remote.StartsWith('-') || !IsCommitId(expected)
+            ? Task.FromResult(GitResult.Failed(TextFormat.Format(SyncText.InvalidBranchName, remote + "/" + branch)))
+            : Network(repo, GitCallMode.Interactive, ct, "push", $"--force-with-lease=refs/heads/{branch}:{expected}", remote,
+                "--delete", "refs/heads/" + branch);
+
+    /// <summary>The default branch of <paramref name="remote"/> as <c>origin/main</c>, from its <c>HEAD</c>; null without one.</summary>
+    public async Task<string?> DefaultBranchOfAsync(string repo, string remote, CancellationToken ct)
+    {
+        var result = await Local(repo, ct, "symbolic-ref", "--quiet", "--short", $"refs/remotes/{remote}/HEAD");
+        return result.Success && result.Output.Trim() is { Length: > 0 } name ? name : null;
+    }
+
+    /// <summary>The git folder all worktrees of a repository share; null if git fails.</summary>
+    public async Task<string?> CommonDirAsync(string repo, CancellationToken ct)
+    {
+        var result = await Local(repo, ct, "rev-parse", "--path-format=absolute", "--git-common-dir");
+        return result.Success ? Path.GetFullPath(result.Output.Trim()) : null;
+    }
+
     // ---------- worktrees (WP-04, ADR 0010) ----------
 
     /// <summary>The worktrees of the repository, the main one first; null if git fails.</summary>

@@ -564,4 +564,44 @@
   <data name="StashApply_Conflicts" xml:space="preserve">
     <value>resolve the conflicts first – git applies a stash entry only without conflicted files</value>
   </data>
+  <data name="Op_DeleteBranch" xml:space="preserve">
+    <value>Delete branch</value>
+    <comment>Name of the operation that deletes a local branch, used in "{0} failed: …".</comment>
+  </data>
+  <data name="Op_DeleteRemoteBranch" xml:space="preserve">
+    <value>Delete remote branch</value>
+    <comment>Name of the operation that deletes a branch on its remote (git push --delete), used in "{0} failed: …".</comment>
+  </data>
+  <data name="Branch_Deleted" xml:space="preserve">
+    <value>Branch {0} deleted (was {1}). To get it back: git branch {0} {2}</value>
+    <comment>{0} = branch name, {1} = short commit id, {2} = full commit id; the command after the colon stays as it is</comment>
+  </data>
+  <data name="Branch_RemoteDeleted" xml:space="preserve">
+    <value>{0} deleted on the remote (was {1}). To push it again: git push {2} {3}:refs/heads/{4}</value>
+    <comment>{0} = remote branch (origin/feature), {1} = short commit id, {2} = remote (origin), {3} = full commit id, {4} = branch name on the remote (feature); the command stays as it is</comment>
+  </data>
+  <data name="Branch_Moved" xml:space="preserve">
+    <value>branch {0} has new commits since the question – look again</value>
+    <comment>{0} = branch name</comment>
+  </data>
+  <data name="Branch_MoreOnlyHere" xml:space="preserve">
+    <value>{1} of branch {0} are on no other branch now – look again</value>
+    <comment>{0} = branch name, {1} = number of commits with their word ("2 commits")</comment>
+  </data>
+  <data name="Branch_RemoteDefault" xml:space="preserve">
+    <value>{0} is the remote's default branch – RepoBoard never deletes it</value>
+    <comment>{0} = remote branch (origin/main)</comment>
+  </data>
+  <data name="Branch_Block_Current" xml:space="preserve">
+    <value>{0} is checked out here – switch to another branch first</value>
+    <comment>{0} = branch name</comment>
+  </data>
+  <data name="Branch_Block_CheckedOut" xml:space="preserve">
+    <value>{0} is checked out in the worktree {1} – remove the worktree first</value>
+    <comment>{0} = branch name, {1} = folder path of the worktree</comment>
+  </data>
+  <data name="Branch_Block_Unknown" xml:space="preserve">
+    <value>git could not tell which commits only {0} has</value>
+    <comment>{0} = branch name</comment>
+  </data>
 </root>

@@ -1548,14 +1548,228 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
         }
     }
 
+    // ---------- deleting branches (WP-08, ADR 0017) ----------
+
+    /// <summary>
+    /// What deleting the local branch <paramref name="branch"/> would mean, read now: whether it may go and which of its
+    /// commits only it has. For the question before a single deletion; only reads.
+    /// </summary>
+    public Task<BranchCleanup> InspectBranchAsync(RepoState repo, BranchInfo branch, CancellationToken ct) => Task.Run(async () =>
+    {
+        if (branch.IsRemote)
+        {
+            throw new ArgumentException("Only a local branch is inspected.", nameof(branch));
+        }
+
+        var context = await BranchContextAsync(repo, ct);
+        return new BranchCleanup(repo, context.DefaultBranch, [await BranchCandidateAsync(repo, branch.Name, branch, context, null, ct)]);
+    }, ct);
+
+    /// <summary>
+    /// The local branches of <paramref name="repo"/> that look done: upstream gone, contained in the remote's default branch,
+    /// or with all their changes in it (a squash merge). The default branch's own local branch and a branch on its very commit
+    /// (just created) are not listed. Only reads.
+    /// </summary>
+    public Task<BranchCleanup> FindBranchCleanupAsync(RepoState repo, CancellationToken ct) => Task.Run(async () =>
+    {
+        var context = await BranchContextAsync(repo, ct);
+        var candidates = new List<BranchCandidate>();
+        foreach (var branch in await git.BranchesAsync(repo.Path, null, ct))
+        {
+            if (branch.IsRemote || branch.Name == context.DefaultName)
+            {
+                continue;
+            }
+
+            var candidate = await BranchCandidateAsync(repo, branch.Name, branch, context, null, ct);
+            if (candidate.Gone || (candidate.Merge != BranchMerge.Unmerged && candidate.Tip != context.DefaultCommit))
+            {
+                candidates.Add(candidate);
+            }
+        }
+
+        return new BranchCleanup(repo, context.DefaultBranch, candidates);
+    }, ct);
+
+    /// <summary>
+    /// <see cref="FindBranchCleanupAsync"/> over every repository on the board (decision of the user, 2026-11-29); the
+    /// repositories with something to clean up, in the board's order. Repositories that share their refs – a linked worktree
+    /// added before WP-04 – are read once. A repository git fails in is left out; the log says why.
+    /// </summary>
+    public async Task<IReadOnlyList<BranchCleanup>> FindAllBranchCleanupAsync(CancellationToken ct)
+    {
+        var repos = _repos.Where(r => !r.Missing && IsRepository(r.Path)).ToList();
+        var found = new BranchCleanup?[repos.Count];
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenLock = new Lock();
+        await Parallel.ForEachAsync(Enumerable.Range(0, repos.Count), new ParallelOptions { MaxDegreeOfParallelism = MaxParallelNetwork, CancellationToken = ct },
+            async (i, _) =>
+            {
+                try
+                {
+                    var commonDir = await git.CommonDirAsync(repos[i].Path, ct);
+                    lock (seenLock)
+                    {
+                        if (commonDir is not null && !seen.Add(commonDir))
+                        {
+                            return;
+                        }
+                    }
+
+                    found[i] = await FindBranchCleanupAsync(repos[i], ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger?.LogError(ex, "Branch clean-up failed in {Repo}", repos[i].Path);
+                }
+            });
+
+        return [.. found.OfType<BranchCleanup>().Where(c => c.Candidates.Count > 0)];
+    }
+
+    /// <summary>Deletes branches one after the other, each checked again first (<see cref="DeleteBranchAsync"/>).</summary>
+    public async Task DeleteBranchesAsync(IReadOnlyList<BranchCandidate> confirmed, CancellationToken ct)
+    {
+        foreach (var candidate in confirmed)
+        {
+            await DeleteBranchAsync(candidate, ct);
+        }
+    }
+
+    /// <summary>
+    /// Deletes a local branch the user confirmed (ADR 0017). Checked again inside the gate right before git runs: still on the
+    /// commit the question showed, checked out nowhere, and no more of its commits only on it than the question named – a
+    /// session may have committed meanwhile (review WP-04). The activity log keeps its commit id and how to get it back.
+    /// </summary>
+    public Task<bool> DeleteBranchAsync(BranchCandidate confirmed, CancellationToken ct)
+    {
+        var repo = confirmed.Repo;
+        return RunAsync(repo, SyncText.Op_DeleteBranch, network: false, async c =>
+        {
+            if (!await git.IsBranchNameAsync(repo.Path, confirmed.Name, c))
+            {
+                return GitResult.Failed(TextFormat.Format(SyncText.InvalidBranchName, confirmed.Name));
+            }
+
+            var context = await BranchContextAsync(repo, c);
+            var now = await BranchCandidateAsync(repo, confirmed.Name, null, context, null, c);
+            if (now.Block is not null)
+            {
+                return GitResult.Failed(BranchBlockText(now));
+            }
+
+            if (now.Tip != confirmed.Tip)
+            {
+                return GitResult.Failed(TextFormat.Format(SyncText.Branch_Moved, confirmed.Name));
+            }
+
+            if (now.OnlyHere > confirmed.OnlyHere || (now.LosesCommits && !confirmed.LosesCommits))
+            {
+                return GitResult.Failed(TextFormat.Format(SyncText.Branch_MoreOnlyHere, confirmed.Name, Commits(now.OnlyHere)));
+            }
+
+            return await git.DeleteBranchAsync(repo.Path, confirmed.Name, c);
+        }, () => Info(TextFormat.Format(SyncText.Branch_Deleted, confirmed.Name, confirmed.Tip[..7], confirmed.Tip)), ct);
+    }
+
+    /// <summary>
+    /// Deletes a remote branch (<c>origin/feat</c>) on its remote, interactively – the user may need to sign in. Never the
+    /// remote's default branch; only while the branch on the remote is still where the last fetch saw it (a lease, ADR 0017).
+    /// </summary>
+    public Task<bool> DeleteRemoteBranchAsync(RepoState repo, BranchInfo branch, CancellationToken ct)
+    {
+        if (!branch.IsRemote)
+        {
+            throw new ArgumentException("Only a remote branch is deleted on its remote.", nameof(branch));
+        }
+
+        string? tip = null, remote = null, name = null;
+        return RunAsync(repo, SyncText.Op_DeleteRemoteBranch, network: true, async c =>
+        {
+            name = GitClient.LocalNameOf(branch.Name, await git.RemotesAsync(repo.Path, c));
+            if (name is null || !await git.IsBranchNameAsync(repo.Path, name, c))
+            {
+                return GitResult.Failed(TextFormat.Format(SyncText.InvalidBranchName, branch.Name));
+            }
+
+            remote = branch.Name[..^(name.Length + 1)];
+            if (await git.DefaultBranchOfAsync(repo.Path, remote, c) == branch.Name)
+            {
+                return GitResult.Failed(TextFormat.Format(SyncText.Branch_RemoteDefault, branch.Name));
+            }
+
+            tip = await git.CommitOfAsync(repo.Path, "refs/remotes/" + branch.Name, c);
+            return tip is null
+                ? GitResult.Failed(TextFormat.Format(SyncText.Merge_BranchGone, branch.Name))
+                : await git.DeleteRemoteBranchAsync(repo.Path, remote, name, tip, c);
+        }, () => Info(TextFormat.Format(SyncText.Branch_RemoteDeleted, branch.Name, tip![..7], remote, tip, name)), ct);
+    }
+
+    /// <summary>What stops a deletion, as a sentence – also the reason the question shows.</summary>
+    public static string BranchBlockText(BranchCandidate candidate) => candidate.Block switch
+    {
+        BranchBlock.Current => TextFormat.Format(SyncText.Branch_Block_Current, candidate.Name),
+        BranchBlock.CheckedOut => TextFormat.Format(SyncText.Branch_Block_CheckedOut, candidate.Name, candidate.CheckedOutAt),
+        _ => TextFormat.Format(SyncText.Branch_Block_Unknown, candidate.Name),
+    };
+
+    /// <summary>
+    /// What a branch's candidate is measured against: the remote's default branch, and which worktree has which branch checked
+    /// out (null if git could not tell – every branch is <see cref="BranchBlock.Unknown"/> then).
+    /// </summary>
+    private sealed record BranchContext(string? DefaultBranch, string? DefaultCommit, string? DefaultName,
+        IReadOnlyList<WorktreeInfo>? Worktrees);
+
+    private async Task<BranchContext> BranchContextAsync(RepoState repo, CancellationToken ct)
+    {
+        var target = await git.DefaultBranchAsync(repo.Path, ct);
+        var commit = target is null ? null : await git.CommitOfAsync(repo.Path, "refs/remotes/" + target, ct);
+        var name = target?[(target.IndexOf('/', StringComparison.Ordinal) + 1)..]; // origin/main -> main
+        return new BranchContext(target, commit, name, await git.WorktreesAsync(repo.Path, ct));
+    }
+
+    /// <param name="info">The branch as the list read it (upstream, gone); null when only the check inside the gate needs it.</param>
+    /// <param name="leaving">A worktree about to be removed with its branch: that it has the branch checked out does not count.</param>
+    private async Task<BranchCandidate> BranchCandidateAsync(RepoState repo, string name, BranchInfo? info, BranchContext context,
+        string? leaving, CancellationToken ct)
+    {
+        var tip = await git.CommitOfAsync(repo.Path, "refs/heads/" + name, ct);
+        var onlyHere = tip is null ? null : await git.CountOnlyOnAsync(repo.Path, name, ct);
+        var merge = BranchMerge.Unmerged;
+        if (tip is not null && context.DefaultCommit is { } target)
+        {
+            if (await git.IsAncestorAsync(repo.Path, tip, target, ct) == true)
+            {
+                merge = BranchMerge.Merged;
+            }
+            else if (onlyHere > 0 && await git.IsContentInAsync(repo.Path, tip, target, ct) == true)
+            {
+                merge = BranchMerge.ContentMerged;
+            }
+        }
+
+        BranchBlock? block = tip is null || onlyHere is null || context.Worktrees is null ? BranchBlock.Unknown : null;
+        var at = context.Worktrees?.FirstOrDefault(w => w.Branch == name && !(leaving is not null && SamePath(w.Path, leaving)))?.Path;
+        if (at is not null)
+        {
+            block = SamePath(at, repo.Path) ? BranchBlock.Current : BranchBlock.CheckedOut;
+        }
+
+        return new BranchCandidate(repo, name, tip ?? "", info?.Upstream, info?.Gone ?? false, merge, onlyHere ?? 0, block, at);
+    }
+
     // ---------- worktrees (WP-04, ADR 0010) ----------
 
     /// <summary>
-    /// What removing <paramref name="worktree"/> would mean, read now: whether it may go, and the ignored files git would
-    /// delete with it. For the question before a single removal; only reads.
+    /// What removing <paramref name="worktree"/> would mean, read now: whether it may go, the ignored files git would delete
+    /// with it, and whether its branch could go too (WP-08). For the question before a single removal; only reads.
     /// </summary>
-    public Task<WorktreeCandidate> InspectWorktreeAsync(RepoState worktree, CancellationToken ct) =>
-        Task.Run(async () => await InspectAsync(worktree, null, await StatusOfAsync(worktree, ct), ct), ct);
+    public Task<WorktreeCandidate> InspectWorktreeAsync(RepoState worktree, CancellationToken ct) => Task.Run(async () =>
+    {
+        var main = worktree.MainRepo ?? throw new ArgumentException("Only a linked worktree can be removed.", nameof(worktree));
+        var branches = (await git.BranchesAsync(main.Path, null, ct)).Where(b => !b.IsRemote).ToDictionary(b => b.Name, StringComparer.Ordinal);
+        return await InspectAsync(worktree, null, await StatusOfAsync(worktree, ct), await BranchContextAsync(main, ct), branches, ct);
+    }, ct);
 
     /// <summary>
     /// The worktrees of <paramref name="repo"/> that look done (decision of the user): branch merged into the remote's
@@ -1569,6 +1783,7 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
         var targetCommit = target is null ? null : await git.CommitOfAsync(repo.Path, target, ct);
         var targetName = target?[(target.IndexOf('/', StringComparison.Ordinal) + 1)..]; // origin/main -> main
         var branches = (await git.BranchesAsync(repo.Path, null, ct)).Where(b => !b.IsRemote).ToDictionary(b => b.Name, StringComparer.Ordinal);
+        var context = await BranchContextAsync(repo, ct);
         var candidates = new List<WorktreeCandidate>();
         foreach (var worktree in repo.Worktrees)
         {
@@ -1597,7 +1812,7 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
 
             if (reason is not null)
             {
-                candidates.Add(await InspectAsync(worktree, reason, status, ct));
+                candidates.Add(await InspectAsync(worktree, reason, status, context, branches, ct));
             }
         }
 
@@ -1608,21 +1823,29 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
     private async Task<RepoStatus?> StatusOfAsync(RepoState worktree, CancellationToken ct) =>
         IsRepository(worktree.Path) ? (await git.StatusAsync(worktree.Path, ct)).Status : null;
 
-    private async Task<WorktreeCandidate> InspectAsync(RepoState worktree, WorktreeReason? reason, RepoStatus? status, CancellationToken ct)
+    /// <param name="context">The main repository's default branch and worktrees, for the worktree's branch (WP-08).</param>
+    /// <param name="branches">The main repository's local branches by name.</param>
+    private async Task<WorktreeCandidate> InspectAsync(RepoState worktree, WorktreeReason? reason, RepoStatus? status,
+        BranchContext context, IReadOnlyDictionary<string, BranchInfo> branches, CancellationToken ct)
     {
         if (await BlockAsync(worktree, status, ct) is { } block)
         {
             return new(worktree, reason, block, []);
         }
 
+        // Its branch, as it would be once the worktree is gone: whether it may go too (WP-08, decision of the user).
+        var branchName = status is not null ? status.Branch : worktree.Worktree?.Branch;
+        var branch = branchName is not null && branches.TryGetValue(branchName, out var info)
+            ? await BranchCandidateAsync(worktree.MainRepo!, branchName, info, context, worktree.Path, ct)
+            : null;
         if (!Directory.Exists(worktree.Path))
         {
-            return new(worktree, reason, null, []);
+            return new(worktree, reason, null, [], branch);
         }
 
         // Without the list of what git would delete unasked, no removal (ADR 0010).
         return await git.IgnoredAsync(worktree.Path, ct) is { } ignored
-            ? new(worktree, reason, null, ignored)
+            ? new(worktree, reason, null, ignored, branch)
             : new(worktree, reason, WorktreeBlock.Unknown, []);
     }
 
@@ -1679,20 +1902,23 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
     };
 
     /// <summary>
-    /// Removes linked worktrees one after the other – folder and git's data, never the branch, never with <c>--force</c>
-    /// (ADR 0010). Each is checked again first: whatever the question showed, one that must stay now stays, and so does one
-    /// with an ignored file the user has not seen.
+    /// Removes linked worktrees one after the other – folder and git's data, never with <c>--force</c> (ADR 0010). Each is
+    /// checked again first: whatever the question showed, one that must stay now stays, and so does one with an ignored file
+    /// the user has not seen. Its branch stays unless the user ticked it (<paramref name="withBranch"/>, WP-08).
     /// </summary>
-    public async Task RemoveWorktreesAsync(IReadOnlyList<WorktreeCandidate> confirmed, CancellationToken ct)
+    /// <param name="withBranch">The worktrees whose branch goes too – only one that loses no commits
+    /// (<see cref="WorktreeCandidate.CanDeleteBranch"/>), checked again as <see cref="DeleteBranchAsync"/>.</param>
+    public async Task RemoveWorktreesAsync(IReadOnlyList<WorktreeCandidate> confirmed, CancellationToken ct,
+        IReadOnlyCollection<RepoState>? withBranch = null)
     {
         foreach (var candidate in confirmed)
         {
-            await RemoveWorktreeAsync(candidate, ct);
+            await RemoveWorktreeAsync(candidate, ct, withBranch?.Contains(candidate.Worktree) == true);
         }
     }
 
     /// <inheritdoc cref="RemoveWorktreesAsync"/>
-    public async Task<bool> RemoveWorktreeAsync(WorktreeCandidate confirmed, CancellationToken ct)
+    public async Task<bool> RemoveWorktreeAsync(WorktreeCandidate confirmed, CancellationToken ct, bool withBranch = false)
     {
         var worktree = confirmed.Worktree;
         if (worktree.MainRepo is not { } main)
@@ -1700,7 +1926,12 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
             throw new ArgumentException("Only a linked worktree can be removed.", nameof(confirmed));
         }
 
-        var branch = worktree.Status?.Branch ?? worktree.Worktree?.Branch;
+        if (withBranch && !confirmed.CanDeleteBranch)
+        {
+            throw new ArgumentException("Only a branch that loses no commits goes with its worktree.", nameof(withBranch));
+        }
+
+        var branch = withBranch ? null : worktree.Status?.Branch ?? worktree.Worktree?.Branch;
         var removed = await RunAsync(worktree, SyncText.Op_RemoveWorktree, network: false, async c =>
         {
             if (await BlockAsync(worktree, await StatusOfAsync(worktree, c), c) is { } block)
@@ -1723,7 +1954,14 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
         {
             main.RemoveWorktree(worktree);
             Notify();
-            await RefreshAsync(main, ct);
+            if (withBranch)
+            {
+                await DeleteBranchAsync(confirmed.Branch!, ct); // refreshes the main repository
+            }
+            else
+            {
+                await RefreshAsync(main, ct);
+            }
         }
 
         return removed;
