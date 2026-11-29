@@ -39,8 +39,8 @@ sign-in, SSH, hooks and LFS work exactly as in your terminal.
   merge it into the current one or rebase the current one onto it – only with no staged or changed files, and a rebase
   only of commits not pushed yet.
 - **Clean up branches:** hover a branch to delete it – RepoBoard asks first and says whether any of its commits are on no
-  other branch; a remote branch is deleted on its remote, only if nobody pushed to it since your last fetch, never the
-  remote’s default branch. “Clean up …” in the branch list (one repository) and in the settings menu (all
+  other branch; a remote branch is deleted on its remote – the question says if its commits would be gone here too – only
+  while nobody pushed to it since the question opened, and never the remote’s default branch. “Clean up …” in the branch list (one repository) and in the settings menu (all
   repositories) list the branches that look done – upstream deleted, merged, or squash-merged (their changes are in the
   default branch) – and tick those whose upstream is gone and that lose nothing; one with commits of its own asks again.
   The activity log keeps each deleted branch’s commit id with the command that brings it back.

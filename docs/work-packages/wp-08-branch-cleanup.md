@@ -66,3 +66,24 @@ Der Nutzer hat den Plan mit diesen Antworten freigegeben („Ja, umsetzen“):
   - Der Knopf in der Kopfzeile kam ins Einstellungsmenü (Entscheidung oben); die Kopfzeile ist wieder so breit wie vorher (24 px zu breit bei 1440 px, Backlog).
   - Der Worktree-Dialog scrollte seitlich: die Karte ist eine Spalte, das alte `align-items: flex-start` ließ das Label so breit wie den Pfad werden; jetzt `stretch`, der Pfad endet wieder mit „…“.
   - Nachgeprüft mit neuer Testinstanz: Menüeintrag öffnet den Dialog über alle Repos und schließt das Menü; Text und Worktree-Dialog wie oben.
+
+## Nachtrag: Code-Review (2026-11-29)
+Ein eigener Reviewer-Agent hat den Branch geprüft (Skill `branch-code-review`). Entscheidung des Nutzers: „Alle beheben“.
+1. **M – Rücknahme nach Squash-Merge galt als „drin“:** behoben. Ein lokaler Folgecommit, der einen Teil des gemergten Stands zurücknimmt, fiel beim Merge des ganzen Branches auf die Seite von `main`; der Branch war vorangehakt und ging ohne „Trotzdem löschen“. Jetzt wird zusätzlich jeder Commit einzeln von seinem Elternteil aus auf `main` gespielt (`merge-tree --merge-base`). Test „taken-back“ scheitert ohne den Fix.
+2. **M – Remote-Rückfrage ohne festen Commit:** behoben. `InspectRemoteBranchAsync` liest Commit, Commits ohne Kopie und Standardbranch beim Öffnen; das Tor vergleicht, die Lease nimmt diesen Commit. Test (Fetch bei offener Rückfrage) scheitert ohne den Fix; im E2E nachgestellt: Rückfrage offen, Kollege pusht, Fetch, „Trotzdem löschen“ → abgelehnt, Branch bleibt.
+3. **M – Standardbranch des Remotes ungeschützt:** behoben. (a) Remote ohne lokales `HEAD` (`remote add`): der Server wird gefragt (`ls-remote --symref`). (b) Lokaler Branch `origin/main`: voller Ref statt `--short`. Tests scheitern ohne die Fixes.
+4. **M – Remote-Rückfrage nannte verlorene Commits nicht:** behoben. Die Commits ohne Kopie (sie gehen mit dem Remote-Tracking-Branch) stehen in der Rückfrage, dann mit „Trotzdem löschen“; im E2E geprüft.
+5. **K – Zwei Branches auf demselben Squash-Commit:** behoben. Das Tor lehnt nur ab, was die Rückfrage nicht nannte und wirklich verloren ginge. Test scheitert mit der alten Bedingung.
+6. **K – Fenster zwischen Prüfung und `branch -D` (Verdacht):** nicht nachgestellt (Millisekunden, nur über `update-ref` von außen); als hingenommenes Restrisiko im Code und in ADR 0017.
+7. **K – Branch eines laufenden Rebase in einem Worktree:** behoben, zählt als dort ausgecheckt. Test scheitert ohne den Fix.
+8. **K – Aufräumen über alle Repos:** behoben. Über `EachAsync` (nur lesend: Fehler ins Log), `MaxParallelReads`, `Paths`, Hauptworktree bevorzugt, Repos mit `origin` ohne `origin/HEAD` bleiben mit Hinweis. Test scheitert ohne die Bevorzugung.
+9. **K – UI:** behoben. Die zweite Rückfrage hat ihren Titel („Commits löschen, die es sonst nirgends gibt?“, im E2E geprüft), Dialogtitel laufen über `VisibleText.Of`.
+- Vorher schon da: `DefaultBranchAsync` mit `--short` (mitbehoben mit 3b); veralteter Remote-Tracking-Branch zählt bis zum nächsten Fetch als Kopie (unvermeidbar, in ADR 0017).
+- Regeln: `git.md` (Inhalt drin, Remote mit Lease auf den Commit der Rückfrage, kurze Ref-Namen mehrdeutig).
+
+### Zweiter Durchgang
+Derselbe Reviewer hat die Fix-Commits geprüft: die Fixes zu 2–9 decken ihre Befunde. Drei neue Punkte; Entscheidung des Nutzers: „Ja, alle drei beheben“.
+- **A (M) – Fix 1 verfehlte Squash-Merges mit Review-Fixes:** behoben. Je Commit allein ergab ein überholter Zwischenstand (Datei angelegt, im Review geändert) einen Konflikt → „nicht gemergt“. Jetzt: ganzer Branch gemergt ändert nichts **und** kein einzelner Commit ändert `main`; ein Konflikt eines einzelnen Commits gilt als überholt. Restlücke (Rücknahme, die selbst kollidiert) in ADR 0017. Test „reviewed“ scheitert mit der alten Behandlung, „taken-back“ bleibt nicht gemergt.
+- **B (K) – Worktree-Aufräumen am lokalen Branch `origin/main` gemessen:** behoben, `refs/remotes/` davor. Dabei gefunden: `%(upstream:short)` der Branchliste hat dieselbe Mehrdeutigkeit (ein Worktree, der `origin/main` folgt, galt als gemergt) – jetzt der volle Ref. Beides scheitert im Test ohne den Fix.
+- **C (K) – veraltetes lokales `HEAD` (Verdacht):** nachgestellt (`origin/HEAD` zeigt auf ein gelöschtes `origin/master`) und behoben: vor dem Remote-Löschen fragt das Tor immer den Server. Test scheitert ohne den Fix.
+- Der Reviewer sah einen von 496 Core-Tests einmal rot (welcher, ist nicht festgehalten); in allen anderen Läufen, auch hier, grün. Im Blick behalten.
