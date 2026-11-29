@@ -1,6 +1,6 @@
 # R1 Gesamt-Review 0.4.0 umgesetzt
 
-Branch `wp/r1-review-0.4`, 2026-11-22, noch ohne Release.
+Branch `wp/r1-review-0.4`, 2026-11-22, Release 0.5.0.
 
 ## Anlass
 - `/complete-code-review` nach Release 0.4.0: acht Agenten nach Themen auf `3318da0`, Befunde, Vorschläge und Fragen in [`docs/review-0.4.0.md`](../review-0.4.0.md).
