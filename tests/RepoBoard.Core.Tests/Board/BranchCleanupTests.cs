@@ -296,6 +296,9 @@ public sealed class BranchCleanupTests : IDisposable
         // A remote from "remote add" has no HEAD of its own: the board asks the server (code review WP-08).
         GitSandbox.Git(_git.Mine, "remote", "add", "upstream", _git.Remote);
         GitSandbox.Git(_git.Mine, "fetch", "upstream");
+        // git 2.48 and later set refs/remotes/upstream/HEAD on that fetch (remote.*.followRemoteHEAD): taken away again, as an
+        // older git or a remote added without a fetch leaves it (CI WP-08, git 2.56).
+        GitSandbox.TryGit(_git.Mine, "remote", "set-head", "upstream", "--delete");
         // A local branch called origin/main made "symbolic-ref --short" answer remotes/origin/main.
         GitSandbox.Git(_git.Mine, "branch", "origin/main");
         var repo = await AddMineAsync();
