@@ -81,6 +81,14 @@ public sealed class BranchCleanupTests : IDisposable
         TheyDelete("squashed");
         Branch("abandoned");
         TheyDelete("abandoned");
+        // Squash-merged, then a commit of its own takes part of it back: merged as a whole it would look "in" (code review WP-08).
+        Branch("taken-back");
+        TheyMerge("taken-back", squash: true);
+        TheyDelete("taken-back");
+        GitSandbox.Git(_git.Mine, "switch", "taken-back");
+        GitSandbox.Git(_git.Mine, "rm", "-q", "taken-back.txt");
+        GitSandbox.Git(_git.Mine, "commit", "-m", "take it back");
+        GitSandbox.Git(_git.Mine, "switch", "main");
         Branch("alive");
         TheyMerge("alive"); // merged, but its remote branch stays – a long-lived one, maybe
         Branch("conflicting", "a.txt"); // changes the file main changes too: no squash merge of it
@@ -100,7 +108,9 @@ public sealed class BranchCleanupTests : IDisposable
 
         Assert.Equal("origin/main", cleanup.DefaultBranch);
         var found = cleanup.Candidates.ToDictionary(c => c.Name);
-        Assert.Equal(["abandoned", "alive", "conflicting", "merged", "squashed", "wt"], found.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["abandoned", "alive", "conflicting", "merged", "squashed", "taken-back", "wt"], found.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal((BranchMerge.Unmerged, true, 2), (found["taken-back"].Merge, found["taken-back"].Gone, found["taken-back"].OnlyHere));
+        Assert.True(found["taken-back"].LosesCommits);
         Assert.Equal((BranchMerge.Merged, true, 0), (found["merged"].Merge, found["merged"].Gone, found["merged"].OnlyHere));
         Assert.Equal((BranchMerge.ContentMerged, true, 1), (found["squashed"].Merge, found["squashed"].Gone, found["squashed"].OnlyHere));
         Assert.Equal((BranchMerge.Unmerged, true, 1), (found["abandoned"].Merge, found["abandoned"].Gone, found["abandoned"].OnlyHere));

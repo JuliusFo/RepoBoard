@@ -963,11 +963,17 @@ public sealed class GitClient(GitRunner runner)
         return result.Success && int.TryParse(result.Output.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
     }
 
+    /// <summary>The most commits <see cref="IsContentInAsync"/> checks one by one; a longer branch is "cannot tell".</summary>
+    public const int MaxContentCommits = 100;
+
     /// <summary>
-    /// True if merging <paramref name="branch"/> into <paramref name="target"/> would change nothing: its changes are in the
-    /// target already – a squash merge of its pull request. <c>merge-tree --write-tree</c> (git 2.38) merges without a worktree
-    /// or index and writes only objects; the result is compared with the target's tree. False on a conflict, null if git
-    /// cannot tell (an older git).
+    /// True if every commit of <paramref name="branch"/> that <paramref name="target"/> does not contain is there by content
+    /// already – a squash merge of its pull request. Each commit on its own: replaying it onto the target
+    /// (<c>merge-tree --write-tree --merge-base=&lt;its parent&gt;</c>, git 2.40) must change nothing. Merging the branch as a
+    /// whole is not enough: a later commit that takes back part of the merged change falls to the target's side and would
+    /// count as "in" while it is in no ref (code review WP-08). Writes only objects, no index, no worktree. False if a commit
+    /// changes something or conflicts; null if git cannot tell (an older git, a merge commit on the branch, more than
+    /// <see cref="MaxContentCommits"/> commits).
     /// </summary>
     public async Task<bool?> IsContentInAsync(string repo, string branch, string target, CancellationToken ct)
     {
@@ -976,16 +982,44 @@ public sealed class GitClient(GitRunner runner)
             return null;
         }
 
-        var merged = await Local(repo, ct, "merge-tree", "--write-tree", "--no-messages", target, branch);
-        if (merged.ExitCode == 1)
+        var tree = await Local(repo, ct, "rev-parse", "--verify", "--quiet", target + "^{tree}");
+        var commits = await Local(repo, ct, "rev-list", "--parents", $"--max-count={MaxContentCommits + 1}", $"{target}..{branch}", "--");
+        if (!tree.Success || !commits.Success)
         {
-            return false; // a conflict: the branch has changes the target does not
+            return null;
         }
 
-        var tree = await Local(repo, ct, "rev-parse", "--verify", "--quiet", target + "^{tree}");
-        return merged.Success && tree.Success && merged.Output.Split('\n')[0].Trim() is { Length: > 0 } result
-            ? result == tree.Output.Trim()
-            : null;
+        var lines = commits.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (lines.Length > MaxContentCommits)
+        {
+            return null;
+        }
+
+        foreach (var line in lines)
+        {
+            if (line.Split(' ') is not [var commit, var parent] || !IsCommitId(commit) || !IsCommitId(parent))
+            {
+                return null; // a merge commit or a root: no single parent to replay it from
+            }
+
+            var replayed = await Local(repo, ct, "merge-tree", "--write-tree", "--no-messages", "--merge-base=" + parent, target, commit);
+            if (replayed.ExitCode == 1)
+            {
+                return false; // a conflict: the commit has changes the target does not
+            }
+
+            if (!replayed.Success || replayed.Output.Split('\n')[0].Trim() is not { Length: > 0 } result)
+            {
+                return null;
+            }
+
+            if (result != tree.Output.Trim())
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
