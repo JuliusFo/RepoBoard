@@ -8,11 +8,7 @@ Der Nutzer wollte die Ideenliste als Pakete abgelegt haben (2026-11-20). Zuschni
 
 ### Gruppe A – nötig für den Alltag
 
-#### WP-08 Branches aufräumen
-Branch `wp/08-branch-cleanup`.
-- Lokalen Branch löschen (`branch -d`, nur gemergt), Remote-Branch löschen (`push --delete`), alle Branches mit Upstream „gone“ auf einmal (Liste, Häkchen).
-- Invariante: `branch -D` (ungemergt) nur mit eigener Rückfrage, ADR.
-- Offen: auch über alle Repos auf einmal („gone“-Branches überall)?
+Alle erledigt (WP-06, WP-07, WP-08).
 
 ### Gruppe B – sehr nützlich, weil RepoBoard alle Repos sieht
 

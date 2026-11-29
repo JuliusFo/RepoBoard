@@ -19,13 +19,19 @@ Ideen und Themen, die nicht zum aktuellen Paket gehören – nach Bereich. Gepla
 ## Worktrees (Fortsetzung von WP-04)
 
 - Worktree anlegen (Branch wählen oder neu, Ordner vorschlagen, z. B. neben dem Repo).
-- Beim Entfernen auch den Branch löschen, wenn er gemergt ist – gehört zu WP-08 (Branches aufräumen).
 - Auto-Pull je Worktree (Fast-Forward seines Branches nach dem Auto-Fetch des Repos); bräuchte Konfiguration Version 2 – vom Nutzer erst einmal nicht gewollt (2026-11-21).
 - Status je Worktree: seit WP-03 nur bei Änderungen und alle 2 min als Rückfall; bei Repos mit sehr vielen Worktrees noch messen (Prozessstarts beim Start und bei „Status neu lesen“).
 - Ein verknüpfter Worktree, der schon vor WP-04 selbst auf dem Board stand, erscheint doppelt (oben und unter seinem Repo); ihn entfernen oder automatisch übernehmen?
-- Worktrees aller Repos auf einmal aufräumen (wie „gone“-Branches überall in WP-08).
+- Worktrees aller Repos auf einmal aufräumen (wie „Branches aufräumen“ über alle Repos seit WP-08).
 - Push auf einem Branch mit gelöschtem Upstream (`HasUpstream`, also ohne `-u`) legt den gelöschten Remote-Branch wieder an – seit „Upstream gelöscht“ sichtbar (vorher schon da, Review WP-04).
 - Lokale Commits eines Branches mit gelöschtem Upstream zählen nicht als „Voraus“ (Chip, Tray; vorher schon da, Review WP-04).
+
+## Branches (Fortsetzung von WP-08)
+
+- „Wiederherstellen“ als Knopf an der Zeile des Aktivitätsprotokolls (heute steht dort der Befehl `git branch <name> <id>`).
+- Beim Löschen eines lokalen Branches auch seinen Remote-Branch löschen (Häkchen in der Rückfrage).
+- Remote-Branches aufräumen: die Remote-Branches, die im Standardbranch stecken, als Liste mit Häkchen (heute nur einzeln per Klick).
+- Aufräumen über alle Repos liest je Branch drei bis vier git-Aufrufe: bei Repos mit sehr vielen Branches messen.
 
 ## Diff (Fortsetzung von WP-05)
 
