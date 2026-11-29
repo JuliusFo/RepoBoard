@@ -870,7 +870,10 @@ Log: {1}</value>
     <value>{0} auf dem Remote löschen?</value>
   </data>
   <data name="Branch_DeleteRemoteText" xml:space="preserve">
-    <value>{0} verschwindet auf dem Remote für alle. RepoBoard löscht ihn nur, wenn seit deinem letzten Fetch niemand darauf gepusht hat; das Aktivitätsprotokoll behält seine Commit-ID.</value>
+    <value>{0} verschwindet auf dem Remote für alle. RepoBoard löscht ihn nur, solange er auf dem jetzigen Stand ist – nicht, wenn inzwischen jemand darauf gepusht hat; das Aktivitätsprotokoll behält seine Commit-ID.</value>
+  </data>
+  <data name="Branch_DeleteRemoteText_Loses" xml:space="preserve">
+    <value>{0} hat {1} ohne Kopie auf einem anderen Branch. Auf dem Remote gelöscht, ist er auch hier weg: nur die Commit-ID im Aktivitätsprotokoll bringt ihn zurück – bis git nicht mehr erreichbare Commits aufräumt.</value>
   </data>
   <data name="Branch_DeleteRemoteConfirm" xml:space="preserve">
     <value>Auf dem Remote löschen</value>

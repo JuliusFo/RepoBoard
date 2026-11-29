@@ -592,6 +592,10 @@
     <value>{0} is the remote's default branch – RepoBoard never deletes it</value>
     <comment>{0} = remote branch (origin/main)</comment>
   </data>
+  <data name="Branch_RemoteDefaultUnknown" xml:space="preserve">
+    <value>could not ask {0} for its default branch – nothing was deleted</value>
+    <comment>{0} = remote name (origin)</comment>
+  </data>
   <data name="Branch_Block_Current" xml:space="preserve">
     <value>{0} is checked out here – switch to another branch first</value>
     <comment>{0} = branch name</comment>

@@ -51,6 +51,21 @@ public sealed record BranchCandidate(RepoState Repo, string Name, string Tip, st
     public bool Ticked => CanDelete && Gone && !LosesCommits;
 }
 
+/// <summary>
+/// A remote branch (<c>origin/feat</c>) and what deleting it on its remote would mean, read when the question opens (code
+/// review WP-08): the board deletes it only while it is still on <paramref name="Tip"/>, so commits a fetch brought in
+/// meanwhile are never deleted unseen.
+/// </summary>
+/// <param name="Remote">The remote (<c>origin</c>, the longest that matches).</param>
+/// <param name="Branch">The branch's name on the remote (<c>feat</c>).</param>
+/// <param name="OnlyHere">Commits no other remote branch, local branch or tag has – git removes the remote-tracking branch with it.</param>
+/// <param name="IsDefault">The remote's default branch as far as its local <c>HEAD</c> says: never deleted.</param>
+public sealed record RemoteBranchCandidate(RepoState Repo, string Name, string Remote, string Branch, string Tip, int OnlyHere,
+    bool IsDefault)
+{
+    public bool LosesCommits => OnlyHere > 0;
+}
+
 /// <summary>What branch clean-up found in one repository.</summary>
 /// <param name="DefaultBranch">The remote's default branch (<c>origin/main</c>) merged branches are measured against; null without <c>origin/HEAD</c>.</param>
 public sealed record BranchCleanup(RepoState Repo, string? DefaultBranch, IReadOnlyList<BranchCandidate> Candidates);

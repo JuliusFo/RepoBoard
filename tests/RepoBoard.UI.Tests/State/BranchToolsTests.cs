@@ -37,6 +37,22 @@ public sealed class BranchToolsTests
     public void The_question_says_what_deleting_the_branch_loses(BranchCandidate branch, string text, string confirm) =>
         Assert.Equal((text, confirm), BranchTools.DeleteQuestion(branch, "origin/main"));
 
+    private static RemoteBranchCandidate RemoteBranch(int onlyHere, bool isDefault = false) =>
+        new(Repo, "origin/feat", "origin", "feat", new string('b', 40), onlyHere, isDefault);
+
+    public static TheoryData<RemoteBranchCandidate, string, string> RemoteQuestions => new()
+    {
+        { RemoteBranch(0), TextFormat.Format(BoardText.Branch_DeleteRemoteText, "origin/feat"), BoardText.Branch_DeleteRemoteConfirm },
+        // Its commits go with the remote-tracking branch: said, with "Delete anyway" (code review WP-08).
+        { RemoteBranch(2), TextFormat.Format(BoardText.Branch_DeleteRemoteText_Loses, "origin/feat", Commits(2)), BoardText.Branch_DeleteAnyway },
+        { RemoteBranch(0, isDefault: true), TextFormat.Format(SyncText.Branch_RemoteDefault, "origin/feat"), "" },
+    };
+
+    [Theory]
+    [MemberData(nameof(RemoteQuestions))]
+    public void The_question_before_deleting_on_the_remote_says_what_it_loses(RemoteBranchCandidate branch, string text, string confirm) =>
+        Assert.Equal((text, confirm), BranchTools.DeleteRemoteQuestion(branch));
+
     [Fact]
     public void Clean_up_says_why_a_branch_is_listed_and_warns_of_commits_it_loses()
     {

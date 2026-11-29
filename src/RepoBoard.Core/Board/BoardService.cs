@@ -1673,37 +1673,100 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
     }
 
     /// <summary>
-    /// Deletes a remote branch (<c>origin/feat</c>) on its remote, interactively – the user may need to sign in. Never the
-    /// remote's default branch; only while the branch on the remote is still where the last fetch saw it (a lease, ADR 0017).
+    /// What deleting the remote branch <paramref name="branch"/> (<c>origin/feat</c>) on its remote would mean, read now: its
+    /// commit, the commits only it has, whether it is the remote's default branch. For the question; only reads. The
+    /// problem instead when git cannot tell (code review WP-08).
     /// </summary>
-    public Task<bool> DeleteRemoteBranchAsync(RepoState repo, BranchInfo branch, CancellationToken ct)
+    public Task<(RemoteBranchCandidate? Candidate, string? Problem)> InspectRemoteBranchAsync(RepoState repo, BranchInfo branch,
+        CancellationToken ct) => Task.Run(async () =>
     {
         if (!branch.IsRemote)
         {
             throw new ArgumentException("Only a remote branch is deleted on its remote.", nameof(branch));
         }
 
-        string? tip = null, remote = null, name = null;
+        return await ReadRemoteBranchAsync(repo, branch.Name, ct);
+    }, ct);
+
+    private async Task<(RemoteBranchCandidate? Candidate, string? Problem)> ReadRemoteBranchAsync(RepoState repo, string fullName,
+        CancellationToken ct)
+    {
+        var name = GitClient.LocalNameOf(fullName, await git.RemotesAsync(repo.Path, ct));
+        if (name is null || !await git.IsBranchNameAsync(repo.Path, name, ct))
+        {
+            return (null, TextFormat.Format(SyncText.InvalidBranchName, fullName));
+        }
+
+        var remote = fullName[..^(name.Length + 1)];
+        if (await git.CommitOfAsync(repo.Path, "refs/remotes/" + fullName, ct) is not { } tip)
+        {
+            return (null, TextFormat.Format(SyncText.Merge_BranchGone, fullName));
+        }
+
+        if (await git.CountOnlyOnRemoteAsync(repo.Path, fullName, ct) is not { } onlyHere)
+        {
+            return (null, TextFormat.Format(SyncText.Branch_Block_Unknown, fullName));
+        }
+
+        var isDefault = await git.DefaultBranchOfAsync(repo.Path, remote, ct) == fullName;
+        return (new RemoteBranchCandidate(repo, fullName, remote, name, tip, onlyHere, isDefault), null);
+    }
+
+    /// <summary>
+    /// Deletes a remote branch on its remote, interactively – the user may need to sign in. Checked inside the gate right
+    /// before git runs (ADR 0017, code review WP-08): still on the commit the question showed – a fetch may have brought
+    /// someone's commits meanwhile – and no more commits only on it than the question named; never the remote's default
+    /// branch, and when no local <c>HEAD</c> names it (a remote from <c>remote add</c>) the server is asked. The push carries
+    /// a lease on that same commit.
+    /// </summary>
+    public Task<bool> DeleteRemoteBranchAsync(RemoteBranchCandidate confirmed, CancellationToken ct)
+    {
+        var repo = confirmed.Repo;
         return RunAsync(repo, SyncText.Op_DeleteRemoteBranch, network: true, async c =>
         {
-            name = GitClient.LocalNameOf(branch.Name, await git.RemotesAsync(repo.Path, c));
-            if (name is null || !await git.IsBranchNameAsync(repo.Path, name, c))
+            var (now, problem) = await ReadRemoteBranchAsync(repo, confirmed.Name, c);
+            if (now is null)
             {
-                return GitResult.Failed(TextFormat.Format(SyncText.InvalidBranchName, branch.Name));
+                return GitResult.Failed(problem!);
             }
 
-            remote = branch.Name[..^(name.Length + 1)];
-            if (await git.DefaultBranchOfAsync(repo.Path, remote, c) == branch.Name)
+            if (now.IsDefault)
             {
-                return GitResult.Failed(TextFormat.Format(SyncText.Branch_RemoteDefault, branch.Name));
+                return GitResult.Failed(TextFormat.Format(SyncText.Branch_RemoteDefault, confirmed.Name));
             }
 
-            tip = await git.CommitOfAsync(repo.Path, "refs/remotes/" + branch.Name, c);
-            return tip is null
-                ? GitResult.Failed(TextFormat.Format(SyncText.Merge_BranchGone, branch.Name))
-                : await git.DeleteRemoteBranchAsync(repo.Path, remote, name, tip, c);
-        }, () => Info(TextFormat.Format(SyncText.Branch_RemoteDeleted, branch.Name, tip![..7], remote, tip, name)), ct);
+            if (now.Tip != confirmed.Tip)
+            {
+                return GitResult.Failed(TextFormat.Format(SyncText.Branch_Moved, confirmed.Name));
+            }
+
+            if (now.OnlyHere > confirmed.OnlyHere)
+            {
+                return GitResult.Failed(TextFormat.Format(SyncText.Branch_MoreOnlyHere, confirmed.Name, Commits(now.OnlyHere)));
+            }
+
+            if (await git.DefaultBranchOfAsync(repo.Path, now.Remote, c) is null)
+            {
+                var serverDefault = await git.ServerDefaultBranchAsync(repo.Path, now.Remote, c);
+                if (serverDefault is null)
+                {
+                    return GitResult.Failed(TextFormat.Format(SyncText.Branch_RemoteDefaultUnknown, now.Remote));
+                }
+
+                if (serverDefault == now.Branch)
+                {
+                    return GitResult.Failed(TextFormat.Format(SyncText.Branch_RemoteDefault, confirmed.Name));
+                }
+            }
+
+            return await git.DeleteRemoteBranchAsync(repo.Path, now.Remote, now.Branch, confirmed.Tip, c);
+        }, () => Info(TextFormat.Format(SyncText.Branch_RemoteDeleted, confirmed.Name, confirmed.Tip[..7], confirmed.Remote, confirmed.Tip,
+            confirmed.Branch)), ct);
     }
+
+    /// <summary>The question's sentence for a remote branch that must stay, or null.</summary>
+    public static string? RemoteBlockText(RemoteBranchCandidate candidate) =>
+        candidate.IsDefault ? TextFormat.Format(SyncText.Branch_RemoteDefault, candidate.Name) : null;
 
     /// <summary>What stops a deletion, as a sentence – also the reason the question shows.</summary>
     public static string BranchBlockText(BranchCandidate candidate) => candidate.Block switch

@@ -980,8 +980,12 @@ Log: {1}</value>
     <comment>{0} = remote branch (origin/feature)</comment>
   </data>
   <data name="Branch_DeleteRemoteText" xml:space="preserve">
-    <value>{0} disappears on the remote for everyone. RepoBoard deletes it only if nobody pushed to it since your last fetch; the activity log keeps its commit id.</value>
+    <value>{0} disappears on the remote for everyone. RepoBoard deletes it only while it is where it is now – not if someone pushed to it since; the activity log keeps its commit id.</value>
     <comment>{0} = remote branch (origin/feature)</comment>
+  </data>
+  <data name="Branch_DeleteRemoteText_Loses" xml:space="preserve">
+    <value>{0} has {1} that no other branch has. Deleted on the remote, it is gone here too: only the commit id in the activity log brings it back – until git cleans up unreachable commits.</value>
+    <comment>{0} = remote branch (origin/feature), {1} = number of commits with their word ("2 commits")</comment>
   </data>
   <data name="Branch_DeleteRemoteConfirm" xml:space="preserve">
     <value>Delete on remote</value>

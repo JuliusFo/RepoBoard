@@ -199,36 +199,65 @@ public sealed class BranchCleanupTests : IDisposable
         Assert.Contains(TextFormat.Format(SyncText.Branch_Block_Current, "feature"), repo.Error);
     }
 
+    private static BranchInfo Remote(string name) => new(name, false, true, null, 0, 0, false, null);
+
+    private async Task<RemoteBranchCandidate> AskRemoteAsync(RepoState repo, string name)
+    {
+        var (candidate, problem) = await _board.InspectRemoteBranchAsync(repo, Remote(name), Ct);
+        Assert.Null(problem);
+        return candidate!;
+    }
+
     [Fact]
-    public async Task A_remote_branch_is_deleted_on_its_remote_only_where_the_last_fetch_saw_it()
+    public async Task A_remote_branch_is_deleted_on_its_remote_only_on_the_commit_its_question_showed()
     {
         GitSandbox.Git(_git.Theirs, "switch", "-c", "theirs");
         GitSandbox.Commit(_git.Theirs, "t.txt", "t");
         GitSandbox.Git(_git.Theirs, "push", "-u", "origin", "theirs");
         Fetch();
         var repo = await AddMineAsync();
-        var branch = new BranchInfo("origin/theirs", false, true, null, 0, 0, false, null);
-        GitSandbox.Commit(_git.Theirs, "t2.txt", "t2");
-        GitSandbox.Git(_git.Theirs, "push"); // a commit the board has not seen
 
-        Assert.False(await _board.DeleteRemoteBranchAsync(repo, branch, Ct));
+        // Its commit is on no other ref here: deleting it on the remote takes the remote-tracking branch with it (code review WP-08).
+        var asked = await AskRemoteAsync(repo, "origin/theirs");
+        Assert.Equal(("origin", "theirs", 1, true), (asked.Remote, asked.Branch, asked.OnlyHere, asked.LosesCommits));
+
+        // A commit the board has not seen: the lease refuses on the server.
+        GitSandbox.Commit(_git.Theirs, "t2.txt", "t2");
+        GitSandbox.Git(_git.Theirs, "push");
+        Assert.False(await _board.DeleteRemoteBranchAsync(asked, Ct));
         Assert.True(OnRemote("theirs"));
 
+        // A fetch (auto-fetch) brings it in while the question is open: the gate refuses, not the commit the fetch brought.
         Fetch();
-        Assert.True(await _board.DeleteRemoteBranchAsync(repo, branch, Ct));
+        Assert.False(await _board.DeleteRemoteBranchAsync(asked, Ct));
+        Assert.True(OnRemote("theirs"));
+        Assert.Contains(TextFormat.Format(SyncText.Branch_Moved, "origin/theirs"), repo.Error);
+
+        Assert.True(await _board.DeleteRemoteBranchAsync(await AskRemoteAsync(repo, "origin/theirs"), Ct));
         Assert.False(OnRemote("theirs"));
         Assert.False(GitSandbox.TryGit(_git.Mine, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/theirs"));
     }
 
     [Fact]
-    public async Task The_remotes_default_branch_is_never_deleted()
+    public async Task The_remotes_default_branch_is_never_deleted_also_without_a_local_HEAD_or_with_a_branch_named_like_it()
     {
+        // A remote from "remote add" has no HEAD of its own: the board asks the server (code review WP-08).
+        GitSandbox.Git(_git.Mine, "remote", "add", "upstream", _git.Remote);
+        GitSandbox.Git(_git.Mine, "fetch", "upstream");
+        // A local branch called origin/main made "symbolic-ref --short" answer remotes/origin/main.
+        GitSandbox.Git(_git.Mine, "branch", "origin/main");
         var repo = await AddMineAsync();
 
-        Assert.False(await _board.DeleteRemoteBranchAsync(repo, new BranchInfo("origin/main", false, true, null, 0, 0, false, null), Ct));
+        var origin = await AskRemoteAsync(repo, "origin/main");
+        var upstream = await AskRemoteAsync(repo, "upstream/main");
 
-        Assert.True(OnRemote("main"));
+        Assert.True(origin.IsDefault);
+        Assert.False(upstream.IsDefault); // nothing local names it
+        Assert.False(await _board.DeleteRemoteBranchAsync(origin with { IsDefault = false }, Ct)); // checked again, whatever was asked
         Assert.Contains(TextFormat.Format(SyncText.Branch_RemoteDefault, "origin/main"), repo.Error);
+        Assert.False(await _board.DeleteRemoteBranchAsync(upstream, Ct));
+        Assert.Contains(TextFormat.Format(SyncText.Branch_RemoteDefault, "upstream/main"), repo.Error);
+        Assert.True(OnRemote("main"));
     }
 
     [Fact]

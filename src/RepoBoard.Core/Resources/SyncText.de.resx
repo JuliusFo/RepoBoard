@@ -505,6 +505,9 @@
   <data name="Branch_RemoteDefault" xml:space="preserve">
     <value>{0} ist der Standardbranch des Remotes – den löscht RepoBoard nie</value>
   </data>
+  <data name="Branch_RemoteDefaultUnknown" xml:space="preserve">
+    <value>konnte {0} nicht nach seinem Standardbranch fragen – nichts gelöscht</value>
+  </data>
   <data name="Branch_Block_Current" xml:space="preserve">
     <value>{0} ist hier ausgecheckt – erst auf einen anderen Branch wechseln</value>
   </data>

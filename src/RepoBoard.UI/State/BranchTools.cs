@@ -27,6 +27,15 @@ public static class BranchTools
         };
     }
 
+    /// <summary>
+    /// The question before deleting a remote branch on its remote: whether commits of it are nowhere else (they go with the
+    /// remote-tracking branch, code review WP-08); without a confirm button (empty) for the remote's default branch.
+    /// </summary>
+    public static (string Text, string Confirm) DeleteRemoteQuestion(RemoteBranchCandidate branch) =>
+        BoardService.RemoteBlockText(branch) is { } block ? (block, "")
+        : branch.LosesCommits ? (TextFormat.Format(BoardText.Branch_DeleteRemoteText_Loses, branch.Name, Commits(branch.OnlyHere)), BoardText.Branch_DeleteAnyway)
+        : (TextFormat.Format(BoardText.Branch_DeleteRemoteText, branch.Name), BoardText.Branch_DeleteRemoteConfirm);
+
     /// <summary>Why clean-up lists a branch, and what deleting it means – one short line each; a warning for commits it loses.</summary>
     public static IReadOnlyList<(string Text, bool Warn)> Lines(BranchCandidate branch, string? defaultBranch)
     {

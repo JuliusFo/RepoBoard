@@ -1033,11 +1033,59 @@ public sealed class GitClient(GitRunner runner)
             : Network(repo, GitCallMode.Interactive, ct, "push", $"--force-with-lease=refs/heads/{branch}:{expected}", remote,
                 "--delete", "refs/heads/" + branch);
 
-    /// <summary>The default branch of <paramref name="remote"/> as <c>origin/main</c>, from its <c>HEAD</c>; null without one.</summary>
+    /// <summary>
+    /// The default branch of <paramref name="remote"/> as <c>origin/main</c>, from its local <c>HEAD</c> (set by a clone, not by
+    /// <c>remote add</c>); null without one. The full ref, cut by hand: <c>--short</c> answers <c>remotes/origin/main</c> once a
+    /// local branch is called <c>origin/main</c> (code review WP-08).
+    /// </summary>
     public async Task<string?> DefaultBranchOfAsync(string repo, string remote, CancellationToken ct)
     {
-        var result = await Local(repo, ct, "symbolic-ref", "--quiet", "--short", $"refs/remotes/{remote}/HEAD");
-        return result.Success && result.Output.Trim() is { Length: > 0 } name ? name : null;
+        if (remote.StartsWith('-'))
+        {
+            return null;
+        }
+
+        var result = await Local(repo, ct, "symbolic-ref", "--quiet", $"refs/remotes/{remote}/HEAD");
+        const string prefix = "refs/remotes/";
+        return result.Success && result.Output.Trim() is { Length: > 0 } full && full.StartsWith(prefix, StringComparison.Ordinal)
+            ? full[prefix.Length..]
+            : null;
+    }
+
+    /// <summary>
+    /// The default branch the server of <paramref name="remote"/> names (<c>ls-remote --symref &lt;remote&gt; HEAD</c>) as
+    /// <c>main</c>; null if it names none or cannot be reached. Network, interactive: only right before deleting on it.
+    /// </summary>
+    public async Task<string?> ServerDefaultBranchAsync(string repo, string remote, CancellationToken ct)
+    {
+        if (remote.StartsWith('-'))
+        {
+            return null;
+        }
+
+        var result = await Network(repo, GitCallMode.Interactive, ct, "ls-remote", "--symref", remote, "HEAD");
+        const string prefix = "ref: refs/heads/";
+        return result.Success
+            ? result.Output.Split('\n').Select(l => l.TrimEnd('\r')).FirstOrDefault(l => l.StartsWith(prefix, StringComparison.Ordinal) && l.EndsWith("\tHEAD", StringComparison.Ordinal))
+                is { } line ? line[prefix.Length..^"\tHEAD".Length] : null
+            : null;
+    }
+
+    /// <summary>
+    /// How many commits of the remote branch <paramref name="remoteBranch"/> (<c>origin/feat</c>) no other remote branch, local
+    /// branch or tag contains – what deleting it on the remote would leave to its commit id alone: git removes the
+    /// remote-tracking branch with it. <c>--exclude</c> holds only for the next <c>--remotes</c>. Null if git cannot tell.
+    /// </summary>
+    public async Task<int?> CountOnlyOnRemoteAsync(string repo, string remoteBranch, CancellationToken ct)
+    {
+        if (remoteBranch.StartsWith('-'))
+        {
+            return null;
+        }
+
+        var result = await Local(repo, ct, "rev-list", "--count", "refs/remotes/" + remoteBranch, "--not", "--exclude=" + remoteBranch,
+            "--remotes", "--branches", "--tags");
+        return result.Success && int.TryParse(result.Output.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
     }
 
     /// <summary>The git folder all worktrees of a repository share; null if git fails.</summary>
@@ -1057,11 +1105,7 @@ public sealed class GitClient(GitRunner runner)
     }
 
     /// <summary>The remote's default branch as <c>origin/main</c>, from <c>origin/HEAD</c> (set by a clone); null without one.</summary>
-    public async Task<string?> DefaultBranchAsync(string repo, CancellationToken ct)
-    {
-        var result = await Local(repo, ct, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD");
-        return result.Success && result.Output.Trim() is { Length: > 0 } name ? name : null;
-    }
+    public Task<string?> DefaultBranchAsync(string repo, CancellationToken ct) => DefaultBranchOfAsync(repo, "origin", ct);
 
     /// <summary>The commit a ref or commit id from git names; null if there is none.</summary>
     public async Task<string?> CommitOfAsync(string repo, string rev, CancellationToken ct)
