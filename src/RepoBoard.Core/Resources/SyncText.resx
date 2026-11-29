@@ -585,7 +585,7 @@
     <comment>{0} = branch name</comment>
   </data>
   <data name="Branch_MoreOnlyHere" xml:space="preserve">
-    <value>{1} of branch {0} are on no other branch now – look again</value>
+    <value>branch {0} now has {1} that no other branch has – look again</value>
     <comment>{0} = branch name, {1} = number of commits with their word ("2 commits")</comment>
   </data>
   <data name="Branch_RemoteDefault" xml:space="preserve">

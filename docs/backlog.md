@@ -81,6 +81,7 @@ Ideen und Themen, die nicht zum aktuellen Paket gehören – nach Bereich. Gepla
 
 ## Dateiwächter (Fortsetzung von WP-03)
 
+- Nach dem Entfernen eines Worktrees warnt das Log einmal „Cannot watch <worktree> … Zugriff verweigert“: der Wächter-Abgleich greift nach dem Ordner, während Windows ihn noch löscht (E2E WP-08; der Weg des Entfernens ist der von WP-04, vermutlich schon vorher so). Fehlende Ordner beim Abgleich still übergehen.
 - Die Ordner, deren Änderungen nichts auslösen (`bin`, `obj`, `node_modules`, `.vs`, `.idea`, `TestResults`), sind fest: stattdessen die ignorierten Pfade von git fragen (`check-ignore --stdin`) oder die Liste einstellbar machen.
 - Ein Repo mit eigenem Git-Ordner außerhalb (Submodul, `--separate-git-dir`) wird nur beobachtet, wenn auch dieser Ordner eine Wurzel ist – gelöst über `WatchMap.Roots`, aber nicht end-to-end geprüft.
 - Ein erfolgreicher Status löscht einen Status-Fehler in der Zeile nicht; er steht bis zum Ausblenden oder zur nächsten erfolgreichen Operation (vorher schon da, Review WP-03). Bei Erfolg löschen?

@@ -22,7 +22,10 @@ Der Nutzer hat den Plan mit diesen Antworten freigegeben („Ja, umsetzen“):
   - Remote-Branch mit Lease auf den Commit des letzten Fetch; nie der Standardbranch des Remotes.
   - Ein Branch, der hier oder in einem Worktree ausgecheckt ist, zeigt nur den Grund (Rückfrage ohne Knopf).
   - Das Häkchen „Branch mitlöschen“ gibt es nur für Branches ohne Verlust; einer mit eigenen Commits bleibt mit Hinweis. Vorangehakt wie beim Aufräumen, auch beim Entfernen eines einzelnen Worktrees.
-- Der Knopf „Branches aufräumen“ sitzt in der Kopfzeile neben „Alle fetchen“; der Löschknopf in der Branchliste erscheint beim Überfahren wie Merge und Rebase.
+- Der Löschknopf in der Branchliste erscheint beim Überfahren wie Merge und Rebase.
+
+## Entscheidung des Nutzers aus dem E2E (2026-11-29)
+- Der Knopf „Branches aufräumen“ (alle Repos) stand zuerst in der Kopfzeile neben „Alle fetchen“ und schob bei 1440 px „Ordner scannen“, „Repo hinzufügen“ und das Einstellungsmenü aus dem Fenster (vorher fehlten schon ~30 px, damit ~180 px). Entscheidung des Nutzers: **ins Einstellungsmenü** – Abschnitt „Branches“, Zeile „Branches aller Repos“ mit „Aufräumen …“.
 
 ## Gebaut
 - **Core:**
@@ -34,7 +37,7 @@ Der Nutzer hat den Plan mit diesen Antworten freigegeben („Ja, umsetzen“):
 - **UI:**
   - `BranchCleanupDialog` (ein Repo oder alle, zweite Rückfrage für Branches mit Verlust).
   - `RepoDetailsPanel`: Löschknopf je Branch (lokal und remote), „Aufräumen …“ über der Branchliste, Rückfragen.
-  - `Shell`: „Branches aufräumen“ in der Kopfzeile.
+  - `SettingsMenu`: „Branches aller Repos – Aufräumen …“; `Shell` öffnet den Dialog.
   - `WorktreeDialog`: „Branch … mitlöschen“ bzw. „Branch … bleibt“; die Karte ist kein Label mehr, damit das zweite Häkchen nicht den Worktree an- oder abwählt.
   - `ConfirmDialog` ohne Bestätigungsknopf, wenn er nur einen Grund zeigt.
   - `UI/State/BranchTools` (`DeleteQuestion`, `Lines`, `LosingLine`, `BranchSelection`), CSS, Texte in `BoardText`, Summary von `Icons.Trash`.
@@ -50,3 +53,16 @@ Der Nutzer hat den Plan mit diesen Antworten freigegeben („Ja, umsetzen“):
     - Remote: ein Commit, den der letzte Fetch nicht sah, verhindert das Löschen (Lease); nach dem Fetch geht es, der Remote-Tracking-Branch ist weg. `origin/main` wird nie gelöscht.
     - Worktree mit Branch: gemergt und gone → Häkchen angeboten und vorangehakt, beide weg; mit eigenem Commit → nicht angeboten, `withBranch` wirft.
     - Über alle Repos: Mine, ein verknüpfter Worktree davon als eigenes Repo und Theirs → ein Eintrag (gemeinsamer Git-Ordner einmal, Theirs ohne Kandidaten).
+- E2E (2026-11-29, Testinstanz mit `--data-dir` im Scratchpad, Repos `proj` und `other` mit Bare-Remote und einem Klon „theirs“ dort; `Test-InjectedInput.ps1`: Eingaben kommen durch). Alle Klicks mit echter Maus (`Invoke-RealClick.ps1`), Text per CDP:
+  - Überfahren von `feat-abandoned` zeigt den Löschknopf; die Rückfrage hat den Fokus, nennt den Commit ohne andere Kopie und hat „Trotzdem löschen“. Bestätigt: Branch weg, das Protokoll nennt Commit und `git branch …`.
+  - `feat-wt` (im Worktree ausgecheckt): die Rückfrage nennt nur den Grund, einziger Knopf „Schließen“.
+  - `origin/feat-remote-only`: „Auf dem Remote löschen“ löscht ihn im Bare-Remote; das Protokoll nennt den Befehl zum erneuten Pushen.
+  - „Aufräumen …“ in `proj`: `develop` (gemergt, Upstream lebt) nicht angehakt, `feat-merged` und `feat-squash` angehakt, `feat-wt` gesperrt mit Grund. An- und Abhaken per Klick auf Name und Häkchen ändert den Zähler, der gesperrte reagiert nicht. „2 Branches löschen“ löscht genau diese.
+  - Worktree-Dialog: „Branch feat-wt mitlöschen“ angehakt; Klick darauf und auf sein Häkchen schaltet nur den Branch, nicht den Worktree. Entfernen löscht Worktree und Branch.
+  - Über alle Repos: nach Repo gruppiert, `old-fix` angehakt, `spike` (je ein Commit ohne Kopie) nicht. Beide `spike` angehakt: zweite Rückfrage mit „spike in other – 1 Commit“ und „spike in proj – 1 Commit“; „Zurück“ behält die Häkchen. Während die zweite Rückfrage offen war, per CLI ein Commit auf `proj/spike`: „Trotzdem löschen“ löscht `other/old-fix` und `other/spike`, `proj/spike` bleibt mit „hat seit der Rückfrage neue Commits“.
+  - Log: eine Warnung „Cannot watch …proj-wt … Zugriff verweigert“ beim Entfernen des Worktrees (Wächter-Abgleich während Windows den Ordner löscht; Weg von WP-04, Backlog).
+- Aus dem E2E behoben:
+  - „1 Commit von … liegen“: die Texte mit Anzahl sind jetzt für einen und mehrere Commits richtig („hat 1 Commit ohne Kopie auf einem anderen Branch“).
+  - Der Knopf in der Kopfzeile kam ins Einstellungsmenü (Entscheidung oben); die Kopfzeile ist wieder so breit wie vorher (24 px zu breit bei 1440 px, Backlog).
+  - Der Worktree-Dialog scrollte seitlich: die Karte ist eine Spalte, das alte `align-items: flex-start` ließ das Label so breit wie den Pfad werden; jetzt `stretch`, der Pfad endet wieder mit „…“.
+  - Nachgeprüft mit neuer Testinstanz: Menüeintrag öffnet den Dialog über alle Repos und schließt das Menü; Text und Worktree-Dialog wie oben.

@@ -1,5 +1,5 @@
 @* The settings beside the board (ADR 0006): what closing does, start with Windows, notifications, the auto-sync pause;
-   the updates (WP-10). *@
+   branch clean-up over every repository (WP-08); the updates (WP-10). *@
 @inherits BoardComponent
 @inject IAutostart Autostart
 
@@ -32,6 +32,12 @@
                     }
                 </select>
             </div>
+            @* Clean-up over every repository (WP-08): here, not in the header, which is already too wide at 1440 px (decision of the user). *@
+            <div class="setting-head">@BoardText.Branches</div>
+            <div class="setting">
+                <span>@BoardText.Branches_CleanUpAll</span>
+                <button class="btn small" title="@BoardText.Branches_CleanUpAll_Hint" @onclick="CleanUpBranches">@BoardText.Branches_CleanUp</button>
+            </div>
             <UpdateSettings Settings="Settings" />
         </div>
     }
@@ -45,6 +51,15 @@
     [Parameter, EditorRequired] public AppSettings Settings { get; set; } = null!;
 
     [Parameter] public bool Paused { get; set; }
+
+    /// <summary>"Clean up …" of every repository's branches (WP-08): the shell opens the dialog.</summary>
+    [Parameter] public EventCallback OnCleanUpBranches { get; set; }
+
+    private Task CleanUpBranches()
+    {
+        _open = false;
+        return OnCleanUpBranches.InvokeAsync();
+    }
 
     private static readonly NotificationLevel[] Levels = [NotificationLevel.PullsAndProblems, NotificationLevel.Problems, NotificationLevel.Off];
     private bool _open;

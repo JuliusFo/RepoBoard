@@ -500,7 +500,7 @@
     <value>der Branch {0} hat seit der Rückfrage neue Commits – bitte noch einmal ansehen</value>
   </data>
   <data name="Branch_MoreOnlyHere" xml:space="preserve">
-    <value>{1} von {0} liegen jetzt auf keinem anderen Branch – bitte noch einmal ansehen</value>
+    <value>der Branch {0} hat jetzt {1} ohne Kopie auf einem anderen Branch – bitte noch einmal ansehen</value>
   </data>
   <data name="Branch_RemoteDefault" xml:space="preserve">
     <value>{0} ist der Standardbranch des Remotes – den löscht RepoBoard nie</value>

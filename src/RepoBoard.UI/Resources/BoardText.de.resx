@@ -807,7 +807,7 @@ Log: {1}</value>
     <value>Branches finden, die erledigt aussehen (Upstream gelöscht, gemergt, per Squash gemergt), und löschen</value>
   </data>
   <data name="Branches_CleanUpAll" xml:space="preserve">
-    <value>Branches aufräumen</value>
+    <value>Branches aller Repos</value>
   </data>
   <data name="Branches_CleanUpAll_Hint" xml:space="preserve">
     <value>In allen Repos die Branches finden, die erledigt aussehen (Upstream gelöscht, gemergt, per Squash gemergt), und löschen</value>
@@ -852,10 +852,10 @@ Log: {1}</value>
     <value>Jeder Commit von {0} liegt auch auf einem anderen Branch. Das Aktivitätsprotokoll behält seine Commit-ID.</value>
   </data>
   <data name="Branch_DeleteText_Content" xml:space="preserve">
-    <value>{0} hat {1}, die kein anderer Branch hat, aber seine Änderungen sind schon in {2} (Squash-Merge). Das Aktivitätsprotokoll behält seine Commit-ID.</value>
+    <value>{0} hat {1} ohne Kopie auf einem anderen Branch, aber seine Änderungen sind schon in {2} (Squash-Merge). Das Aktivitätsprotokoll behält seine Commit-ID.</value>
   </data>
   <data name="Branch_DeleteText_Loses" xml:space="preserve">
-    <value>{1} von {0} liegen auf keinem anderen Branch. Nach dem Löschen holt sie nur die Commit-ID im Aktivitätsprotokoll zurück – bis git nicht mehr erreichbare Commits aufräumt.</value>
+    <value>{0} hat {1} ohne Kopie auf einem anderen Branch. Nach dem Löschen bringt nur die Commit-ID im Aktivitätsprotokoll den Branch zurück – bis git nicht mehr erreichbare Commits aufräumt.</value>
   </data>
   <data name="Branch_DeleteConfirm" xml:space="preserve">
     <value>Branch löschen</value>
