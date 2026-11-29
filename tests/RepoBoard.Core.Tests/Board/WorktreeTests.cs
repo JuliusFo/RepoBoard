@@ -302,6 +302,9 @@ public sealed class WorktreeTests : IDisposable
         MainMovesOn();
         // dirty and merged: shown, never removable
         File.WriteAllText(Path.Combine(merged, "work.txt"), "work");
+        // A local branch called origin/main on an older commit: "merged" is measured against the remote branch all the same
+        // (second review pass WP-08).
+        GitSandbox.Git(_git.Mine, "branch", "origin/main", "main");
         var repo = await AddMineAsync();
         Directory.Move(missing, missing + "-moved");
         await _board.RefreshAllAsync(Ct);

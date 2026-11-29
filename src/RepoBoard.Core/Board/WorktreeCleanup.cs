@@ -39,9 +39,20 @@ public enum WorktreeBlock
 /// <param name="Reason">Why clean-up suggests it; null when the user picked it.</param>
 /// <param name="Block">Why it stays; null when it may go.</param>
 /// <param name="Ignored">The ignored files and folders git deletes with it, unasked (<c>bin/</c>, <c>.env</c>).</param>
-public sealed record WorktreeCandidate(RepoState Worktree, WorktreeReason? Reason, WorktreeBlock? Block, IReadOnlyList<string> Ignored)
+/// <param name="Branch">Its branch as it would be once the worktree is gone (WP-08); null when detached or the worktree stays.</param>
+public sealed record WorktreeCandidate(RepoState Worktree, WorktreeReason? Reason, WorktreeBlock? Block, IReadOnlyList<string> Ignored,
+    BranchCandidate? Branch = null)
 {
     public bool CanRemove => Block is null;
+
+    /// <summary>
+    /// Its branch may go with it (decision of the user, 2026-11-29): only one that loses no commits – a branch with work of
+    /// its own needs the question of its own in the branch list (ADR 0017).
+    /// </summary>
+    public bool CanDeleteBranch => CanRemove && Branch is { CanDelete: true, LosesCommits: false };
+
+    /// <summary>"Delete branch too" is ticked when the question opens for a branch clean-up would tick (<see cref="BranchCandidate.Ticked"/>).</summary>
+    public bool BranchTicked => CanDeleteBranch && Branch!.Ticked;
 
     /// <summary>
     /// Ticked when the question opens: the worktree the user picked, and those whose remote side is gone (upstream deleted,

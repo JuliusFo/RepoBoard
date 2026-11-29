@@ -42,7 +42,7 @@
         <button class="btn" title="@BoardText.FetchAll_Hint" @onclick="FetchAll">@Icons.Fetch @BoardText.FetchAll</button>
         <button class="btn" title="@BoardText.Scan_Hint" @onclick="Scan">@BoardText.Scan</button>
         <button class="btn primary" title="@BoardText.Add_Hint" @onclick="Add">@Icons.Plus @BoardText.Add</button>
-        <SettingsMenu Settings="Board.Settings" Paused="Board.AutoSyncPaused" />
+        <SettingsMenu Settings="Board.Settings" Paused="Board.AutoSyncPaused" OnCleanUpBranches="() => _branchCleanup = true" />
     </header>
 
     <main class="board">
@@ -114,6 +114,11 @@
     <WorktreeDialog @key="dialog" Repo="dialog.Repo" Worktree="dialog.Worktree" OnClose="() => _worktreeDialog = null" />
 }
 
+@if (_branchCleanup)
+{
+    <BranchCleanupDialog OnClose="() => _branchCleanup = false" />
+}
+
 @if (_scan is { } scan)
 {
     <ScanDialog @key="scan" Root="@scan.Root" Selection="scan.Selection" OnClose="() => _scan = null" />
@@ -124,6 +129,9 @@
     private readonly HashSet<RepoState> _worktreesOpen = [];
     private WorktreeDialogRequest? _worktreeDialog;
     private ScanRequest? _scan;
+
+    /// <summary>Branch clean-up over every repository is open (WP-08, decision of the user).</summary>
+    private bool _branchCleanup;
 
     /// <summary>The repositories a scan found, waiting for the user to tick (review 0.4.0, A9).</summary>
     private sealed record ScanRequest(string Root, ScanSelection Selection);

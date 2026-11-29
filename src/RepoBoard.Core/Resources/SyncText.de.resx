@@ -484,4 +484,37 @@
   <data name="StashApply_Conflicts" xml:space="preserve">
     <value>erst die Konflikte lösen – mit Konfliktdateien wendet git keinen Stash-Eintrag an</value>
   </data>
+  <data name="Op_DeleteBranch" xml:space="preserve">
+    <value>Branch löschen</value>
+  </data>
+  <data name="Op_DeleteRemoteBranch" xml:space="preserve">
+    <value>Remote-Branch löschen</value>
+  </data>
+  <data name="Branch_Deleted" xml:space="preserve">
+    <value>Branch {0} gelöscht (war {1}). Zurückholen: git branch {0} {2}</value>
+  </data>
+  <data name="Branch_RemoteDeleted" xml:space="preserve">
+    <value>{0} auf dem Remote gelöscht (war {1}). Wieder pushen: git push {2} {3}:refs/heads/{4}</value>
+  </data>
+  <data name="Branch_Moved" xml:space="preserve">
+    <value>der Branch {0} hat seit der Rückfrage neue Commits – bitte noch einmal ansehen</value>
+  </data>
+  <data name="Branch_MoreOnlyHere" xml:space="preserve">
+    <value>der Branch {0} hat jetzt {1} ohne Kopie auf einem anderen Branch – bitte noch einmal ansehen</value>
+  </data>
+  <data name="Branch_RemoteDefault" xml:space="preserve">
+    <value>{0} ist der Standardbranch des Remotes – den löscht RepoBoard nie</value>
+  </data>
+  <data name="Branch_RemoteDefaultUnknown" xml:space="preserve">
+    <value>konnte {0} nicht nach seinem Standardbranch fragen – nichts gelöscht</value>
+  </data>
+  <data name="Branch_Block_Current" xml:space="preserve">
+    <value>{0} ist hier ausgecheckt – erst auf einen anderen Branch wechseln</value>
+  </data>
+  <data name="Branch_Block_CheckedOut" xml:space="preserve">
+    <value>{0} ist im Worktree {1} ausgecheckt – erst den Worktree entfernen</value>
+  </data>
+  <data name="Branch_Block_Unknown" xml:space="preserve">
+    <value>git konnte nicht sagen, welche Commits nur {0} hat</value>
+  </data>
 </root>

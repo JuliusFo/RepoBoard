@@ -192,6 +192,14 @@ code { font-family: var(--mono); font-size: 12px; }
 .pick-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
 .pick-item input { margin-top: 3px; }
 .pick-item.blocked { cursor: default; background: var(--surface-2); }
+/* A worktree with its branch's own checkbox (WP-08): the card is no label, its two parts are. */
+/* stretch: with the row's flex-start the label took its content's width and a long path scrolled the dialog (E2E WP-08). */
+.pick-item.stacked { flex-direction: column; align-items: stretch; gap: 6px; cursor: default; }
+.pick-main { display: flex; gap: 10px; align-items: flex-start; min-width: 0; cursor: pointer; }
+.pick-item.blocked .pick-main { cursor: default; }
+.pick-sub { display: flex; align-items: center; gap: 6px; margin-left: 23px; font-size: 12px; cursor: pointer; }
+/* The repository above its branches in clean-up over every repository (WP-08). */
+.pick-group { margin-top: 6px; font-weight: 600; }
 .pick-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .wt-name { display: flex; align-items: center; gap: 8px; }
 .pick-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }

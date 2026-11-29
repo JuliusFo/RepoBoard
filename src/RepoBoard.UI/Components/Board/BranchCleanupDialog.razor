@@ -1,0 +1,146 @@
+@* Branch clean-up (WP-08, ADR 0017): the branches of one repository, or of every repository, that look done – each with why
+   it is listed, why it stays and what deleting it loses; only those that may go can be ticked. Branches that lose commits
+   get a second question naming them (decision of the user, 2026-11-29). *@
+@inherits BoardComponent
+
+<div class="modal-backdrop" @onclick="OnClose"></div>
+<div class="dialog" role="dialog" aria-modal="true" aria-label="@Title" tabindex="-1" @ref="_dialog" @onkeydown="OnKeyDown">
+    <header>
+        <span>@Title</span>
+        <button class="btn icon-only ghost" title="@BoardText.Dialog_Close" @onclick="OnClose">@Icons.Close</button>
+    </header>
+    <div class="dialog-body">
+        @if (_selection is null)
+        {
+            <p class="muted"><span class="spinner inline"></span> @BoardText.Loading</p>
+        }
+        else if (_confirmLosing)
+        {
+            <p>@BoardText.BranchCleanup_LosingText</p>
+            <div class="wt-ignored confirm-files">
+                @foreach (var branch in _selection.Losing)
+                {
+                    <code>@VisibleText.Of(BranchTools.LosingLine(branch))</code>
+                }
+            </div>
+        }
+        else
+        {
+            <p class="muted">@BoardText.BranchCleanup_Explain</p>
+            @foreach (var cleanup in _selection.Cleanups.Where(c => c.DefaultBranch is null))
+            {
+                <div class="note failed">@TextFormat.Format(BoardText.BranchCleanup_NoDefaultBranch, cleanup.Repo.Name)</div>
+            }
+            @if (_selection.Cleanups.All(c => c.Candidates.Count == 0))
+            {
+                <p>@BoardText.BranchCleanup_Nothing</p>
+            }
+            <div class="pick-list">
+                @foreach (var cleanup in _selection.Cleanups.Where(c => c.Candidates.Count > 0))
+                {
+                    @if (Repo is null)
+                    {
+                        <div class="pick-group" @key="cleanup.Repo">@cleanup.Repo.Name</div>
+                    }
+                    @foreach (var branch in cleanup.Candidates)
+                    {
+                        <label class="pick-item @(branch.CanDelete ? "" : "blocked")" @key="branch">
+                            <input type="checkbox" checked="@_selection.IsSelected(branch)" disabled="@(!branch.CanDelete)" @onchange="() => _selection.Toggle(branch)" />
+                            <span class="pick-text">
+                                <strong>@VisibleText.Of(branch.Name)</strong>
+                                @foreach (var line in BranchTools.Lines(branch, cleanup.DefaultBranch))
+                                {
+                                    <span class="@(line.Warn ? "pick-warn" : "")">@VisibleText.Of(line.Text)</span>
+                                }
+                                @if (!branch.CanDelete)
+                                {
+                                    <span class="pick-warn">@Icons.Warning @VisibleText.Of(BoardService.BranchBlockText(branch))</span>
+                                }
+                            </span>
+                        </label>
+                    }
+                }
+            </div>
+        }
+    </div>
+    <footer>
+        <span class="spacer"></span>
+        @if (_confirmLosing)
+        {
+            <button class="btn ghost" @onclick="() => _confirmLosing = false">@BoardText.Dialog_Back</button>
+            <button class="btn danger" disabled="@_deleting" @onclick="Delete">@Icons.Trash @BoardText.Branch_DeleteAnyway</button>
+        }
+        else
+        {
+            var count = _selection?.Selected.Count ?? 0;
+            <button class="btn ghost" @onclick="OnClose">@BoardText.Dialog_Cancel</button>
+            <button class="btn danger" disabled="@(count == 0 || _deleting)" @onclick="Next">
+                @Icons.Trash @TextFormat.Plural(count, BoardText.BranchCleanup_DeleteOne, BoardText.BranchCleanup_DeleteOther)
+            </button>
+        }
+    </footer>
+</div>
+
+@code {
+    /// <summary>The repository whose branches are cleaned up; null for every repository on the board.</summary>
+    [Parameter] public RepoState? Repo { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private ElementReference _dialog;
+    private BranchSelection? _selection;
+
+    /// <summary>The second question: the ticked branches that lose commits.</summary>
+    private bool _confirmLosing;
+
+    private bool _deleting;
+
+    /// <summary>The second question has its own title, naming what it asks (code review WP-08).</summary>
+    private string Title => _confirmLosing ? BoardText.BranchCleanup_LosingTitle
+        : Repo is { } repo ? TextFormat.Format(BoardText.BranchCleanup_Title, repo.Name)
+        : BoardText.BranchCleanup_TitleAll;
+
+    /// <summary>Esc closes, so the dialog takes the keyboard when it opens (review 0.4.0, A30).</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await FocusQuietlyAsync(_dialog);
+        }
+    }
+
+    private Task OnKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await GuardAsync(async () =>
+        {
+            IReadOnlyList<BranchCleanup> found = Repo is { } repo
+                ? [await Board.FindBranchCleanupAsync(repo, default)]
+                : await Board.FindAllBranchCleanupAsync(default);
+            _selection = new BranchSelection(found);
+        });
+        _selection ??= new BranchSelection([]); // failed: the activity log says why
+    }
+
+    /// <summary>Deletes, or first asks about the branches that lose commits.</summary>
+    private Task Next()
+    {
+        if (_selection!.Losing.Count > 0)
+        {
+            _confirmLosing = true;
+            return Task.CompletedTask;
+        }
+
+        return Delete();
+    }
+
+    private Task Delete() => GuardAsync(async () =>
+    {
+        _deleting = true;
+        // In the board's order; the board checks each again (ADR 0017).
+        var branches = _selection!.Selected;
+        await OnClose.InvokeAsync();
+        await Board.DeleteBranchesAsync(branches, default);
+    });
+}

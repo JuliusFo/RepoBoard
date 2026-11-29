@@ -32,11 +32,18 @@ sign-in, SSH, hooks and LFS work exactly as in your terminal.
 - **Worktrees:** a repository’s linked worktrees (`git worktree`) as rows below it, behind a count you click to show
   them – with branch, ahead/behind and changes, and the same actions; worktrees made by Claude Code sessions are marked.
   Remove one, or clean up those that look done (branch merged, upstream deleted, folder gone): RepoBoard asks first,
-  lists the ignored files git deletes with it, and never removes a worktree with changes. The branch always stays.
+  lists the ignored files git deletes with it, and never removes a worktree with changes. Its branch goes too only if you
+  tick “Delete branch too” – offered when no commit of it is lost.
 - **Branches:** switch to a local branch, or to a remote one as a new local branch that tracks exactly it; create a new
   one. The list shows how far each branch is ahead of or behind its upstream, and when it last changed. Hover a branch to
   merge it into the current one or rebase the current one onto it – only with no staged or changed files, and a rebase
   only of commits not pushed yet.
+- **Clean up branches:** hover a branch to delete it – RepoBoard asks first and says whether any of its commits are on no
+  other branch; a remote branch is deleted on its remote – the question says if its commits would be gone here too – only
+  while nobody pushed to it since the question opened, and never the remote’s default branch. “Clean up …” in the branch list (one repository) and in the settings menu (all
+  repositories) list the branches that look done – upstream deleted, merged, or squash-merged (their changes are in the
+  default branch) – and tick those whose upstream is gone and that lose nothing; one with commits of its own asks again.
+  The activity log keeps each deleted branch’s commit id with the command that brings it back.
 - **Finish a merge or rebase:** an unfinished merge, rebase, cherry-pick or revert – started in RepoBoard, your IDE or
   your terminal – shows above the files of the opened row with where it stands (“commit 2 of 5”). Conflicted files have
   their own group: open one in VS Code (with its merge editor), then mark it resolved – RepoBoard asks if git still finds

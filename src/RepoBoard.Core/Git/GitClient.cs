@@ -260,9 +260,10 @@ public sealed class GitClient(GitRunner runner)
     public async Task<IReadOnlyList<BranchInfo>> BranchesAsync(string repo, string? current, CancellationToken ct)
     {
         // for-each-ref writes "ahead 1, behind 2" and "gone" untranslated; the date as a number, shown in the UI's language
-        // (review 0.4.0, A19).
+        // (review 0.4.0, A19). The upstream as its full ref: ":short" answers "remotes/origin/main" once a local branch is called
+        // "origin/main" (second review pass WP-08).
         var result = await Local(repo, ct, "for-each-ref",
-            "--format=%(refname)%09%(upstream:short)%09%(upstream:track,nobracket)%09%(committerdate:unix)",
+            "--format=%(refname)%09%(upstream)%09%(upstream:track,nobracket)%09%(committerdate:unix)",
             "refs/heads", "refs/remotes");
         return result.Success ? ParseBranches(result.Output, current) : [];
     }
@@ -280,7 +281,7 @@ public sealed class GitClient(GitRunner runner)
             {
                 var shortName = name["refs/heads/".Length..];
                 var (ahead, behind, gone) = Track(Part(2));
-                local.Add(new BranchInfo(shortName, shortName == current, false, Part(1), ahead, behind, gone, Date(Part(3))));
+                local.Add(new BranchInfo(shortName, shortName == current, false, ShortRef(Part(1)), ahead, behind, gone, Date(Part(3))));
             }
             else if (name.StartsWith("refs/remotes/", StringComparison.Ordinal) && !name.EndsWith("/HEAD", StringComparison.Ordinal))
             {
@@ -293,6 +294,12 @@ public sealed class GitClient(GitRunner runner)
         var tracked = local.Select(b => b.Upstream).OfType<string>().ToHashSet(StringComparer.Ordinal);
         return [.. local.OrderByDescending(b => b.IsCurrent).ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase),
             .. remote.Where(b => !tracked.Contains(b.Name)).OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase)];
+
+        // An upstream on a remote as "origin/main", a local one as "main".
+        static string? ShortRef(string? full) =>
+            full?.StartsWith("refs/remotes/", StringComparison.Ordinal) == true ? full["refs/remotes/".Length..]
+            : full?.StartsWith("refs/heads/", StringComparison.Ordinal) == true ? full["refs/heads/".Length..]
+            : full;
 
         // "ahead 1", "behind 2", "ahead 1, behind 2", "gone" – nothing when in step.
         static (int Ahead, int Behind, bool Gone) Track(string? track)
@@ -934,6 +941,189 @@ public sealed class GitClient(GitRunner runner)
             ? Local(repo, ct, "stash", "drop", "--quiet", $"stash@{{{position}}}")
             : Task.FromResult(GitResult.Failed(SyncText.Stash_Gone));
 
+    // ---------- deleting branches (WP-08, ADR 0017) ----------
+
+    /// <summary>
+    /// Deletes a local branch, merged or not (<c>branch -D</c>): <c>-d</c> measures "merged" against the branch's upstream or
+    /// else HEAD, so it refuses a branch whose upstream is gone and that only the remote's default branch contains, and every
+    /// squash-merged one. Only after the board's own check (ADR 0017: the commits the branch alone has, counted again inside
+    /// the gate, and a question when there are any). git still refuses a branch checked out in a worktree. The caller checks
+    /// the name (<see cref="IsBranchNameAsync"/>).
+    /// </summary>
+    public Task<GitResult> DeleteBranchAsync(string repo, string branch, CancellationToken ct) =>
+        Local(repo, ct, "branch", "-D", "--", branch);
+
+    /// <summary>
+    /// How many commits of the local branch <paramref name="branch"/> no other branch, remote branch or tag contains – what
+    /// deleting it would leave to its commit id alone. Null if git cannot tell. A branch name holds none of <c>*?[</c>
+    /// (<c>check-ref-format</c>), so <c>--exclude</c> takes it as it is.
+    /// </summary>
+    public async Task<int?> CountOnlyOnAsync(string repo, string branch, CancellationToken ct)
+    {
+        if (branch.StartsWith('-'))
+        {
+            return null;
+        }
+
+        var result = await Local(repo, ct, "rev-list", "--count", "refs/heads/" + branch, "--not", "--exclude=" + branch, "--branches",
+            "--remotes", "--tags");
+        return result.Success && int.TryParse(result.Output.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
+    }
+
+    /// <summary>The most commits <see cref="IsContentInAsync"/> checks one by one; a longer branch is "cannot tell".</summary>
+    public const int MaxContentCommits = 100;
+
+    /// <summary>
+    /// True if the changes of <paramref name="branch"/> are in <paramref name="target"/> already – a squash merge of its pull
+    /// request. Two checks, git 2.40, only objects written (no index, no worktree):
+    /// <list type="number">
+    /// <item>Merging the branch as a whole (<c>merge-tree --write-tree</c>) changes nothing: its net change is there.</item>
+    /// <item>No commit of it that the target does not contain changes the target when replayed from its own parent
+    /// (<c>--merge-base=&lt;parent&gt;</c>). Without this a later commit that takes back part of the merged change fell to the
+    /// target's side and counted as "in" while it is in no ref (code review WP-08). A conflict here is an earlier state a later
+    /// commit of the branch replaced (a review fix of the same lines) and is accepted – rejecting it missed nearly every
+    /// squash merge of more than one commit (second review pass WP-08). Left open: a take-back that itself conflicts, because
+    /// the target changed the same lines again afterwards (ADR 0017).</item>
+    /// </list>
+    /// False if one check finds a change or the whole branch conflicts; null if git cannot tell (an older git, a merge commit
+    /// on the branch, more than <see cref="MaxContentCommits"/> commits).
+    /// </summary>
+    public async Task<bool?> IsContentInAsync(string repo, string branch, string target, CancellationToken ct)
+    {
+        if (branch.StartsWith('-') || target.StartsWith('-'))
+        {
+            return null;
+        }
+
+        var tree = await Local(repo, ct, "rev-parse", "--verify", "--quiet", target + "^{tree}");
+        var commits = await Local(repo, ct, "rev-list", "--parents", $"--max-count={MaxContentCommits + 1}", $"{target}..{branch}", "--");
+        if (!tree.Success || !commits.Success)
+        {
+            return null;
+        }
+
+        var merged = await Local(repo, ct, "merge-tree", "--write-tree", "--no-messages", target, branch);
+        if (merged.ExitCode == 1)
+        {
+            return false; // a conflict: the branch has changes the target does not
+        }
+
+        if (!merged.Success || merged.Output.Split('\n')[0].Trim() is not { Length: > 0 } whole)
+        {
+            return null;
+        }
+
+        if (whole != tree.Output.Trim())
+        {
+            return false;
+        }
+
+        var lines = commits.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (lines.Length > MaxContentCommits)
+        {
+            return null;
+        }
+
+        foreach (var line in lines)
+        {
+            if (line.Split(' ') is not [var commit, var parent] || !IsCommitId(commit) || !IsCommitId(parent))
+            {
+                return null; // a merge commit or a root: no single parent to replay it from
+            }
+
+            var replayed = await Local(repo, ct, "merge-tree", "--write-tree", "--no-messages", "--merge-base=" + parent, target, commit);
+            if (replayed.ExitCode == 1)
+            {
+                continue; // a state a later commit of the branch replaced; the whole branch merged cleanly above
+            }
+
+            if (!replayed.Success || replayed.Output.Split('\n')[0].Trim() is not { Length: > 0 } result)
+            {
+                return null;
+            }
+
+            if (result != tree.Output.Trim())
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Deletes <paramref name="branch"/> on <paramref name="remote"/> – only while it is still on <paramref name="expected"/>,
+    /// the commit of its remote-tracking branch: a lease, so commits someone pushed since the last fetch are never deleted
+    /// unseen (ADR 0017). The full ref, so a tag of the same name is never meant. git removes the remote-tracking branch too.
+    /// </summary>
+    public Task<GitResult> DeleteRemoteBranchAsync(string repo, string remote, string branch, string expected, CancellationToken ct) =>
+        remote.StartsWith('-') || !IsCommitId(expected)
+            ? Task.FromResult(GitResult.Failed(TextFormat.Format(SyncText.InvalidBranchName, remote + "/" + branch)))
+            : Network(repo, GitCallMode.Interactive, ct, "push", $"--force-with-lease=refs/heads/{branch}:{expected}", remote,
+                "--delete", "refs/heads/" + branch);
+
+    /// <summary>
+    /// The default branch of <paramref name="remote"/> as <c>origin/main</c>, from its local <c>HEAD</c> (set by a clone, not by
+    /// <c>remote add</c>); null without one. The full ref, cut by hand: <c>--short</c> answers <c>remotes/origin/main</c> once a
+    /// local branch is called <c>origin/main</c> (code review WP-08).
+    /// </summary>
+    public async Task<string?> DefaultBranchOfAsync(string repo, string remote, CancellationToken ct)
+    {
+        if (remote.StartsWith('-'))
+        {
+            return null;
+        }
+
+        var result = await Local(repo, ct, "symbolic-ref", "--quiet", $"refs/remotes/{remote}/HEAD");
+        const string prefix = "refs/remotes/";
+        return result.Success && result.Output.Trim() is { Length: > 0 } full && full.StartsWith(prefix, StringComparison.Ordinal)
+            ? full[prefix.Length..]
+            : null;
+    }
+
+    /// <summary>
+    /// The default branch the server of <paramref name="remote"/> names (<c>ls-remote --symref &lt;remote&gt; HEAD</c>) as
+    /// <c>main</c>; null if it names none or cannot be reached. Network, interactive: only right before deleting on it.
+    /// </summary>
+    public async Task<string?> ServerDefaultBranchAsync(string repo, string remote, CancellationToken ct)
+    {
+        if (remote.StartsWith('-'))
+        {
+            return null;
+        }
+
+        var result = await Network(repo, GitCallMode.Interactive, ct, "ls-remote", "--symref", remote, "HEAD");
+        const string prefix = "ref: refs/heads/";
+        return result.Success
+            ? result.Output.Split('\n').Select(l => l.TrimEnd('\r')).FirstOrDefault(l => l.StartsWith(prefix, StringComparison.Ordinal) && l.EndsWith("\tHEAD", StringComparison.Ordinal))
+                is { } line ? line[prefix.Length..^"\tHEAD".Length] : null
+            : null;
+    }
+
+    /// <summary>
+    /// How many commits of the remote branch <paramref name="remoteBranch"/> (<c>origin/feat</c>) no other remote branch, local
+    /// branch or tag contains – what deleting it on the remote would leave to its commit id alone: git removes the
+    /// remote-tracking branch with it. <c>--exclude</c> holds only for the next <c>--remotes</c>. Null if git cannot tell.
+    /// </summary>
+    public async Task<int?> CountOnlyOnRemoteAsync(string repo, string remoteBranch, CancellationToken ct)
+    {
+        if (remoteBranch.StartsWith('-'))
+        {
+            return null;
+        }
+
+        var result = await Local(repo, ct, "rev-list", "--count", "refs/remotes/" + remoteBranch, "--not", "--exclude=" + remoteBranch,
+            "--remotes", "--branches", "--tags");
+        return result.Success && int.TryParse(result.Output.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
+    }
+
+    /// <summary>The git folder all worktrees of a repository share; null if git fails.</summary>
+    public async Task<string?> CommonDirAsync(string repo, CancellationToken ct)
+    {
+        var result = await Local(repo, ct, "rev-parse", "--path-format=absolute", "--git-common-dir");
+        return result.Success ? Path.GetFullPath(result.Output.Trim()) : null;
+    }
+
     // ---------- worktrees (WP-04, ADR 0010) ----------
 
     /// <summary>The worktrees of the repository, the main one first; null if git fails.</summary>
@@ -944,11 +1134,7 @@ public sealed class GitClient(GitRunner runner)
     }
 
     /// <summary>The remote's default branch as <c>origin/main</c>, from <c>origin/HEAD</c> (set by a clone); null without one.</summary>
-    public async Task<string?> DefaultBranchAsync(string repo, CancellationToken ct)
-    {
-        var result = await Local(repo, ct, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD");
-        return result.Success && result.Output.Trim() is { Length: > 0 } name ? name : null;
-    }
+    public Task<string?> DefaultBranchAsync(string repo, CancellationToken ct) => DefaultBranchOfAsync(repo, "origin", ct);
 
     /// <summary>The commit a ref or commit id from git names; null if there is none.</summary>
     public async Task<string?> CommitOfAsync(string repo, string rev, CancellationToken ct)

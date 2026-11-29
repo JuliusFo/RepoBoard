@@ -54,10 +54,14 @@ public sealed class GitOutputTests
     public void Branches_list_locals_first_and_only_untracked_remotes()
     {
         var output = string.Join('\n',
-            "refs/heads/main\torigin/main\t\t1795368460",
-            "refs/heads/feature\torigin/feature\tahead 1\t1795368400",
-            "refs/heads/both\torigin/both\tahead 2, behind 3\t1795368400",
-            "refs/heads/merged\torigin/merged\tgone\t1795368400",
+            "refs/heads/main\trefs/remotes/origin/main\t\t1795368460",
+            "refs/heads/feature\trefs/remotes/origin/feature\tahead 1\t1795368400",
+            "refs/heads/both\trefs/remotes/origin/both\tahead 2, behind 3\t1795368400",
+            "refs/heads/merged\trefs/remotes/origin/merged\tgone\t1795368400",
+            // The upstream comes as its full ref: with a local branch "origin/main", ":short" said "remotes/origin/main"
+            // (second review pass WP-08). A local upstream reads as its name.
+            "refs/heads/origin/main\t\t\t1795000000",
+            "refs/heads/local\trefs/heads/main\t\t1795000000",
             "refs/remotes/origin/HEAD\t\t\t1795368460",
             "refs/remotes/origin/main\t\t\t1795368460",
             "refs/remotes/origin/feature\t\t\t1795368400",
@@ -65,15 +69,17 @@ public sealed class GitOutputTests
 
         var branches = GitClient.ParseBranches(output, "feature");
 
-        Assert.Equal(["feature", "both", "main", "merged", "origin/other"], branches.Select(b => b.Name));
+        Assert.Equal(["feature", "both", "local", "main", "merged", "origin/main", "origin/other"], branches.Select(b => b.Name));
+        Assert.Equal(["origin/feature", "origin/both", "main", "origin/main", "origin/merged", null, null], branches.Select(b => b.Upstream));
         Assert.True(branches[0].IsCurrent);
         Assert.Equal((1, 0, false), (branches[0].Ahead, branches[0].Behind, branches[0].Gone));
         Assert.Equal((2, 3, false), (branches[1].Ahead, branches[1].Behind, branches[1].Gone));
-        Assert.Equal((0, 0, false), (branches[2].Ahead, branches[2].Behind, branches[2].Gone));
-        Assert.True(branches[3].Gone);
-        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1795368460), branches[2].LastCommit);
-        Assert.True(branches[4].IsRemote);
-        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1795000000), branches[4].LastCommit);
+        Assert.Equal((0, 0, false), (branches[3].Ahead, branches[3].Behind, branches[3].Gone));
+        Assert.True(branches[4].Gone);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1795368460), branches[3].LastCommit);
+        Assert.False(branches[5].IsRemote); // the local branch called origin/main
+        Assert.True(branches[6].IsRemote);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1795000000), branches[6].LastCommit);
     }
 
     private const string A = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";

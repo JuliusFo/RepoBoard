@@ -96,7 +96,10 @@ internal static class Icons
     public static readonly MarkupString Locked = Svg(
         """<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>""");
 
-    /// <summary>Lucide <c>trash-2</c>: removes a worktree – deletes its folder (unlike <see cref="RemoveFromBoard"/>, which only takes a repository off the board).</summary>
+    /// <summary>
+    /// Lucide <c>trash-2</c>: deletes something of git's for good – a worktree's folder, a stash entry, a branch (WP-08) – unlike
+    /// <see cref="RemoveFromBoard"/>, which only takes a repository off the board.
+    /// </summary>
     public static readonly MarkupString Trash = Svg(
         """<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>""");
 
