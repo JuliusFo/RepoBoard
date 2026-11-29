@@ -324,6 +324,11 @@ code { font-family: var(--mono); font-size: 12px; }
 
 /* The stash (WP-06): below the commit box, the list scrolls on its own. */
 .stash { margin-top: 8px; display: flex; flex-direction: column; min-height: 0; }
+.stash-head {
+  display: flex; align-items: center; gap: 4px; align-self: flex-start; padding: 0 4px 0 0; border: 0; border-radius: 4px;
+  background: transparent; cursor: pointer;
+}
+.stash-head:hover { color: var(--text); }
 .stash-new { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
 .stash-new input:not([type]) {
   flex: 1; min-width: 0; height: 24px; padding: 0 8px; border-radius: 6px;
