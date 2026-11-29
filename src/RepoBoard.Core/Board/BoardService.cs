@@ -1752,18 +1752,18 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
                 return GitResult.Failed(TextFormat.Format(SyncText.Branch_MoreOnlyHere, confirmed.Name, Commits(now.OnlyHere)));
             }
 
-            if (await git.DefaultBranchOfAsync(repo.Path, now.Remote, c) is null)
+            // Always the server too: a remote from "remote add" has no local HEAD, and a local one can be stale – after the
+            // server renamed master to main it still names the deleted origin/master (second review pass WP-08). It is a network
+            // round trip right before the push anyway.
+            var serverDefault = await git.ServerDefaultBranchAsync(repo.Path, now.Remote, c);
+            if (serverDefault is null)
             {
-                var serverDefault = await git.ServerDefaultBranchAsync(repo.Path, now.Remote, c);
-                if (serverDefault is null)
-                {
-                    return GitResult.Failed(TextFormat.Format(SyncText.Branch_RemoteDefaultUnknown, now.Remote));
-                }
+                return GitResult.Failed(TextFormat.Format(SyncText.Branch_RemoteDefaultUnknown, now.Remote));
+            }
 
-                if (serverDefault == now.Branch)
-                {
-                    return GitResult.Failed(TextFormat.Format(SyncText.Branch_RemoteDefault, confirmed.Name));
-                }
+            if (serverDefault == now.Branch)
+            {
+                return GitResult.Failed(TextFormat.Format(SyncText.Branch_RemoteDefault, confirmed.Name));
             }
 
             return await git.DeleteRemoteBranchAsync(repo.Path, now.Remote, now.Branch, confirmed.Tip, c);
@@ -1867,7 +1867,8 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
     public Task<WorktreeCleanup> FindCleanupAsync(RepoState repo, CancellationToken ct) => Task.Run(async () =>
     {
         var target = await git.DefaultBranchAsync(repo.Path, ct);
-        var targetCommit = target is null ? null : await git.CommitOfAsync(repo.Path, target, ct);
+        // The full ref: a local branch called "origin/main" wins over the remote branch for a short name (second review pass WP-08).
+        var targetCommit = target is null ? null : await git.CommitOfAsync(repo.Path, "refs/remotes/" + target, ct);
         var targetName = target?[(target.IndexOf('/', StringComparison.Ordinal) + 1)..]; // origin/main -> main
         var branches = (await git.BranchesAsync(repo.Path, null, ct)).Where(b => !b.IsRemote).ToDictionary(b => b.Name, StringComparer.Ordinal);
         var context = await BranchContextAsync(repo, ct);

@@ -89,6 +89,15 @@ public sealed class BranchCleanupTests : IDisposable
         GitSandbox.Git(_git.Mine, "rm", "-q", "taken-back.txt");
         GitSandbox.Git(_git.Mine, "commit", "-m", "take it back");
         GitSandbox.Git(_git.Mine, "switch", "main");
+        // A pull request with a review fix of its own first commit, squash-merged: the first commit alone conflicts with main,
+        // the whole is in it (second review pass WP-08).
+        Branch("reviewed");
+        GitSandbox.Git(_git.Mine, "switch", "reviewed");
+        GitSandbox.Commit(_git.Mine, "reviewed.txt", "reviewed, fixed");
+        GitSandbox.Git(_git.Mine, "push");
+        GitSandbox.Git(_git.Mine, "switch", "main");
+        TheyMerge("reviewed", squash: true);
+        TheyDelete("reviewed");
         Branch("alive");
         TheyMerge("alive"); // merged, but its remote branch stays – a long-lived one, maybe
         Branch("conflicting", "a.txt"); // changes the file main changes too: no squash merge of it
@@ -108,7 +117,8 @@ public sealed class BranchCleanupTests : IDisposable
 
         Assert.Equal("origin/main", cleanup.DefaultBranch);
         var found = cleanup.Candidates.ToDictionary(c => c.Name);
-        Assert.Equal(["abandoned", "alive", "conflicting", "merged", "squashed", "taken-back", "wt"], found.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["abandoned", "alive", "conflicting", "merged", "reviewed", "squashed", "taken-back", "wt"], found.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal((BranchMerge.ContentMerged, true, 2), (found["reviewed"].Merge, found["reviewed"].Gone, found["reviewed"].OnlyHere));
         Assert.Equal((BranchMerge.Unmerged, true, 2), (found["taken-back"].Merge, found["taken-back"].Gone, found["taken-back"].OnlyHere));
         Assert.True(found["taken-back"].LosesCommits);
         Assert.Equal((BranchMerge.Merged, true, 0), (found["merged"].Merge, found["merged"].Gone, found["merged"].OnlyHere));
@@ -120,7 +130,7 @@ public sealed class BranchCleanupTests : IDisposable
         Assert.Equal(Path.GetFullPath(worktree), found["wt"].CheckedOutAt);
         Assert.False(found["squashed"].LosesCommits);
         Assert.True(found["abandoned"].LosesCommits);
-        Assert.Equal(["merged", "squashed"], cleanup.Candidates.Where(c => c.Ticked).Select(c => c.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["merged", "reviewed", "squashed"], cleanup.Candidates.Where(c => c.Ticked).Select(c => c.Name).Order(StringComparer.Ordinal));
 
         var squashedTip = found["squashed"].Tip;
         await _board.DeleteBranchesAsync([.. cleanup.Candidates.Where(c => c.Ticked)], Ct);
@@ -299,6 +309,21 @@ public sealed class BranchCleanupTests : IDisposable
         Assert.Contains(TextFormat.Format(SyncText.Branch_RemoteDefault, "origin/main"), repo.Error);
         Assert.False(await _board.DeleteRemoteBranchAsync(upstream, Ct));
         Assert.Contains(TextFormat.Format(SyncText.Branch_RemoteDefault, "upstream/main"), repo.Error);
+        Assert.True(OnRemote("main"));
+    }
+
+    [Fact]
+    public async Task A_stale_local_HEAD_of_the_remote_does_not_let_its_default_branch_go()
+    {
+        // The server renamed master to main: the local origin/HEAD still names the deleted origin/master (second review pass WP-08).
+        GitSandbox.Git(_git.Mine, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master");
+        var repo = await AddMineAsync();
+
+        var asked = await AskRemoteAsync(repo, "origin/main");
+
+        Assert.False(asked.IsDefault); // nothing local says so
+        Assert.False(await _board.DeleteRemoteBranchAsync(asked, Ct)); // the server does
+        Assert.Contains(TextFormat.Format(SyncText.Branch_RemoteDefault, "origin/main"), repo.Error);
         Assert.True(OnRemote("main"));
     }
 
