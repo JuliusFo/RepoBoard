@@ -340,12 +340,23 @@ public sealed class BranchCleanupTests : IDisposable
         Fetch();
         var linked = Path.Combine(_git.Root, "linked");
         GitSandbox.Git(_git.Mine, "worktree", "add", "-b", "linked", linked, "origin/main");
-        await _board.AddAsync([_git.Mine, linked, _git.Theirs], Ct); // a linked worktree on its own, as before WP-04
+        GitSandbox.Git(_git.Theirs, "remote", "set-head", "origin", "--delete"); // nothing to measure "merged" against
+        // A linked worktree on its own, as before WP-04 – "Add" would put its repository instead, so the configuration is
+        // written as an older version left it, the worktree before its repository.
+        File.WriteAllText(Path.Combine(_git.Root, "config.json"), System.Text.Json.JsonSerializer.Serialize(new
+        {
+            version = 1,
+            repos = new[] { new { path = linked }, new { path = _git.Mine }, new { path = _git.Theirs } },
+        }));
+        await _board.LoadAsync(Ct);
 
         var all = await _board.FindAllBranchCleanupAsync(Ct);
 
-        var cleanup = Assert.Single(all); // Theirs has nothing to clean up; Mine and its worktree share their branches
-        Assert.Equal(["gone"], cleanup.Candidates.Select(c => c.Name));
+        // Mine and its worktree share their branches: read once, as the main worktree (code review WP-08). Theirs has nothing
+        // to clean up, but stays with its note: no origin/HEAD.
+        Assert.Equal([_git.Mine, _git.Theirs], all.Select(c => c.Repo.Path));
+        Assert.Equal(["gone"], all[0].Candidates.Select(c => c.Name));
+        Assert.Equal((null, 0), (all[1].DefaultBranch, all[1].Candidates.Count));
     }
 
     public void Dispose() => _git.Dispose();

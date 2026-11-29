@@ -482,7 +482,10 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
     /// repository – a fast-forward mid-checkout, leaving <c>index.lock</c> behind (second review pass R1). A failure stays in
     /// its repository's row and goes to the log with its stack trace – nobody else sees it now (code review R1).
     /// </summary>
-    private Task EachAsync<T>(IEnumerable<RepoState> repos, int parallel, Func<RepoState, CancellationToken, Task<T>> work, CancellationToken ct) =>
+    /// <param name="readOnly">The work only reads for a dialog (branch clean-up, WP-08): a failure goes to the log only, the
+    /// row's status stays as it is.</param>
+    private Task EachAsync<T>(IEnumerable<RepoState> repos, int parallel, Func<RepoState, CancellationToken, Task<T>> work, CancellationToken ct,
+        bool readOnly = false) =>
         Parallel.ForEachAsync(repos, new ParallelOptions { MaxDegreeOfParallelism = parallel, CancellationToken = ct }, async (repo, _) =>
         {
             try
@@ -492,6 +495,11 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger?.LogError(ex, "Operation failed in {Repo}", repo.Path);
+                if (readOnly)
+                {
+                    return;
+                }
+
                 repo.Error = TextFormat.Format(SyncText.OperationFailed, SyncText.Op_Status, ex.Message);
                 repo.StatusFailed = true;
                 Notify();
@@ -1592,39 +1600,33 @@ public sealed class BoardService(GitClient git, ConfigStore store, TimeProvider 
     }, ct);
 
     /// <summary>
-    /// <see cref="FindBranchCleanupAsync"/> over every repository on the board (decision of the user, 2026-11-29); the
-    /// repositories with something to clean up, in the board's order. Repositories that share their refs – a linked worktree
-    /// added before WP-04 – are read once. A repository git fails in is left out; the log says why.
+    /// <see cref="FindBranchCleanupAsync"/> over every repository on the board (decision of the user, 2026-11-29), at most
+    /// <see cref="MaxParallelReads"/> at once: the repositories with something to clean up or with an origin but no
+    /// origin/HEAD, in the board's order. Repositories that share their refs – a linked worktree added before WP-04 – are read
+    /// once, as the main worktree if it is on the board. A repository git fails in is left out; the log says why.
     /// </summary>
     public async Task<IReadOnlyList<BranchCleanup>> FindAllBranchCleanupAsync(CancellationToken ct)
     {
         var repos = _repos.Where(r => !r.Missing && IsRepository(r.Path)).ToList();
-        var found = new BranchCleanup?[repos.Count];
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var seenLock = new Lock();
-        await Parallel.ForEachAsync(Enumerable.Range(0, repos.Count), new ParallelOptions { MaxDegreeOfParallelism = MaxParallelNetwork, CancellationToken = ct },
-            async (i, _) =>
-            {
-                try
-                {
-                    var commonDir = await git.CommonDirAsync(repos[i].Path, ct);
-                    lock (seenLock)
-                    {
-                        if (commonDir is not null && !seen.Add(commonDir))
-                        {
-                            return;
-                        }
-                    }
+        var commonDirs = new System.Collections.Concurrent.ConcurrentDictionary<RepoState, string?>();
+        await EachAsync(repos, MaxParallelReads, async (repo, c) => commonDirs[repo] = await git.CommonDirAsync(repo.Path, c), ct, readOnly: true);
 
-                    found[i] = await FindBranchCleanupAsync(repos[i], ct);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    logger?.LogError(ex, "Branch clean-up failed in {Repo}", repos[i].Path);
-                }
-            });
+        // One repository per git folder, the main worktree where it is on the board – its gate then deletes, and its row is
+        // read again – else the first in the board's order (code review WP-08).
+        var chosen = repos.Where(r => commonDirs.GetValueOrDefault(r) is not { } dir
+            || ReferenceEquals(r, repos.Where(o => commonDirs.GetValueOrDefault(o) is { } other && Paths.Same(other, dir))
+                .OrderByDescending(o => Path.GetDirectoryName(Paths.Full(dir)) is { } top && Paths.Same(top, o.Path))
+                .First())).ToList();
 
-        return [.. found.OfType<BranchCleanup>().Where(c => c.Candidates.Count > 0)];
+        var found = new System.Collections.Concurrent.ConcurrentDictionary<RepoState, (BranchCleanup Cleanup, bool HasOrigin)>();
+        await EachAsync(chosen, MaxParallelReads, async (repo, c) => found[repo] =
+            (await FindBranchCleanupAsync(repo, c), (await git.RemotesAsync(repo.Path, c)).Contains("origin")), ct, readOnly: true);
+
+        // A repository with an origin but no origin/HEAD stays in the list without candidates: its note says why nothing
+        // merged can be found there, as for one repository.
+        return [.. chosen.Where(found.ContainsKey).Select(r => found[r])
+            .Where(f => f.Cleanup.Candidates.Count > 0 || (f.Cleanup.DefaultBranch is null && f.HasOrigin))
+            .Select(f => f.Cleanup)];
     }
 
     /// <summary>Deletes branches one after the other, each checked again first (<see cref="DeleteBranchAsync"/>).</summary>
