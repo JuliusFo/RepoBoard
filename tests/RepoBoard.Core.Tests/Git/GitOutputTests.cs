@@ -18,6 +18,7 @@ public sealed class GitOutputTests
             "old.cs",
             "u UU N... 100644 100644 100644 100644 aaaa bbbb cccc conflict.cs",
             "? neu ä.txt",
+            "1 .M SC.. 160000 160000 160000 aaaa aaaa lib",
             "");
 
         var status = RepoStatus.Parse(output);
@@ -25,11 +26,12 @@ public sealed class GitOutputTests
         Assert.Equal("feature/x", status.Branch);
         Assert.Equal("origin/feature/x", status.Upstream);
         Assert.Equal((2, 3), (status.Ahead, status.Behind));
-        Assert.Equal(5, status.Changes.Count);
+        Assert.Equal(6, status.Changes.Count);
         Assert.Equal("src/a b.cs", status.Changes[0].Path);
         Assert.Equal(("new.cs", "old.cs"), (status.Changes[2].Path, status.Changes[2].OriginalPath));
         Assert.Equal("neu ä.txt", status.Changes[4].Path);
-        Assert.Equal((2, 1, 1, 1), (status.Staged, status.Modified, status.Untracked, status.Conflicts));
+        Assert.Equal(["lib"], status.Changes.Where(c => c.Submodule).Select(c => c.Path)); // the "sub" field (code review WP-06)
+        Assert.Equal((2, 2, 1, 1), (status.Staged, status.Modified, status.Untracked, status.Conflicts));
     }
 
     [Fact]
