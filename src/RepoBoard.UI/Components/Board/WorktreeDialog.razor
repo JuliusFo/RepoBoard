@@ -3,8 +3,8 @@
    with it; only those that may go can be ticked. Mounted by the shell. *@
 @inherits BoardComponent
 
-<div class="modal-backdrop" @onclick="OnClose"></div>
-<div class="dialog" role="dialog" aria-modal="true" aria-label="@Title" tabindex="-1" @ref="_dialog" @onkeydown="OnKeyDown">
+<ModalFrame Label="@Title" OnCancel="OnClose">
+
     <header>
         <span>@Title</span>
         <button class="btn icon-only ghost" title="@BoardText.Dialog_Close" @onclick="OnClose">@Icons.Close</button>
@@ -53,14 +53,9 @@
                             }
                             @if (candidate.Ignored.Count > 0)
                             {
-                                <span class="wt-ignored">
-                                    @BoardText.Worktrees_Ignored
-                                    @* All of them: what is not shown would be deleted unseen (review WP-04); a long list scrolls. *@
-                                    @foreach (var path in candidate.Ignored)
-                                    {
-                                        <code>@VisibleText.Of(path)</code>
-                                    }
-                                </span>
+                                @* All of them: what is not shown would be deleted unseen (review WP-04); a long list scrolls. *@
+                                <span class="muted small">@BoardText.Worktrees_Ignored</span>
+                                <PathList Paths="candidate.Ignored" />
                             }
                         </span>
                     </label>
@@ -93,7 +88,7 @@
             @Icons.Trash @TextFormat.Plural(_selected.Count, BoardText.Worktrees_RemoveOne, BoardText.Worktrees_RemoveOther)
         </button>
     </footer>
-</div>
+</ModalFrame>
 
 @code {
     /// <summary>The repository on the board.</summary>
@@ -104,7 +99,6 @@
 
     [Parameter] public EventCallback OnClose { get; set; }
 
-    private ElementReference _dialog;
     private IReadOnlyList<WorktreeCandidate>? _candidates;
     private string? _defaultBranch;
     private readonly HashSet<RepoState> _selected = [];
@@ -114,19 +108,9 @@
     private bool _removing;
 
     private string Title => Worktree is { } one
-        ? TextFormat.Format(BoardText.Worktrees_RemoveTitle, one.Name)
-        : TextFormat.Format(BoardText.Worktrees_CleanUpTitle, Repo.Name);
+        ? TextFormat.Format(BoardText.Worktrees_RemoveTitle, VisibleText.Of(one.Name))
+        : TextFormat.Format(BoardText.Worktrees_CleanUpTitle, VisibleText.Of(Repo.Name));
 
-    /// <summary>Esc closes, so the dialog takes the keyboard when it opens (review 0.4.0, A30).</summary>
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            await FocusQuietlyAsync(_dialog);
-        }
-    }
-
-    private Task OnKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
 
     protected override async Task OnInitializedAsync()
     {

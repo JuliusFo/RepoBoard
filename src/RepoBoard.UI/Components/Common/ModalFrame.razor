@@ -1,0 +1,44 @@
+@* The frame of every dialog (review 0.5.0, B8, after FerretSharp's ModalFrame): backdrop, the box with its role and label,
+   Esc, the focus when it opens – and Tab stays inside: two guards before and after the box send the focus back to it.
+   Tab went on to the buttons of the rows behind the backdrop, and Enter started a pull while a question was open (A25).
+   No script: the guards are plain focusable elements, which RepoBoard's content policy allows. *@
+@inherits BoardComponent
+
+<div class="modal-backdrop" @onclick="OnCancel"></div>
+<span class="focus-guard" tabindex="0" @onfocus="FocusAsync"></span>
+<div class="dialog @Class" role="@(Alert ? "alertdialog" : "dialog")" aria-modal="true" aria-label="@Label" tabindex="-1" @ref="_box"
+     @onkeydown="OnKeyDown">
+    @ChildContent
+</div>
+<span class="focus-guard" tabindex="0" @onfocus="FocusAsync"></span>
+
+@code {
+    private ElementReference _box;
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
+
+    /// <summary>Read by screen readers; the dialog's title, as shown (<see cref="VisibleText"/> for text from a repository).</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>More classes of the box.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>A question that needs an answer, rather than a window to work in.</summary>
+    [Parameter] public bool Alert { get; set; }
+
+    /// <summary>Esc and a click on the backdrop.</summary>
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    /// <summary>The box takes the focus: when it opens, so Esc works at once, and after the dialog changed its content (a second step).</summary>
+    public Task FocusAsync() => FocusQuietlyAsync(_box);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await FocusAsync();
+        }
+    }
+
+    private Task OnKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? OnCancel.InvokeAsync() : Task.CompletedTask;
+}

@@ -3,8 +3,8 @@
    get a second question naming them (decision of the user, 2026-11-29). *@
 @inherits BoardComponent
 
-<div class="modal-backdrop" @onclick="OnClose"></div>
-<div class="dialog" role="dialog" aria-modal="true" aria-label="@Title" tabindex="-1" @ref="_dialog" @onkeydown="OnKeyDown">
+<ModalFrame @ref="_frame" Label="@Title" OnCancel="OnClose">
+
     <header>
         <span>@Title</span>
         <button class="btn icon-only ghost" title="@BoardText.Dialog_Close" @onclick="OnClose">@Icons.Close</button>
@@ -17,12 +17,8 @@
         else if (_confirmLosing)
         {
             <p>@BoardText.BranchCleanup_LosingText</p>
-            <div class="wt-ignored confirm-files">
-                @foreach (var branch in _selection.Losing)
-                {
-                    <code>@VisibleText.Of(BranchTools.LosingLine(branch))</code>
-                }
-            </div>
+            <PathList Paths="[.. _selection.Losing.Select(BranchTools.LosingLine)]" Class="question-files" />
+
         }
         else
         {
@@ -79,7 +75,7 @@
             </button>
         }
     </footer>
-</div>
+</ModalFrame>
 
 @code {
     /// <summary>The repository whose branches are cleaned up; null for every repository on the board.</summary>
@@ -87,7 +83,7 @@
 
     [Parameter] public EventCallback OnClose { get; set; }
 
-    private ElementReference _dialog;
+    private ModalFrame? _frame;
     private BranchSelection? _selection;
 
     /// <summary>The second question: the ticked branches that lose commits.</summary>
@@ -100,16 +96,6 @@
         : Repo is { } repo ? TextFormat.Format(BoardText.BranchCleanup_Title, VisibleText.Of(repo.Name))
         : BoardText.BranchCleanup_TitleAll;
 
-    /// <summary>Esc closes, so the dialog takes the keyboard when it opens (review 0.4.0, A30).</summary>
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            await FocusQuietlyAsync(_dialog);
-        }
-    }
-
-    private Task OnKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
 
     protected override async Task OnInitializedAsync()
     {
@@ -139,7 +125,7 @@
         {
             _confirmLosing = true;
             StateHasChanged();
-            await FocusQuietlyAsync(_dialog);
+            await (_frame?.FocusAsync() ?? Task.CompletedTask);
             return;
         }
 
@@ -153,7 +139,7 @@
     {
         _confirmLosing = false;
         StateHasChanged();
-        await FocusQuietlyAsync(_dialog);
+        await (_frame?.FocusAsync() ?? Task.CompletedTask);
     }
 
     private Task Delete() => GuardAsync(async () =>

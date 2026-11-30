@@ -204,8 +204,8 @@ code { font-family: var(--mono); font-size: 12px; }
 .wt-name { display: flex; align-items: center; gap: 8px; }
 .pick-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
 .pick-warn { display: inline-flex; align-items: center; gap: 5px; color: var(--warn); }
-.wt-ignored { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; max-height: 120px; overflow-y: auto; }
-.wt-ignored code { padding: 0 5px; border-radius: 4px; background: var(--hover); color: var(--text); }
+.path-list { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; max-height: 120px; overflow-y: auto; }
+.path-list code { padding: 0 5px; border-radius: 4px; background: var(--hover); color: var(--text); }
 
 .chev { color: var(--faint); display: flex; }
 .name { display: flex; flex-direction: column; min-width: 0; }
@@ -321,7 +321,9 @@ code { font-family: var(--mono); font-size: 12px; }
 .op-state.done { color: var(--green); }
 .files-head.conflicts-head { color: var(--danger); }
 .file.conflict .btn.small { height: 22px; flex: none; }
-.confirm-files { max-height: 200px; margin-bottom: 4px; }
+.question-files { max-height: 200px; margin-bottom: 4px; }
+/* ModalFrame: Tab reaches these before and after the dialog and is sent back into it (review 0.5.0, A25). */
+.focus-guard { position: fixed; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
 
 /* Discard (WP-06): in the head of the unstaged files, and per file on hover and focus as merge and rebase in the branch list. */
 .files-head.with-action { display: flex; align-items: center; gap: 6px; }

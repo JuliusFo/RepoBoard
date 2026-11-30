@@ -80,11 +80,8 @@
                 }
             </div>
             <div class="commit-diff">
-                @if (_file is null)
-                {
-                    @* nothing chosen yet: the list above is the panel *@
-                }
-                else
+                @* Nothing chosen yet: the list above is the panel. *@
+                @if (_file is not null)
                 {
                     <DiffBody Diff="_diff" Error="@_diffError" />
                 }

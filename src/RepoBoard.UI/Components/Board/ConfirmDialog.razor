@@ -2,8 +2,8 @@
    text, optionally the files it affects (all of them – what is not shown would be lost unseen), Cancel and the action. *@
 @inherits BoardComponent
 
-<div class="modal-backdrop" @onclick="OnCancel"></div>
-<div class="dialog confirm-dialog" role="alertdialog" aria-modal="true" aria-label="@VisibleText.Of(Title)" tabindex="-1" @ref="_dialog" @onkeydown="Key">
+<ModalFrame Label="@VisibleText.Of(Title)" Alert="true" OnCancel="OnCancel">
+
     <header>
         <span>@VisibleText.Of(Title)</span>
         <button class="btn icon-only ghost" title="@BoardText.Dialog_Close" @onclick="OnCancel">@Icons.Close</button>
@@ -18,12 +18,8 @@
             }
             else
             {
-                <div class="wt-ignored confirm-files">
-                    @foreach (var file in files)
-                    {
-                        <code>@VisibleText.Of(file)</code>
-                    }
-                </div>
+                <PathList Paths="files" Class="question-files" />
+
             }
         }
     </div>
@@ -35,7 +31,7 @@
             <button class="btn @(Danger ? "danger" : "primary")" @onclick="OnConfirm">@ConfirmLabel</button>
         }
     </footer>
-</div>
+</ModalFrame>
 
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
@@ -59,19 +55,4 @@
     [Parameter] public EventCallback OnConfirm { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
 
-    private ElementReference _dialog;
-
-    /// <summary>
-    /// The focus moves into the question, so Esc cancels it – never Enter, which would confirm what was not read; quietly, as
-    /// every dialog (review 0.4.0, A27, A30).
-    /// </summary>
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            await FocusQuietlyAsync(_dialog);
-        }
-    }
-
-    private Task Key(KeyboardEventArgs e) => e.Key == "Escape" ? OnCancel.InvokeAsync() : Task.CompletedTask;
 }

@@ -5,9 +5,8 @@
 
 @if (Updates.DetailsOpen && Updates.Update is { } update)
 {
-    <div class="modal-backdrop" @onclick="Updates.HideDetails"></div>
-    <div class="dialog" role="dialog" aria-modal="true" aria-label="@TextFormat.Format(UpdateText.DialogTitle, update.Version)"
-         tabindex="-1" @ref="_dialog" @onkeydown="OnKeyDown">
+    <ModalFrame Label="@TextFormat.Format(UpdateText.DialogTitle, update.Version)" OnCancel="Updates.HideDetails">
+
         <header>
             <span>@TextFormat.Format(UpdateText.DialogTitle, update.Version)</span>
             <button class="btn icon-only ghost" title="@UpdateText.Close" @onclick="Updates.HideDetails">@Icons.Close</button>
@@ -96,32 +95,10 @@
                 }
             }
         </footer>
-    </div>
+    </ModalFrame>
 }
 
 @code {
-    private ElementReference _dialog;
-    private bool _focused;
-
-    /// <summary>Esc closes, so the dialog takes the keyboard each time it opens (review 0.4.0, A30).</summary>
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        var open = Updates.DetailsOpen && Updates.Update is not null;
-        if (open && !_focused)
-        {
-            await FocusQuietlyAsync(_dialog);
-        }
-
-        _focused = open;
-    }
-
-    private void OnKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Escape")
-        {
-            Updates.HideDetails();
-        }
-    }
 
     /// <summary>Consecutive bullets form one list.</summary>
     private static IEnumerable<(NoteBlock Block, List<NoteBlock>? Bullets)> Group(IReadOnlyList<NoteBlock> blocks)
