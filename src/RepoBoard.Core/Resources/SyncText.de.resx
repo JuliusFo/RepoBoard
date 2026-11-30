@@ -523,4 +523,19 @@
   <data name="Branch_Block_Unknown" xml:space="preserve">
     <value>git konnte nicht sagen, welche Commits nur {0} hat</value>
   </data>
+  <data name="Group_NameInvalid" xml:space="preserve">
+    <value>Gib einen Namen mit höchstens {0} Zeichen ein.</value>
+  </data>
+  <data name="Group_NameTaken" xml:space="preserve">
+    <value>Es gibt schon eine Gruppe „{0}“.</value>
+  </data>
+  <data name="Op_Update" xml:space="preserve">
+    <value>Aktualisieren</value>
+  </data>
+  <data name="Update_Skipped" xml:space="preserve">
+    <value>Nicht aktualisiert: {0}</value>
+  </data>
+  <data name="Update_Missing" xml:space="preserve">
+    <value>der Ordner fehlt</value>
+  </data>
 </root>

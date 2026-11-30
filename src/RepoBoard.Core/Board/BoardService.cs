@@ -32,6 +32,7 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
     private readonly SemaphoreSlim _saveGate = new(1, 1);
     private readonly Lock _settingsLock = new();
     private ImmutableList<RepoState> _repos = [];
+    private ImmutableList<RepoGroup> _groups = [];
     private int _autoSyncMinutes = BoardConfig.DefaultAutoSyncMinutes;
     private AppSettings _settings = new();
     private volatile bool _autoSyncPaused;
@@ -61,6 +62,7 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
         _canSave = load.CanSave;
         _autoSyncMinutes = load.Config.AutoSyncMinutes;
         _settings = load.Config.Settings;
+        _groups = [.. load.Config.Groups];
         _repos = [.. load.Config.Repos.Select(e => new RepoState(e)).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)];
         if (load.Problem is { } problem)
         {
@@ -245,6 +247,13 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
 
     private async Task UpdateEntryAsync(RepoState repo, RepoEntry entry, CancellationToken ct)
     {
+        SetEntry(repo, entry);
+        await SaveAsync(ct);
+        Notify();
+    }
+
+    private static void SetEntry(RepoState repo, RepoEntry entry)
+    {
         var switchedOn = (entry.AutoFetch && !repo.Entry.AutoFetch) || (entry.AutoPull && !repo.Entry.AutoPull);
         repo.Entry = entry;
         if (switchedOn)
@@ -257,9 +266,6 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
         {
             repo.AutoPullBlocked = null;
         }
-
-        await SaveAsync(ct);
-        Notify();
     }
 
     /// <summary>Not over a file this version could not read (newer, locked): the change holds until the app ends.</summary>
@@ -273,7 +279,7 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
         await _saveGate.WaitAsync(ct);
         try
         {
-            await store.SaveAsync(new BoardConfig { Repos = [.. _repos.Select(r => r.Entry)], AutoSyncMinutes = _autoSyncMinutes, Settings = _settings }, ct);
+            await store.SaveAsync(new BoardConfig { Repos = [.. _repos.Select(r => r.Entry)], Groups = _groups, AutoSyncMinutes = _autoSyncMinutes, Settings = _settings }, ct);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

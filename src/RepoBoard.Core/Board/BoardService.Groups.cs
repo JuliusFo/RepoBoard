@@ -1,0 +1,295 @@
+using System.Collections.Concurrent;
+using System.Collections.Immutable;
+using RepoBoard.Core.Git;
+using RepoBoard.Core.Repos;
+using RepoBoard.Core.Resources;
+using RepoBoard.Core.Sync;
+
+namespace RepoBoard.Core.Board;
+
+/// <summary>What "Update all" did with one repository (WP-11).</summary>
+public enum UpdateOutcome
+{
+    /// <summary>Fast-forwarded to its upstream.</summary>
+    Updated,
+
+    /// <summary>Fetched; nothing new on the upstream.</summary>
+    UpToDate,
+
+    /// <summary>Left alone for a reason <see cref="PullCheck"/> (or the check for ignored files) gives.</summary>
+    Skipped,
+
+    /// <summary>git failed: the fetch, or the fast-forward (a local change in the way).</summary>
+    Failed,
+}
+
+/// <param name="Text">What happened, for the list: commits pulled, the reason it was skipped, git's message.</param>
+public sealed record UpdateResult(RepoState Repo, UpdateOutcome Outcome, string Text);
+
+public sealed partial class BoardService
+{
+    // ---------- groups (WP-11, ADR 0018) ----------
+
+    private readonly Lock _groupsLock = new();
+
+    /// <summary>The groups in the order the board shows them.</summary>
+    public IReadOnlyList<RepoGroup> Groups => _groups;
+
+    /// <summary>The repositories in <paramref name="group"/>; with null, those in none.</summary>
+    public IReadOnlyList<RepoState> InGroup(string? group) =>
+        [.. _repos.Where(r => group is null ? r.Entry.Group is null : RepoGroup.Names.Equals(r.Entry.Group, group))];
+
+    /// <summary>A new group at the end; null if made, else why not (for the user).</summary>
+    public async Task<string?> AddGroupAsync(string name, CancellationToken ct)
+    {
+        string? problem;
+        lock (_groupsLock)
+        {
+            problem = NameProblem(name, except: null, out var cleaned);
+            if (problem is null)
+            {
+                _groups = _groups.Add(new RepoGroup(cleaned!));
+            }
+        }
+
+        return await SavedAsync(problem, ct);
+    }
+
+    /// <summary>Renames <paramref name="group"/> and moves its repositories with it; null if renamed, else why not.</summary>
+    public async Task<string?> RenameGroupAsync(string group, string name, CancellationToken ct)
+    {
+        string? problem;
+        lock (_groupsLock)
+        {
+            problem = NameProblem(name, except: group, out var cleaned);
+            if (problem is null && IndexOf(group) is var index and >= 0)
+            {
+                _groups = _groups.SetItem(index, _groups[index] with { Name = cleaned! });
+                foreach (var repo in InGroup(group))
+                {
+                    repo.Entry = repo.Entry with { Group = cleaned };
+                }
+            }
+        }
+
+        return await SavedAsync(problem, ct);
+    }
+
+    /// <summary>Removes <paramref name="group"/>; its repositories stay on the board, in no group.</summary>
+    public async Task RemoveGroupAsync(string group, CancellationToken ct)
+    {
+        lock (_groupsLock)
+        {
+            if (IndexOf(group) is var index and >= 0)
+            {
+                foreach (var repo in InGroup(group))
+                {
+                    repo.Entry = repo.Entry with { Group = null };
+                }
+
+                _groups = _groups.RemoveAt(index);
+            }
+        }
+
+        await SavedAsync(null, ct);
+    }
+
+    /// <summary>Puts <paramref name="group"/> at <paramref name="index"/> in the list (dragged; clamped to the list).</summary>
+    public async Task MoveGroupAsync(string group, int index, CancellationToken ct)
+    {
+        lock (_groupsLock)
+        {
+            if (IndexOf(group) is var from and >= 0)
+            {
+                var moved = _groups[from];
+                var rest = _groups.RemoveAt(from);
+                _groups = rest.Insert(Math.Clamp(index, 0, rest.Count), moved);
+            }
+        }
+
+        await SavedAsync(null, ct);
+    }
+
+    /// <summary>Opens or collapses <paramref name="group"/>; kept in the configuration.</summary>
+    public async Task SetGroupCollapsedAsync(string group, bool collapsed, CancellationToken ct)
+    {
+        lock (_groupsLock)
+        {
+            if (IndexOf(group) is var index and >= 0)
+            {
+                _groups = _groups.SetItem(index, _groups[index] with { Collapsed = collapsed });
+            }
+        }
+
+        await SavedAsync(null, ct);
+    }
+
+    /// <summary>Puts <paramref name="repo"/> into <paramref name="group"/> (out of any other: one at most); null takes it out.</summary>
+    public async Task SetGroupAsync(RepoState repo, string? group, CancellationToken ct)
+    {
+        lock (_groupsLock)
+        {
+            var name = group is null ? null : _groups.FirstOrDefault(g => RepoGroup.Names.Equals(g.Name, group))?.Name;
+            if (repo.IsWorktree || (group is not null && name is null))
+            {
+                return; // a worktree goes with its repository; a group removed meanwhile takes nothing
+            }
+
+            repo.Entry = repo.Entry with { Group = name };
+        }
+
+        await SavedAsync(null, ct);
+    }
+
+    /// <summary>The switch in a group's header: auto-fetch of each of <paramref name="repos"/>, saved once.</summary>
+    public Task SetAutoFetchAsync(IEnumerable<RepoState> repos, bool on, CancellationToken ct) =>
+        UpdateEntriesAsync(repos, e => e with { AutoFetch = on, AutoPull = on && e.AutoPull }, ct);
+
+    /// <inheritdoc cref="SetAutoFetchAsync(IEnumerable{RepoState}, bool, CancellationToken)"/>
+    public Task SetAutoPullAsync(IEnumerable<RepoState> repos, bool on, CancellationToken ct) =>
+        UpdateEntriesAsync(repos, e => e with { AutoPull = on, AutoFetch = on || e.AutoFetch }, ct);
+
+    private async Task UpdateEntriesAsync(IEnumerable<RepoState> repos, Func<RepoEntry, RepoEntry> change, CancellationToken ct)
+    {
+        foreach (var repo in repos.Where(r => !r.IsWorktree && _repos.Contains(r)))
+        {
+            SetEntry(repo, change(repo.Entry));
+        }
+
+        await SaveAsync(ct);
+        Notify();
+    }
+
+    private int IndexOf(string group) => _groups.FindIndex(g => RepoGroup.Names.Equals(g.Name, group));
+
+    private string? NameProblem(string name, string? except, out string? cleaned)
+    {
+        cleaned = RepoGroup.Clean(name);
+        if (cleaned is null)
+        {
+            return TextFormat.Format(SyncText.Group_NameInvalid, RepoGroup.MaxNameLength);
+        }
+
+        var taken = cleaned;
+        return _groups.Any(g => RepoGroup.Names.Equals(g.Name, taken) && !RepoGroup.Names.Equals(g.Name, except))
+            ? TextFormat.Format(SyncText.Group_NameTaken, cleaned)
+            : null;
+    }
+
+    private async Task<string?> SavedAsync(string? problem, CancellationToken ct)
+    {
+        if (problem is null)
+        {
+            await SaveAsync(ct);
+            Notify();
+        }
+
+        return problem;
+    }
+
+    // ---------- fetch and update many (WP-11) ----------
+
+    /// <summary>"Fetch" of a group: like "Fetch all" (<see cref="FetchAllAsync"/>), for these repositories.</summary>
+    public Task FetchManyAsync(IEnumerable<RepoState> repos, CancellationToken ct) =>
+        EachAsync(repos.Where(r => !r.Missing && !r.IsWorktree), MaxParallelNetwork, FetchAsync, ct);
+
+    /// <summary>
+    /// "Update all" – of the board or of a group: each repository fetched and fast-forwarded by the rules of a pull
+    /// (<see cref="PullCheck"/>, nothing ignored in the way; ADR 0003), the others left alone with the reason. No more at once
+    /// than the network takes (as <see cref="FetchAllAsync"/>). The results in the order of <paramref name="repos"/>.
+    /// </summary>
+    public async Task<IReadOnlyList<UpdateResult>> UpdateManyAsync(IEnumerable<RepoState> repos, CancellationToken ct)
+    {
+        List<RepoState> list = [.. repos.Where(r => !r.IsWorktree)];
+        var results = new ConcurrentDictionary<RepoState, UpdateResult>();
+        await EachAsync(list, MaxParallelNetwork, async (repo, c) => results[repo] = await UpdateAsync(repo, c), ct);
+        // A surprise EachAsync caught has no result: its row shows the failure.
+        return [.. list.Select(r => results.TryGetValue(r, out var result)
+            ? result
+            : new UpdateResult(r, UpdateOutcome.Failed, r.Error ?? SyncText.Pick_Unknown))];
+    }
+
+    private async Task<UpdateResult> UpdateAsync(RepoState repo, CancellationToken ct)
+    {
+        if (repo.Missing)
+        {
+            return new(repo, UpdateOutcome.Skipped, SyncText.Update_Missing);
+        }
+
+        var before = repo.Status?.Head;
+        UpdateResult? outcome = null;
+        var succeeded = await RunAsync(repo, SyncText.Op_Update, network: true, async c =>
+        {
+            var (status, read) = await git.StatusAsync(repo.Path, c);
+            if (status is null)
+            {
+                return read;
+            }
+
+            // Without a branch or upstream there is nothing to fetch for: no network for it.
+            var early = status.IsDetached ? SyncText.Blocker_Detached : !status.HasUpstream ? SyncText.Blocker_NoUpstream : null;
+            var remote = early is null ? await git.UpstreamRemoteAsync(repo.Path, c) : null;
+            if (early is not null || remote is null)
+            {
+                outcome = new(repo, UpdateOutcome.Skipped, early ?? SyncText.Blocker_NoUpstream);
+                return Ok;
+            }
+
+            var fetched = await git.FetchRemoteAsync(repo.Path, remote, GitCallMode.Interactive, c);
+            if (!fetched.Success)
+            {
+                return fetched;
+            }
+
+            (status, read) = await git.StatusAsync(repo.Path, c);
+            if (status is null)
+            {
+                return read;
+            }
+
+            if (status.Behind == 0)
+            {
+                outcome = new(repo, UpdateOutcome.UpToDate, SyncText.AlreadyUpToDate);
+                return Ok;
+            }
+
+            // The operation as it is now, not as the last status read it: another session may have started a rebase.
+            var running = repo.GitDir is { } dir ? OperationInfo.Read(dir)?.Kind : repo.Operation;
+            var blocker = PullCheck.Blocker(status, running);
+            string? upstream = null;
+            if (blocker is null)
+            {
+                (upstream, var blocked) = await CheckFastForwardAsync(repo, c);
+                blocker = blocked?.Message;
+            }
+
+            if (blocker is not null)
+            {
+                outcome = new(repo, UpdateOutcome.Skipped, blocker);
+                return Ok;
+            }
+
+            // Once started, only git's own time limit ends it (review 0.5.0, A5).
+            var result = await git.FastForwardAsync(repo.Path, upstream!, GitCallMode.Interactive, CancellationToken.None);
+            if (result.Success)
+            {
+                var pulled = await PulledTextAsync(repo.Path, before, CancellationToken.None);
+                outcome = new(repo, pulled.Kind == ActivityKind.Pulled ? UpdateOutcome.Updated : UpdateOutcome.UpToDate, pulled.Text);
+            }
+
+            return result;
+        }, () => outcome switch
+        {
+            { Outcome: UpdateOutcome.Skipped } skipped => new ActivityNote(TextFormat.Format(SyncText.Update_Skipped, skipped.Text), ActivityKind.Skipped),
+            { Outcome: UpdateOutcome.Updated } updated => new ActivityNote(updated.Text, ActivityKind.Pulled),
+            { } other => Info(other.Text),
+            null => null,
+        }, ct);
+
+        return succeeded && outcome is not null
+            ? outcome
+            : new(repo, UpdateOutcome.Failed, repo.Error ?? SyncText.Pick_Unknown);
+    }
+
+    private static readonly GitResult Ok = new(0, "", "");
+}

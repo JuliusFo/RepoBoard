@@ -2,7 +2,27 @@ namespace RepoBoard.Core.Repos;
 
 /// <summary>One repository on the board and its auto-sync switches.</summary>
 /// <param name="AutoPull">Fast-forward after each auto-fetch; implies <paramref name="AutoFetch"/> (ADR 0003).</param>
-public sealed record RepoEntry(string Path, bool AutoFetch = false, bool AutoPull = false);
+/// <param name="Group">The name of the <see cref="RepoGroup"/> it is in; null for none. One group at most (decision of the
+/// user, 2026-11-30, ADR 0018).</param>
+public sealed record RepoEntry(string Path, bool AutoFetch = false, bool AutoPull = false, string? Group = null);
+
+/// <summary>A group of repositories the user made by hand (WP-11, ADR 0018); its place in the list is its place on the board.</summary>
+/// <param name="Name">Unique on the board, compared without case (<see cref="Names"/>).</param>
+/// <param name="Collapsed">Its repositories are hidden under its header.</param>
+public sealed record RepoGroup(string Name, bool Collapsed = false)
+{
+    public const int MaxNameLength = 60;
+
+    /// <summary>"Work" and "work" are one group: the user would not tell them apart on the board.</summary>
+    public static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
+
+    /// <summary>A name as typed, made usable: trimmed, without control characters; null if nothing is left or it is too long.</summary>
+    public static string? Clean(string? name)
+    {
+        var cleaned = new string((name ?? "").Where(c => !char.IsControl(c)).ToArray()).Trim();
+        return cleaned.Length is 0 or > MaxNameLength ? null : cleaned;
+    }
+}
 
 /// <summary>When auto-sync shows a Windows notification (ADR 0006).</summary>
 public enum NotificationLevel
@@ -48,7 +68,8 @@ public sealed record AppSettings
 /// <summary>The content of <see cref="AppPaths.ConfigFile"/>.</summary>
 public sealed record BoardConfig
 {
-    public const int CurrentVersion = 1;
+    /// <summary>2: groups (WP-11). A file of version 1 reads as one without groups; RepoBoard 1.0 does not save over version 2.</summary>
+    public const int CurrentVersion = 2;
 
     /// <summary>The intervals offered for auto-sync, in minutes.</summary>
     public static readonly int[] Intervals = [1, 2, 5, 10, 15, 30, 60];
@@ -58,6 +79,9 @@ public sealed record BoardConfig
     public int Version { get; init; } = CurrentVersion;
 
     public IReadOnlyList<RepoEntry> Repos { get; init; } = [];
+
+    /// <summary>The groups in the order the board shows them (WP-11).</summary>
+    public IReadOnlyList<RepoGroup> Groups { get; init; } = [];
 
     /// <summary>Minutes between two auto-syncs of one repository.</summary>
     public int AutoSyncMinutes { get; init; } = DefaultAutoSyncMinutes;

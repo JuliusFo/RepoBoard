@@ -47,21 +47,37 @@ public sealed class ConfigStore(string file, TimeProvider time)
     public Task SaveAsync(BoardConfig config, CancellationToken ct) =>
         AtomicJsonFile.WriteAsync(file, config with { Version = BoardConfig.CurrentVersion }, JsonFiles.Options, ct);
 
-    /// <summary>A file edited by hand: no null entries, no empty paths, each repository once, a sane interval and settings.</summary>
-    private static BoardConfig Normalize(BoardConfig config) => config with
+    /// <summary>
+    /// A file edited by hand: no null entries, no empty paths, each repository once, each group once with a usable name, a
+    /// repository only in a group that exists (else in none), a sane interval and settings.
+    /// </summary>
+    private static BoardConfig Normalize(BoardConfig config)
     {
-        Repos = [.. (config.Repos ?? []).OfType<RepoEntry>()
-            .Where(r => !string.IsNullOrWhiteSpace(r.Path) && Path.IsPathFullyQualified(r.Path))
-            // Kept as the full path: one written by hand with "/" or ".." is the same repository a scan finds (review 0.4.0, A23).
-            .Select(r => r with { Path = Paths.Full(r.Path) })
-            .DistinctBy(r => r.Path, Paths.Comparer)],
-        AutoSyncMinutes = BoardConfig.Intervals.Contains(config.AutoSyncMinutes) ? config.AutoSyncMinutes : BoardConfig.DefaultAutoSyncMinutes,
-        Settings = config.Settings is { } settings
-            ? settings with
-            {
-                Notifications = Enum.IsDefined(settings.Notifications) ? settings.Notifications : new AppSettings().Notifications,
-                UpdateCheckHours = AppSettings.UpdateCheckIntervals.Contains(settings.UpdateCheckHours) ? settings.UpdateCheckHours : AppSettings.DefaultUpdateCheckHours,
-            }
-            : new AppSettings(),
-    };
+        List<RepoGroup> groups = [.. (config.Groups ?? []).OfType<RepoGroup>()
+            .Select(g => RepoGroup.Clean(g.Name) is { } name ? g with { Name = name } : null)
+            .OfType<RepoGroup>()
+            .DistinctBy(g => g.Name, RepoGroup.Names)];
+        return config with
+        {
+            Repos = [.. (config.Repos ?? []).OfType<RepoEntry>()
+                .Where(r => !string.IsNullOrWhiteSpace(r.Path) && Path.IsPathFullyQualified(r.Path))
+                // Kept as the full path: one written by hand with "/" or ".." is the same repository a scan finds (review 0.4.0, A23).
+                .Select(r => r with
+                {
+                    Path = Paths.Full(r.Path),
+                    // The group's own spelling: "work" by hand finds "Work".
+                    Group = groups.FirstOrDefault(g => RepoGroup.Names.Equals(g.Name, RepoGroup.Clean(r.Group)))?.Name,
+                })
+                .DistinctBy(r => r.Path, Paths.Comparer)],
+            Groups = groups,
+            AutoSyncMinutes = BoardConfig.Intervals.Contains(config.AutoSyncMinutes) ? config.AutoSyncMinutes : BoardConfig.DefaultAutoSyncMinutes,
+            Settings = config.Settings is { } settings
+                ? settings with
+                {
+                    Notifications = Enum.IsDefined(settings.Notifications) ? settings.Notifications : new AppSettings().Notifications,
+                    UpdateCheckHours = AppSettings.UpdateCheckIntervals.Contains(settings.UpdateCheckHours) ? settings.UpdateCheckHours : AppSettings.DefaultUpdateCheckHours,
+                }
+                : new AppSettings(),
+        };
+    }
 }
