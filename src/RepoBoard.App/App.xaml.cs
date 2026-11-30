@@ -128,6 +128,7 @@ public partial class App : Application
 
         await _host.StartAsync();
         Log.Information("RepoBoard {Version} started on {DataFolder}", AppVersion.Current, _paths.Root);
+        await board.CheckGitAsync(CancellationToken.None); // after the window: one git process start (review 0.5.0, D1)
 
         // Never throws: a failed check is a note in the settings.
         await updates.StartAsync();
@@ -237,9 +238,11 @@ public partial class App : Application
                 board.BeginClosing();
                 if (board.Working is { } busy)
                 {
+                    // Out of reach meanwhile: an operation clicked now would be cut off after the wait (code review R2).
+                    _window?.Hide();
                     Log.Information("Exit waits for {Operation} in {Repo}", busy.Busy, busy.Path);
                     _tray?.Notify(BoardText.Tray_ExitWaitingTitle,
-                        TextFormat.Format(BoardText.Tray_ExitWaitingText, busy.Busy, busy.Name, (int)ExitWait.TotalSeconds), ActivityKind.Info, null);
+                        TextFormat.Format(BoardText.Tray_ExitWaitingText, busy.Busy, VisibleText.Of(busy.Name), (int)ExitWait.TotalSeconds), ActivityKind.Info, null);
                     if (!await board.WaitUntilIdleAsync(ExitWait, CancellationToken.None))
                     {
                         Log.Warning("Exit after {Seconds} s with an operation still running", (int)ExitWait.TotalSeconds);

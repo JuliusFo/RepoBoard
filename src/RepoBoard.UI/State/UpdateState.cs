@@ -315,10 +315,16 @@ public sealed class UpdateState(IAppUpdater updater, BoardService board, AppExit
     /// <summary>"Restart now" opens and closes with the board's work: the update's components re-render only on <see cref="Changed"/>.</summary>
     private void OnBoardChanged()
     {
+        // Followed in every phase: an operation that ended before the download did left the button closed (code review R2).
         var blocked = board.Working is not null;
-        if (Phase == UpdatePhase.Ready && blocked != _restartBlocked)
+        if (blocked == _restartBlocked)
         {
-            _restartBlocked = blocked;
+            return;
+        }
+
+        _restartBlocked = blocked;
+        if (Phase == UpdatePhase.Ready)
+        {
             Changed?.Invoke();
         }
     }

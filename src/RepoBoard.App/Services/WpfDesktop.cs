@@ -67,7 +67,9 @@ internal sealed class WpfDesktop : IDesktop
         var start = new ProcessStartInfo("cmd.exe") { ArgumentList = { "/c", "code", Checked(path) }, UseShellExecute = false, CreateNoWindow = true };
         if (file is not null)
         {
-            var full = Paths.FileIn(path, file) ?? throw new InvalidOperationException(TextFormat.Format(BoardText.Editor_NotInRepo, file));
+            var full = Paths.FileIn(path, file)
+                ?? throw new InvalidOperationException(TextFormat.Format(
+                    Paths.IsUnder(Paths.Full(Path.Combine(path, file)), Paths.Full(path)) ? BoardText.Editor_OddName : BoardText.Editor_NotInRepo, file));
             start.ArgumentList.Add(Checked(full));
         }
 

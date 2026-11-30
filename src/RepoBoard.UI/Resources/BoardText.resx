@@ -820,6 +820,10 @@ Log: {1}</value>
     <value>{0} is not a file inside the repository – it is not passed to VS Code.</value>
     <comment>{0} = path of the file as git names it</comment>
   </data>
+  <data name="Editor_OddName" xml:space="preserve">
+    <value>{0} has a name Windows would change when opening it (a dot or space at the end) – it is not passed to VS Code; open it in a terminal.</value>
+    <comment>{0} = path of the file as git names it</comment>
+  </data>
   <data name="Error_Unexpected" xml:space="preserve">
     <value>Unexpected error.</value>
   </data>

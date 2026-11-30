@@ -13,6 +13,8 @@ public sealed class VisibleTextTests
         Assert.Equal("a⟨U+200F⟩b⟨U+061C⟩c", VisibleText.Of("a‏b؜c"));
         // Review 0.5.0, A30: what shows as nothing – a branch that looks like "main".
         Assert.Equal("ma⟨U+200B⟩in ⟨U+2060⟩⟨U+FEFF⟩", VisibleText.Of("ma​in ⁠﻿"));
+        // Code review R2: more that shows as nothing – a soft hyphen, a Hangul filler, an invisible operator.
+        Assert.Equal("a⟨U+00AD⟩b⟨U+3164⟩c⟨U+2062⟩", VisibleText.Of("a­bㅤc⁢"));
     }
 
     [Theory]

@@ -247,6 +247,35 @@ public sealed class UpdateStateTests : IDisposable
         updates.Dispose();
     }
 
+    /// <summary>
+    /// Code review R2: an operation that started before the download was done and ended after it left the button closed –
+    /// its start was not followed outside the Ready phase, so its end was no change.
+    /// </summary>
+    [Fact]
+    public async Task Restart_opens_once_an_operation_that_ran_through_the_download_ends()
+    {
+        using var git = new GitSandbox();
+        await _board.AddAsync([git.Mine], TestContext.Current.CancellationToken);
+        var repo = Assert.Single(_board.Repos);
+        _updater.Found = Next;
+        var updates = Create();
+        await updates.StartAsync();
+        repo.Busy = "Rebase";
+        _board.ClearError(repo); // the operation starts while the update is only available
+
+        await updates.DownloadAsync();
+        Assert.False(updates.CanRestart);
+        var changes = 0;
+        updates.Changed += () => changes++;
+
+        repo.Busy = null;
+        _board.ClearError(repo);
+
+        Assert.True(updates.CanRestart);
+        Assert.Equal(1, changes);
+        updates.Dispose();
+    }
+
     [Fact]
     public async Task An_updater_that_cannot_start_does_not_stop_the_app_from_ending()
     {

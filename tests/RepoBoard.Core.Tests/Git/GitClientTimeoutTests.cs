@@ -48,6 +48,7 @@ public sealed class GitClientTimeoutTests
         var board = new RepoBoard.Core.Board.BoardService(new GitClient(new OldGit()), new RepoBoard.Core.Repos.ConfigStore(folder.Combine("config.json"), time), time);
 
         await board.LoadAsync(Ct);
+        await board.CheckGitAsync(Ct);
 
         var entry = Assert.Single(board.Activity.Entries);
         Assert.Equal(RepoBoard.Core.Resources.TextFormat.Format(RepoBoard.Core.Resources.SyncText.Git_TooOld, "2.39.2", "2.40"), entry.Text);

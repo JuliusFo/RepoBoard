@@ -558,6 +558,8 @@
         if (await Board.DiscardedFilesAsync(Repo, default) is not { } files
             || (kind == QuestionKind.Abort ? await Board.AbortedCommitsAsync(Repo, default) : []) is not { } lost)
         {
+            // Not silently: the click on Abort or Skip did nothing at all (code review R2).
+            Board.ReportError(Repo.Name, SyncText.Pick_Unknown);
             return;
         }
 

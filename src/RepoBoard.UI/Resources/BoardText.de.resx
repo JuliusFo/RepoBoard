@@ -726,6 +726,9 @@ Log: {1}</value>
   <data name="Editor_NotInRepo" xml:space="preserve">
     <value>{0} ist keine Datei im Repository – sie geht nicht an VS Code.</value>
   </data>
+  <data name="Editor_OddName" xml:space="preserve">
+    <value>{0} hat einen Namen, den Windows beim Öffnen ändern würde (Punkt oder Leerzeichen am Ende) – er geht nicht an VS Code; im Terminal öffnen.</value>
+  </data>
   <data name="Error_Unexpected" xml:space="preserve">
     <value>Unerwarteter Fehler.</value>
   </data>

@@ -67,15 +67,23 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
             Log(AppPaths.AppFolderName, problem, ActivityKind.Error);
         }
 
-        // An older git does some things only in part – it cannot tell a squash-merged branch (merge-tree --merge-base) – and
-        // nothing said why (review 0.5.0, D1, the user's decision: a hint in the app).
+        Notify();
+    }
+
+    /// <summary>
+    /// Names a git older than <see cref="GitClient.MinimumVersion"/> in the activity log: it does some things only in part – it
+    /// cannot tell a squash-merged branch (merge-tree --merge-base) – and nothing said why (review 0.5.0, D1, the user's
+    /// decision: a hint in the app). The host calls it once the window is up: in <see cref="LoadAsync"/> a git that hangs
+    /// delayed the first picture (code review R2).
+    /// </summary>
+    public async Task CheckGitAsync(CancellationToken ct)
+    {
         if (await git.VersionAsync(ct) is { } version && version < GitClient.MinimumVersion)
         {
             Log(AppPaths.AppFolderName, TextFormat.Format(SyncText.Git_TooOld, version.ToString(3), GitClient.MinimumVersion.ToString(2)),
                 ActivityKind.Error);
+            Notify();
         }
-
-        Notify();
     }
 
     // ---------- the list ----------
@@ -351,10 +359,9 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
     private bool IsStale(RepoState repo) =>
         repo.StatusFailed || repo.StatusReadAt is not { } read || time.GetElapsedTime(read) >= (repo.Watched ? WatchedRefresh : UnwatchedRefresh);
 
-    /// <summary>After a fetch or pull in a repository: its worktrees share the refs, their ahead and behind changed too.</summary>
     /// <summary>
-    /// The worktrees' status after an operation of their repository – at most <see cref="MaxParallelReads"/> at once: 25
-    /// Claude worktrees started 25 git status per fetch (review 0.5.0, A17).
+    /// After a fetch or pull: the worktrees share the refs, their ahead and behind changed too – at most
+    /// <see cref="MaxParallelReads"/> at once: 25 Claude worktrees started 25 git status per fetch (review 0.5.0, A17).
     /// </summary>
     private Task RefreshWorktreesAsync(RepoState repo, CancellationToken ct, RepoState? except = null) =>
         EachAsync(repo.Worktrees.Where(w => w != except), MaxParallelReads, RefreshAsync, ct, readOnly: true);
