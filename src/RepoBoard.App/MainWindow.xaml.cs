@@ -26,6 +26,7 @@ public partial class MainWindow : Window
         WebView.BlazorWebViewInitialized += (_, e) =>
         {
             theme.AttachWebView(e.WebView.CoreWebView2);
+            HoldMouseWhileDragging(e.WebView);
             capture.Attach(e.WebView); // each frame shown once it is really there (ADR 0009)
             // The page's language is the UI's, so a screen reader reads German as German (review 0.4.0, A30). From the host:
             // the page's CSP allows no inline script.
@@ -74,5 +75,24 @@ public partial class MainWindow : Window
                 _logger.LogError(ex, "Refresh on activation failed");
             }
         };
+    }
+
+    /// <summary>
+    /// While the left button is down the WebView holds the mouse, so dragging a group or a repository (WP-11) goes on beyond
+    /// the window like in a browser: the composition control does not, and neither the moves out there nor the release
+    /// reached the page (from FerretSharp, WP-58 there). Released only after the control has passed the button's release on
+    /// (its class handler runs before this one): released in the preview, the page lost its pointer capture before the
+    /// <c>pointerup</c>, and a drag ended without a drop target (FerretSharp WP-66, seen only with a real mouse).
+    /// </summary>
+    private static void HoldMouseWhileDragging(UIElement view)
+    {
+        view.PreviewMouseLeftButtonDown += (_, _) => view.CaptureMouse();
+        view.AddHandler(UIElement.MouseUpEvent, new System.Windows.Input.MouseButtonEventHandler((_, e) =>
+        {
+            if (e.ChangedButton == System.Windows.Input.MouseButton.Left && view.IsMouseCaptured)
+            {
+                view.ReleaseMouseCapture();
+            }
+        }), handledEventsToo: true);
     }
 }

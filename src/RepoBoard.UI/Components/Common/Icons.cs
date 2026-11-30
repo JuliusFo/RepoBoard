@@ -19,11 +19,19 @@ internal static class Icons
         """<path d="M18 6 6 18"/><path d="m6 6 12 12"/>""");
 
     /// <summary>
-    /// Lucide <c>list-x</c>: takes a repository off the board (its folder stays). Its own icon: as an X it stood a row above
-    /// the X that hides an error (review 0.4.0, A10).
+    /// Lucide <c>list-x</c>: takes something off the board and deletes nothing – a repository (its folder stays), a group
+    /// (its repositories stay, WP-11). Its own icon: as an X it stood a row above the X that hides an error (review 0.4.0, A10).
     /// </summary>
     public static readonly MarkupString RemoveFromBoard = Svg(
         """<path d="M11 12H3"/><path d="M16 6H3"/><path d="M16 18H3"/><path d="m19 10-4 4"/><path d="m15 10 4 4"/>""");
+
+    /// <summary>Lucide <c>grip-vertical</c>: the handle a group is dragged by (WP-11; from FerretSharp's <c>Icons.cs</c>).</summary>
+    public static readonly MarkupString Grip = Svg(
+        """<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>""");
+
+    /// <summary>Lucide <c>pencil</c>: rename (a group, WP-11; from FerretSharp's <c>Icons.cs</c>).</summary>
+    public static readonly MarkupString Rename = Svg(
+        """<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>""");
 
     /// <summary>Lucide <c>chevron-down</c>: an open row or panel.</summary>
     public static readonly MarkupString ChevronDown = Svg(

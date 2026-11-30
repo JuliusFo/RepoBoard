@@ -923,4 +923,133 @@ Log: {1}</value>
   <data name="Worktrees_BranchStays" xml:space="preserve">
     <value>Branch {0} bleibt – {1} auf keinem anderen Branch</value>
   </data>
+  <data name="UpdateAll" xml:space="preserve">
+    <value>Alles aktualisieren</value>
+  </data>
+  <data name="UpdateAll_Hint" xml:space="preserve">
+    <value>Fetcht jedes Repo und spielt die vor, die nur hinterherhängen (Fast-Forward) – die anderen bleiben, wie sie sind, mit dem Grund in der Liste</value>
+  </data>
+  <data name="UpdateAll_Title" xml:space="preserve">
+    <value>Alles aktualisieren</value>
+  </data>
+  <data name="UpdateAll_GroupTitle" xml:space="preserve">
+    <value>„{0}“ aktualisieren</value>
+  </data>
+  <data name="UpdateAll_NoneTitle" xml:space="preserve">
+    <value>Repos ohne Gruppe aktualisieren</value>
+  </data>
+  <data name="UpdateAll_RunningOne" xml:space="preserve">
+    <value>{0} Repo wird aktualisiert …</value>
+  </data>
+  <data name="UpdateAll_RunningOther" xml:space="preserve">
+    <value>{0} Repos werden aktualisiert …</value>
+  </data>
+  <data name="UpdateAll_Explain" xml:space="preserve">
+    <value>Jedes Repo wurde gefetcht; vorgespielt (Fast-Forward) nur ein Branch, der nur hinterherhing. Lokale Änderungen bleiben – ein Repo, bei dem eine im Weg liegt, bleibt, wie es ist.</value>
+  </data>
+  <data name="UpdateAll_Failed" xml:space="preserve">
+    <value>Fehlgeschlagen ({0})</value>
+  </data>
+  <data name="UpdateAll_Skipped" xml:space="preserve">
+    <value>Übersprungen ({0})</value>
+  </data>
+  <data name="UpdateAll_Updated" xml:space="preserve">
+    <value>Aktualisiert ({0})</value>
+  </data>
+  <data name="UpdateAll_UpToDate" xml:space="preserve">
+    <value>Schon aktuell ({0})</value>
+  </data>
+  <data name="Group_New" xml:space="preserve">
+    <value>Neue Gruppe</value>
+  </data>
+  <data name="Group_New_Hint" xml:space="preserve">
+    <value>Legt eine Gruppe von Repos an – zieh ein Repo am Namen auf den Kopf der Gruppe oder nimm das + im Kopf</value>
+  </data>
+  <data name="Group_NamePlaceholder" xml:space="preserve">
+    <value>Name der Gruppe</value>
+  </data>
+  <data name="Group_Rename" xml:space="preserve">
+    <value>Umbenennen</value>
+  </data>
+  <data name="Group_Remove_Hint" xml:space="preserve">
+    <value>Entfernt die Gruppe – ihre Repos bleiben auf dem Board, ohne Gruppe</value>
+  </data>
+  <data name="Group_Drag_Hint" xml:space="preserve">
+    <value>Auf den Kopf einer anderen Gruppe ziehen, um die Gruppe dorthin zu verschieben</value>
+  </data>
+  <data name="Group_None" xml:space="preserve">
+    <value>Ohne Gruppe</value>
+  </data>
+  <data name="Group_None_Hint" xml:space="preserve">
+    <value>Die Repos, die in keiner Gruppe sind – lass eins hier fallen, um es aus seiner Gruppe zu nehmen</value>
+  </data>
+  <data name="Group_Count_HintOne" xml:space="preserve">
+    <value>{0} Repo</value>
+  </data>
+  <data name="Group_Count_HintOther" xml:space="preserve">
+    <value>{0} Repos</value>
+  </data>
+  <data name="Group_AutoFetch_Hint" xml:space="preserve">
+    <value>Auto-Fetch für jedes Repo darin</value>
+  </data>
+  <data name="Group_AutoPull_Hint" xml:space="preserve">
+    <value>Auto-Pull (nur Fast-Forward) für jedes Repo darin</value>
+  </data>
+  <data name="Group_Fetch_Hint" xml:space="preserve">
+    <value>Jedes Repo darin fetchen</value>
+  </data>
+  <data name="Group_Update" xml:space="preserve">
+    <value>Aktualisieren</value>
+  </data>
+  <data name="Group_Update_Hint" xml:space="preserve">
+    <value>Fetcht jedes Repo darin und spielt die vor, die nur hinterherhängen (Fast-Forward)</value>
+  </data>
+  <data name="Group_Assign_Hint" xml:space="preserve">
+    <value>Repos in diese Gruppe holen …</value>
+  </data>
+  <data name="Group_TakeOut_Hint" xml:space="preserve">
+    <value>Repos aus ihrer Gruppe nehmen …</value>
+  </data>
+  <data name="Group_Assign_Title" xml:space="preserve">
+    <value>Repos in „{0}“</value>
+  </data>
+  <data name="Group_TakeOut_Title" xml:space="preserve">
+    <value>Repos aus ihrer Gruppe nehmen</value>
+  </data>
+  <data name="Group_Assign_Explain" xml:space="preserve">
+    <value>Ein Repo ist in höchstens einer Gruppe: hierher verschoben, verlässt es seine bisherige.</value>
+  </data>
+  <data name="Group_TakeOut_Explain" xml:space="preserve">
+    <value>Die angehakten Repos verlassen ihre Gruppe und bleiben auf dem Board.</value>
+  </data>
+  <data name="Group_Assign_Nothing" xml:space="preserve">
+    <value>Kein Repo zur Auswahl.</value>
+  </data>
+  <data name="Group_AssignOne" xml:space="preserve">
+    <value>{0} Repo nach „{1}“ verschieben</value>
+  </data>
+  <data name="Group_AssignOther" xml:space="preserve">
+    <value>{0} Repos nach „{1}“ verschieben</value>
+  </data>
+  <data name="Group_TakeOutOne" xml:space="preserve">
+    <value>{0} Repo herausnehmen</value>
+  </data>
+  <data name="Group_TakeOutOther" xml:space="preserve">
+    <value>{0} Repos herausnehmen</value>
+  </data>
+  <data name="Repo_Drag_Hint" xml:space="preserve">
+    <value>Auf den Kopf einer Gruppe ziehen, um das Repo hineinzuschieben</value>
+  </data>
+  <data name="FetchAll_IconHint" xml:space="preserve">
+    <value>Alle fetchen: git fetch --all --prune in allen Repos</value>
+  </data>
+  <data name="Settings_Repos" xml:space="preserve">
+    <value>Repos</value>
+  </data>
+  <data name="Settings_Scan" xml:space="preserve">
+    <value>Repos in einem Ordner finden</value>
+  </data>
+  <data name="Toggle_Mixed" xml:space="preserve">
+    <value>{0} – bei einigen an</value>
+  </data>
 </root>

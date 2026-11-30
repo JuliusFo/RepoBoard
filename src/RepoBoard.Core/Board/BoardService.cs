@@ -32,6 +32,7 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
     private readonly SemaphoreSlim _saveGate = new(1, 1);
     private readonly Lock _settingsLock = new();
     private ImmutableList<RepoState> _repos = [];
+    private ImmutableList<RepoGroup> _groups = [];
     private int _autoSyncMinutes = BoardConfig.DefaultAutoSyncMinutes;
     private AppSettings _settings = new();
     private volatile bool _autoSyncPaused;
@@ -61,6 +62,7 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
         _canSave = load.CanSave;
         _autoSyncMinutes = load.Config.AutoSyncMinutes;
         _settings = load.Config.Settings;
+        _groups = [.. load.Config.Groups];
         _repos = [.. load.Config.Repos.Select(e => new RepoState(e)).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)];
         if (load.Problem is { } problem)
         {
@@ -245,6 +247,13 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
 
     private async Task UpdateEntryAsync(RepoState repo, RepoEntry entry, CancellationToken ct)
     {
+        SetEntry(repo, entry);
+        await SaveAsync(ct);
+        Notify();
+    }
+
+    private static void SetEntry(RepoState repo, RepoEntry entry)
+    {
         var switchedOn = (entry.AutoFetch && !repo.Entry.AutoFetch) || (entry.AutoPull && !repo.Entry.AutoPull);
         repo.Entry = entry;
         if (switchedOn)
@@ -257,9 +266,6 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
         {
             repo.AutoPullBlocked = null;
         }
-
-        await SaveAsync(ct);
-        Notify();
     }
 
     /// <summary>Not over a file this version could not read (newer, locked): the change holds until the app ends.</summary>
@@ -273,7 +279,7 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
         await _saveGate.WaitAsync(ct);
         try
         {
-            await store.SaveAsync(new BoardConfig { Repos = [.. _repos.Select(r => r.Entry)], AutoSyncMinutes = _autoSyncMinutes, Settings = _settings }, ct);
+            await store.SaveAsync(new BoardConfig { Repos = [.. _repos.Select(r => r.Entry)], Groups = _groups, AutoSyncMinutes = _autoSyncMinutes, Settings = _settings }, ct);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -415,19 +421,12 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
 
         repo.Missing = false;
         repo.GitDir ??= await git.GitDirAsync(repo.Path, ct);
-        var (status, result) = await git.StatusAsync(repo.Path, ct);
+        var (status, result) = await ReadStatusAsync(repo.Path, ct);
         if (status is null)
         {
             repo.Error = TextFormat.Format(SyncText.OperationFailed, SyncText.Op_Status, result.Message);
             repo.StatusFailed = true;
             return;
-        }
-
-        // A clone of an empty repository has no commit, and git writes no ahead/behind for it – even once a colleague pushed
-        // the first commit. Then it is that far behind, and auto-pull brings it (review 0.4.0, A18).
-        if (status is { IsInitial: true, Upstream: { } upstream } && await git.CountAsync(repo.Path, upstream, ct) is > 0 and var behind)
-        {
-            status = status with { Behind = behind };
         }
 
         repo.Status = status;
@@ -454,6 +453,22 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
             var stashes = await git.StashesAsync(repo.Path, ct) ?? [];
             repo.Details = new RepoDetails(branches, log, CommitGraph.Build(log), more, onRemote, stashes);
         }
+    }
+
+    /// <summary>
+    /// The status as the board shows it. A clone of an empty repository has no commit, and git writes no ahead/behind for it –
+    /// even once a colleague pushed the first commit. Then it is that far behind, and auto-pull and "Update all" bring it
+    /// (review 0.4.0, A18; code review WP-11, M1).
+    /// </summary>
+    private async Task<(RepoStatus? Status, GitResult Result)> ReadStatusAsync(string path, CancellationToken ct)
+    {
+        var (status, result) = await git.StatusAsync(path, ct);
+        if (status is { IsInitial: true, Upstream: { } upstream } && await git.CountAsync(path, upstream, ct) is > 0 and var behind)
+        {
+            status = status with { Behind = behind };
+        }
+
+        return (status, result);
     }
 
     /// <summary>

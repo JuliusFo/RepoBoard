@@ -1045,4 +1045,154 @@ Log: {1}</value>
     <value>Branch {0} stays – {1} on no other branch</value>
     <comment>{0} = branch name, {1} = number of commits with their word ("2 commits")</comment>
   </data>
+  <data name="UpdateAll" xml:space="preserve">
+    <value>Update all</value>
+    <comment>Toolbar button (WP-11): fetch every repository, fast-forward those only behind</comment>
+  </data>
+  <data name="UpdateAll_Hint" xml:space="preserve">
+    <value>Fetches every repository and fast-forwards those that have only fallen behind – the others stay as they are, with the reason in the list</value>
+  </data>
+  <data name="UpdateAll_Title" xml:space="preserve">
+    <value>Update all</value>
+    <comment>Title of the result dialog for the whole board</comment>
+  </data>
+  <data name="UpdateAll_GroupTitle" xml:space="preserve">
+    <value>Update “{0}”</value>
+    <comment>{0} = group name</comment>
+  </data>
+  <data name="UpdateAll_NoneTitle" xml:space="preserve">
+    <value>Update the repositories in no group</value>
+  </data>
+  <data name="UpdateAll_RunningOne" xml:space="preserve">
+    <value>Updating {0} repository …</value>
+    <comment>{0} = 1</comment>
+  </data>
+  <data name="UpdateAll_RunningOther" xml:space="preserve">
+    <value>Updating {0} repositories …</value>
+    <comment>{0} = number of repositories</comment>
+  </data>
+  <data name="UpdateAll_Explain" xml:space="preserve">
+    <value>Each repository was fetched; only a branch that had just fallen behind was fast-forwarded. Local changes stay – a repository with one in the way was left alone.</value>
+  </data>
+  <data name="UpdateAll_Failed" xml:space="preserve">
+    <value>Failed ({0})</value>
+    <comment>{0} = number of repositories</comment>
+  </data>
+  <data name="UpdateAll_Skipped" xml:space="preserve">
+    <value>Left alone ({0})</value>
+    <comment>{0} = number of repositories</comment>
+  </data>
+  <data name="UpdateAll_Updated" xml:space="preserve">
+    <value>Updated ({0})</value>
+    <comment>{0} = number of repositories</comment>
+  </data>
+  <data name="UpdateAll_UpToDate" xml:space="preserve">
+    <value>Already up to date ({0})</value>
+    <comment>{0} = number of repositories</comment>
+  </data>
+  <data name="Group_New" xml:space="preserve">
+    <value>New group</value>
+  </data>
+  <data name="Group_New_Hint" xml:space="preserve">
+    <value>Adds a group of repositories – drag a repository by its name onto the group’s header, or use the + of the header</value>
+  </data>
+  <data name="Group_NamePlaceholder" xml:space="preserve">
+    <value>Name of the group</value>
+  </data>
+  <data name="Group_Rename" xml:space="preserve">
+    <value>Rename</value>
+    <comment>Rename a group</comment>
+  </data>
+  <data name="Group_Remove_Hint" xml:space="preserve">
+    <value>Removes the group – its repositories stay on the board, in no group</value>
+  </data>
+  <data name="Group_Drag_Hint" xml:space="preserve">
+    <value>Drag onto another group’s header to move the group there</value>
+  </data>
+  <data name="Group_None" xml:space="preserve">
+    <value>No group</value>
+    <comment>Header of the repositories that are in no group</comment>
+  </data>
+  <data name="Group_None_Hint" xml:space="preserve">
+    <value>The repositories in no group – drop one here to take it out of its group</value>
+  </data>
+  <data name="Group_Count_HintOne" xml:space="preserve">
+    <value>{0} repository</value>
+    <comment>{0} = 1</comment>
+  </data>
+  <data name="Group_Count_HintOther" xml:space="preserve">
+    <value>{0} repositories</value>
+    <comment>{0} = number of repositories</comment>
+  </data>
+  <data name="Group_AutoFetch_Hint" xml:space="preserve">
+    <value>Auto-fetch for every repository in it</value>
+  </data>
+  <data name="Group_AutoPull_Hint" xml:space="preserve">
+    <value>Auto-pull (fast-forward only) for every repository in it</value>
+  </data>
+  <data name="Group_Fetch_Hint" xml:space="preserve">
+    <value>Fetch every repository in it</value>
+  </data>
+  <data name="Group_Update" xml:space="preserve">
+    <value>Update</value>
+    <comment>Button in a group header: fetch and fast-forward every repository in it</comment>
+  </data>
+  <data name="Group_Update_Hint" xml:space="preserve">
+    <value>Fetches every repository in it and fast-forwards those that have only fallen behind</value>
+  </data>
+  <data name="Group_Assign_Hint" xml:space="preserve">
+    <value>Put repositories into this group …</value>
+  </data>
+  <data name="Group_TakeOut_Hint" xml:space="preserve">
+    <value>Take repositories out of their group …</value>
+  </data>
+  <data name="Group_Assign_Title" xml:space="preserve">
+    <value>Repositories into “{0}”</value>
+    <comment>{0} = group name</comment>
+  </data>
+  <data name="Group_TakeOut_Title" xml:space="preserve">
+    <value>Take repositories out of their group</value>
+  </data>
+  <data name="Group_Assign_Explain" xml:space="preserve">
+    <value>A repository is in one group at most: moved here, it leaves the group it is in now.</value>
+  </data>
+  <data name="Group_TakeOut_Explain" xml:space="preserve">
+    <value>The ticked repositories leave their group and stay on the board.</value>
+  </data>
+  <data name="Group_Assign_Nothing" xml:space="preserve">
+    <value>No repository to choose.</value>
+  </data>
+  <data name="Group_AssignOne" xml:space="preserve">
+    <value>Move {0} repository into “{1}”</value>
+    <comment>{0} = 1, {1} = group name</comment>
+  </data>
+  <data name="Group_AssignOther" xml:space="preserve">
+    <value>Move {0} repositories into “{1}”</value>
+    <comment>{0} = number of repositories, {1} = group name</comment>
+  </data>
+  <data name="Group_TakeOutOne" xml:space="preserve">
+    <value>Take {0} repository out</value>
+    <comment>{0} = 1</comment>
+  </data>
+  <data name="Group_TakeOutOther" xml:space="preserve">
+    <value>Take {0} repositories out</value>
+    <comment>{0} = number of repositories</comment>
+  </data>
+  <data name="Repo_Drag_Hint" xml:space="preserve">
+    <value>Drag onto a group’s header to move the repository into it</value>
+  </data>
+  <data name="FetchAll_IconHint" xml:space="preserve">
+    <value>Fetch all: git fetch --all --prune in every repository</value>
+  </data>
+  <data name="Settings_Repos" xml:space="preserve">
+    <value>Repositories</value>
+    <comment>Heading in the settings menu</comment>
+  </data>
+  <data name="Settings_Scan" xml:space="preserve">
+    <value>Find repositories in a folder</value>
+  </data>
+  <data name="Toggle_Mixed" xml:space="preserve">
+    <value>{0} – on for some</value>
+    <comment>{0} = the switch’s own title; said when only some of a group’s repositories have it on</comment>
+  </data>
 </root>

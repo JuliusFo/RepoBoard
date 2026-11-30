@@ -36,7 +36,8 @@ public sealed class ConfigStoreTests : IDisposable
     {
         var config = new BoardConfig
         {
-            Repos = [new RepoEntry(_folder.Combine("a"), AutoFetch: true), new RepoEntry(_folder.Combine("b"), true, true)],
+            Repos = [new RepoEntry(_folder.Combine("a"), AutoFetch: true, Group: "Work"), new RepoEntry(_folder.Combine("b"), true, true)],
+            Groups = [new RepoGroup("Work"), new RepoGroup("Private", Collapsed: true)],
             AutoSyncMinutes = 15,
             Settings = new AppSettings
             {
@@ -49,6 +50,7 @@ public sealed class ConfigStoreTests : IDisposable
         var load = await _store.LoadAsync(Ct);
 
         Assert.Equal(config.Repos, load.Config.Repos);
+        Assert.Equal(config.Groups, load.Config.Groups);
         Assert.Equal(15, load.Config.AutoSyncMinutes);
         Assert.Equal(config.Settings, load.Config.Settings);
     }
@@ -96,6 +98,44 @@ public sealed class ConfigStoreTests : IDisposable
         Assert.True(entry.AutoFetch);
         Assert.Equal(5, load.Config.AutoSyncMinutes);
         Assert.Equal(new AppSettings { CloseToTray = false }, load.Config.Settings);
+    }
+
+    /// <summary>
+    /// Groups edited by hand (WP-11): null and nameless ones dropped, names trimmed, a name twice (in any case) kept once, a
+    /// repository in a group that does not exist in none, one in "work" in "Work".
+    /// </summary>
+    [Fact]
+    public async Task Hand_edited_groups_are_cleaned_up_on_reading()
+    {
+        var a = _folder.Combine("a").Replace("\\", "\\\\", StringComparison.Ordinal);
+        var b = _folder.Combine("b").Replace("\\", "\\\\", StringComparison.Ordinal);
+        File.WriteAllText(_store.File, $$"""
+            { "version": 2, "groups": [ null, { "name": " " }, { "name": " Work ", "collapsed": true }, { "name": "WORK" }, { "name": "Private" } ],
+              "repos": [ { "path": "{{a}}", "group": "work" }, { "path": "{{b}}", "group": "Gone" } ] }
+            """);
+
+        var load = await _store.LoadAsync(Ct);
+
+        Assert.Equal([new RepoGroup("Work", Collapsed: true), new RepoGroup("Private")], load.Config.Groups);
+        Assert.Equal(["Work", null], load.Config.Repos.Select(r => r.Group));
+    }
+
+    /// <summary>
+    /// WP-11: a file of RepoBoard 1.0 (version 1) reads as one without groups and is saved as version 2 – which RepoBoard 1.0
+    /// then reads as newer and never saves over, so the groups are not lost by going back.
+    /// </summary>
+    [Fact]
+    public async Task A_file_of_version_1_reads_without_groups_and_is_saved_as_version_2()
+    {
+        var path = _folder.Combine("a").Replace("\\", "\\\\", StringComparison.Ordinal);
+        File.WriteAllText(_store.File, $$"""{ "version": 1, "repos": [ { "path": "{{path}}", "autoFetch": true } ] }""");
+
+        var load = await _store.LoadAsync(Ct);
+        await _store.SaveAsync(load.Config, Ct);
+
+        Assert.Empty(load.Config.Groups);
+        Assert.Null(Assert.Single(load.Config.Repos).Group);
+        Assert.Contains("\"version\": 2", File.ReadAllText(_store.File), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -14,7 +14,7 @@ public enum ActivityKind
     /// <summary>An auto-fetch found new commits on the upstream (auto-pull off).</summary>
     NewCommits,
 
-    /// <summary>Auto-pull left new commits alone (diverged, merge running …).</summary>
+    /// <summary>Auto-pull or "Update all" left new commits alone (diverged, merge running …).</summary>
     Skipped,
 }
 

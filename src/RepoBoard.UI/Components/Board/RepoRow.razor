@@ -5,7 +5,7 @@
 <div class="row repo @(Expanded ? "open" : "") @(Repo.IsWorktree ? "worktree" : "")" tabindex="-1" @ref="_row" @onclick="OnToggle">
     <span class="chev">@(Expanded ? Icons.ChevronDown : Icons.ChevronRight)</span>
 
-    <span class="name">
+    <span class="name @(CanDrag ? "draggable" : "")" title="@(CanDrag ? BoardText.Repo_Drag_Hint : null)" @onpointerdown="PointerDown">
         <span class="name-line">
             <strong>@VisibleText.Of(Repo.Name)</strong>
             @if (Repo.Worktrees.Count > 0)
@@ -179,6 +179,16 @@
 
     /// <summary>A worktree's remove button: the shell asks first (ADR 0010).</summary>
     [Parameter] public EventCallback OnRemoveWorktree { get; set; }
+
+    /// <summary>Groups exist (WP-11): the repository's row can be dragged onto a group's header by its name.</summary>
+    [Parameter] public bool Draggable { get; set; }
+
+    /// <summary>The name was pressed: the shell drags the row once the pointer moves (dom.js dragAfter).</summary>
+    [Parameter] public EventCallback<PointerEventArgs> OnDragStart { get; set; }
+
+    private bool CanDrag => Draggable && !Repo.IsWorktree;
+
+    private Task PointerDown(PointerEventArgs e) => CanDrag ? OnDragStart.InvokeAsync(e) : Task.CompletedTask;
 
     /// <summary>Changes when the row is to come into view (a click on a notification); 0 = no request.</summary>
     [Parameter] public int ScrollRequest { get; set; }

@@ -616,4 +616,34 @@
     <value>git could not tell which commits only {0} has</value>
     <comment>{0} = branch name</comment>
   </data>
+  <data name="Group_NameInvalid" xml:space="preserve">
+    <value>Enter a name of up to {0} characters.</value>
+    <comment>{0} = maximum length of a group name</comment>
+  </data>
+  <data name="Group_NameTaken" xml:space="preserve">
+    <value>There is already a group named “{0}”.</value>
+    <comment>{0} = group name</comment>
+  </data>
+  <data name="Op_Update" xml:space="preserve">
+    <value>Update</value>
+    <comment>Operation: fetch, then fast-forward if nothing speaks against it (“Update all”, WP-11)</comment>
+  </data>
+  <data name="Update_Skipped" xml:space="preserve">
+    <value>Not updated: {0}</value>
+    <comment>{0} = the reason (Blocker_… or git’s message about an ignored file)</comment>
+  </data>
+  <data name="Update_Missing" xml:space="preserve">
+    <value>the folder is missing</value>
+  </data>
+  <data name="Update_LocalChange" xml:space="preserve">
+    <value>a local change is in the way ({0}) – commit or stash it first</value>
+    <comment>{0} = path of the changed file</comment>
+  </data>
+  <data name="Update_UpstreamGone" xml:space="preserve">
+    <value>its upstream {0} no longer exists on the remote</value>
+    <comment>{0} = upstream branch</comment>
+  </data>
+  <data name="Update_Closing" xml:space="preserve">
+    <value>RepoBoard is closing</value>
+  </data>
 </root>

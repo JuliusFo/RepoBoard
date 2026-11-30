@@ -86,17 +86,20 @@ code { font-family: var(--mono); font-size: 12px; }
 .app { display: flex; flex-direction: column; height: 100vh; }
 
 .topbar {
-  display: flex; align-items: center; gap: 12px; flex: none;
-  height: 50px; padding: 0 14px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex: none;
+  min-height: 50px; padding: 10px 14px;
   background: var(--surface); border-bottom: 1px solid var(--border);
 }
+/* The buttons on the right; too narrow for one line, they go to a second one as a whole, still on the right (WP-11). */
+/* With "Update all" the line fits 1440 px in German, too (WP-11): search 210 px, 8 px between the buttons. */
+.tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .brand { font-weight: 600; font-size: 15px; white-space: nowrap; }
 .brand span { color: var(--accent); }
 .spacer { flex: 1; }
 
 .search {
   display: flex; align-items: center; gap: 6px;
-  height: 30px; padding: 0 10px; width: 240px;
+  height: 30px; padding: 0 10px; width: 210px;
   background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; color: var(--muted);
 }
 .search:focus-within { border-color: var(--accent); }
@@ -536,3 +539,40 @@ code { font-family: var(--mono); font-size: 12px; }
 }
 #blazor-error-ui .dismiss { cursor: pointer; float: right; }
 #blazor-error-ui a { color: inherit; }
+
+/* ---------- groups (WP-11) ---------- */
+.row.group-head {
+  min-height: 40px; background: var(--surface-2); cursor: pointer;
+  border-top: 1px solid var(--border-strong);
+}
+.row.group-head:hover { background: var(--hover); }
+.group-toggle { border: 0; padding: 0; background: transparent; cursor: pointer; border-radius: 4px; }
+.group-toggle:hover { color: var(--text); }
+.group-name { grid-column: 2 / span 5; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.group-name strong { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge.group-count { height: 18px; padding: 0 7px; font-size: 11px; background: var(--hover); color: var(--muted); flex: none; }
+.grip { display: flex; color: var(--faint); cursor: grab; touch-action: none; flex: none; }
+.grip:hover { color: var(--text); }
+.table.dragging, .table.dragging * { cursor: grabbing !important; user-select: none; }
+/* Where a dragged group goes (a line) or a dragged repository lands (the whole header). */
+.row.group-head.drop-line { box-shadow: 0 -3px 0 var(--accent); }
+.row.group-head.drop-into { background: var(--accent-weak); outline: 2px solid var(--accent); outline-offset: -2px; }
+.table.grouped .row.repo:not(.worktree) .name.draggable { cursor: grab; }
+.group-input { display: flex; align-items: center; gap: 6px; min-width: 0; cursor: default; }
+.group-input input {
+  width: 220px; height: 28px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 6px;
+  background: var(--surface); color: var(--text);
+}
+.group-problem { color: var(--danger); font-size: 12px; }
+.board-foot { display: flex; align-items: center; gap: 8px; padding: 8px 2px; }
+
+.toggle:disabled { opacity: .45; cursor: default; }
+/* Some of a group's repositories have it on: the knob in the middle, the track half green. */
+.toggle.mixed { background: var(--green-mark); }
+.toggle.mixed .knob { transform: translateX(7px); }
+
+.update-list { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 8px; }
+.update-item { display: grid; grid-template-columns: minmax(120px, 30%) 1fr; gap: 10px; padding: 6px 10px; border-radius: 7px; background: var(--surface-2); font-size: 12.5px; }
+.update-item span { white-space: pre-wrap; overflow-wrap: anywhere; }
+.update-item.skipped span { color: var(--warn); }
+.update-item.failed span { color: var(--danger); }

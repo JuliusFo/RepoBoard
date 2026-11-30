@@ -1,0 +1,76 @@
+using RepoBoard.Core.Board;
+using RepoBoard.Core.Repos;
+using RepoBoard.UI.State;
+
+namespace RepoBoard.UI.Tests.State;
+
+/// <summary>How the board falls into sections by group (WP-11), and what dragging and the header's switches mean.</summary>
+public sealed class BoardSectionsTests
+{
+    private static RepoState Repo(string name, string? group = null, bool autoFetch = false) =>
+        new(new RepoEntry(Path.Combine(Path.GetTempPath(), name), AutoFetch: autoFetch, Group: group));
+
+    private static readonly RepoState[] Repos = [Repo("api", "Work"), Repo("tools"), Repo("web", "Work"), Repo("blog", "Private")];
+
+    private static string Shape(IEnumerable<BoardSection> sections) =>
+        string.Join(" | ", sections.Select(s => $"{s.Group?.Name ?? "-"}{(s.Open ? "" : " (closed)")}: {string.Join(",", s.Shown.Select(r => r.Name))}"));
+
+    [Fact]
+    public void Without_groups_the_board_is_one_section_without_a_header()
+    {
+        var section = Assert.Single(BoardSections.Of(Repos, [], BoardFilterKind.All, "", ungroupedOpen: false));
+
+        Assert.False(section.HasHeader);
+        Assert.Equal(4, section.Shown.Count); // the ungrouped switch means nothing without groups
+    }
+
+    /// <summary>
+    /// The groups in the user's order, then the repositories in none; a folded section hides its rows but keeps its members
+    /// (its header's actions work on them); an empty group still shows – it is where a repository is dropped.
+    /// </summary>
+    [Fact]
+    public void Groups_show_in_their_order_folded_ones_without_rows_and_the_others_last()
+    {
+        RepoGroup[] groups = [new("Private", Collapsed: true), new("Work"), new("Empty")];
+
+        var sections = BoardSections.Of(Repos, groups, BoardFilterKind.All, "", ungroupedOpen: true);
+
+        Assert.Equal("Private (closed):  | Work: api,web | Empty:  | -: tools", Shape(sections));
+        Assert.Single(sections[0].Members);
+        Assert.All(sections, s => Assert.True(s.HasHeader));
+    }
+
+    /// <summary>A search shows its hits also in a folded section (as in a closed worktree group) and leaves out sections without any.</summary>
+    [Theory]
+    [InlineData("blog", "Private (closed): blog")]
+    [InlineData("ools", "- (closed): tools")]
+    [InlineData("nothing", "")]
+    public void A_search_shows_its_hits_in_folded_sections_and_hides_sections_without_any(string search, string expected)
+    {
+        RepoGroup[] groups = [new("Private", Collapsed: true), new("Work"), new("Empty")];
+
+        Assert.Equal(expected, Shape(BoardSections.Of(Repos, groups, BoardFilterKind.All, search, ungroupedOpen: false)));
+    }
+
+    /// <summary>A dragged group takes the target's place: before it dragged up, after it dragged down; onto "no group" to the end.</summary>
+    [Theory]
+    [InlineData("C", "A", 0)]
+    [InlineData("A", "C", 2)]
+    [InlineData("A", "b", 1)]
+    [InlineData("A", null, 2)]
+    [InlineData("Gone", "A", -1)]
+    public void A_dragged_group_takes_the_place_of_the_one_it_is_dropped_on(string dragged, string? target, int index) =>
+        Assert.Equal(index, BoardSections.MoveIndex([new("A"), new("B"), new("C")], dragged, target));
+
+    [Theory]
+    [InlineData("", false, false)]
+    [InlineData("ab", true, false)]
+    [InlineData("a", false, true)]
+    [InlineData("-", false, false)]
+    public void The_switch_of_a_header_is_on_for_all_and_mixed_for_some(string on, bool expectedOn, bool mixed)
+    {
+        RepoState[] members = on == "-" ? [] : [Repo("a", autoFetch: on.Contains('a')), Repo("b", autoFetch: on.Contains('b'))];
+
+        Assert.Equal((expectedOn, mixed), BoardSections.Switch(members, e => e.AutoFetch));
+    }
+}

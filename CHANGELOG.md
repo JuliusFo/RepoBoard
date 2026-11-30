@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+### Added
+
+- Groups: make groups by hand and put each repository into one – by dragging its name onto a group’s header or ticking it in a list. Fold a group, drag it to another place, rename or remove it (its repositories stay). A group’s header switches auto-fetch and auto-pull for every repository in it, fetches them and updates them.
+- “Update all” – of the board or of a group: fetches each repository and fast-forwards those that have only fallen behind, by the rules of a pull; a repository with a local change in the way is left alone. The result lists what was updated, already up to date, left alone (with the reason) or failed.
+
+### Changed
+
+- The configuration file is now version 2. RepoBoard 1.0 does not save over it – going back shows an empty board until the newer version runs again.
+- The top bar fits a 1440 px window again: “Scan folder” is in the settings menu (and on the empty board), “Fetch all” is an icon. In a narrower window the buttons move to a second line instead of being cut off.
+
 ## [1.0.1] - 2026-11-30
 
 ### Fixed

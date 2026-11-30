@@ -14,6 +14,12 @@ sign-in, SSH, hooks and LFS work exactly as in your terminal.
   RepoBoard watches the repository folders (build output like `bin`, `obj` and `node_modules` aside) and reads the
   status only when something changed, with a fallback read every two minutes. A new worktree of a Claude Code session
   shows up the same way.
+- **Groups:** make groups by hand (work, private, …) – one per repository. Drag a repository by its name onto a group’s
+  header, or tick several in the list behind its “+”; drag a group by its grip to reorder, fold it, rename or remove it.
+  A group’s header switches auto-fetch and auto-pull for all its repositories, fetches and updates them.
+- **Update all:** fetch every repository – or a group’s – and fast-forward those that have only fallen behind, by the
+  rules of a pull – a repository with a local change in the way is left alone; the list says what was updated, what
+  was up to date and what was left alone, and why.
 - **Filter and search:** chips with counts – changes, behind, ahead, auto-sync, problems – and a search over name, path and
   branch.
 - **Git actions per repository:** fetch, pull (fast-forward only), push (the first push sets the upstream), fetch all.
@@ -69,7 +75,7 @@ s’s commit id with the command that brings it back.
 - **Updates:** RepoBoard looks for a newer version at start and while it runs and tells you – in the top bar and once as
   a Windows notification – with what is new; downloading and restarting wait for your click. Switch it off or check now
   in the settings.
-- **Repositories:** add one, or scan a folder (three levels deep) and tick which to add; open one in the Explorer, a
+- **Repositories:** add one, or scan a folder (three levels deep; in the settings menu) and tick which to add; open one in the Explorer, a
   terminal or VS Code; remove one from the board (its folder stays). A worktree you add or scan shows below its
   repository.
 - **Trust:** adding a repository means trusting its configuration – RepoBoard runs git there, with that repository’s

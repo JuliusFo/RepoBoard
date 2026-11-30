@@ -1,5 +1,5 @@
 @* The settings beside the board (ADR 0006): what closing does, start with Windows, notifications, the auto-sync pause;
-   branch clean-up over every repository (WP-08); the updates (WP-10). *@
+   scanning a folder for repositories (WP-11); branch clean-up over every repository (WP-08); the updates (WP-10). *@
 @inherits BoardComponent
 @inject IAutostart Autostart
 
@@ -32,6 +32,13 @@
                     }
                 </select>
             </div>
+            @* Rarely needed once the board is set up: here, not in the header (decision of the user, 2026-11-30, WP-11). The empty
+               board offers it too. *@
+            <div class="setting-head">@BoardText.Settings_Repos</div>
+            <div class="setting">
+                <span>@BoardText.Settings_Scan</span>
+                <button class="btn small" title="@BoardText.Scan_Hint" @onclick="ScanAsync">@BoardText.Scan</button>
+            </div>
             @* Clean-up over every repository (WP-08): here, not in the header, which is already too wide at 1440 px (decision of the user). *@
             <div class="setting-head">@BoardText.Branches</div>
             <div class="setting">
@@ -54,6 +61,15 @@
 
     /// <summary>"Clean up …" of every repository's branches (WP-08): the shell opens the dialog.</summary>
     [Parameter] public EventCallback OnCleanUpBranches { get; set; }
+
+    /// <summary>"Scan folder …" (WP-11): the shell asks for the folder and shows what it found.</summary>
+    [Parameter] public EventCallback OnScan { get; set; }
+
+    private Task ScanAsync()
+    {
+        _open = false;
+        return OnScan.InvokeAsync();
+    }
 
     private Task CleanUpBranches()
     {
