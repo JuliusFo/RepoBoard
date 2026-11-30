@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+### Fixed
+
+- A start at the moment another RepoBoard on the same data folder ends (a restart into an update) no longer runs without the instance lock: it took the lock file Windows was still deleting for one it may not open, and two instances could fetch and pull the same repositories.
+
 ## [1.0.0] - 2026-11-30
 
 ### Security

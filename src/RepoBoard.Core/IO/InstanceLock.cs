@@ -43,21 +43,21 @@ public sealed class InstanceLock : IDisposable
                 if (File.Exists(paths.InstanceLockFile))
                 {
                     var other = ReadProcessId(paths);
-                    // A lock file this account may not open (left by another account, another ACL) with no process behind it:
-                    // no instance runs – the start goes on as with an unwritable folder instead of waiting for one
-                    // (third review pass R1). A held lock fails with a sharing violation, an IOException.
-                    if (ex is UnauthorizedAccessException && !IsRunning(other))
+                    // A held lock fails with a sharing violation, an IOException. "Access denied" with no process behind it is
+                    // either a lock file this account may not open (left by another account, another ACL) or one Windows is
+                    // still deleting as its instance ends – File.Exists still sees that one (release 1.0.0, CI under load).
+                    // So once more first; only a file that stays shut means no instance runs, and the start goes on as with
+                    // an unwritable folder instead of waiting for one (third review pass R1).
+                    if (ex is IOException || IsRunning(other))
                     {
-                        throw;
+                        otherProcessId = other;
+                        return false;
                     }
-
-                    otherProcessId = other;
-                    return false;
                 }
 
-                // Gone between the failed open and the look: the other instance just ended (the file goes with its lock, and
-                // while Windows deletes it an open fails with "access denied"). Once more – before, this start took it for
-                // an unwritable folder and ran without the lock (code review R1, reproduced).
+                // Gone (or going) between the failed open and the look: the other instance just ended (the file goes with
+                // its lock, and while Windows deletes it an open fails with "access denied"). Once more – before, this start
+                // took it for an unwritable folder and ran without the lock (code review R1, reproduced).
                 if (attempt == LockAttempts)
                 {
                     throw;
