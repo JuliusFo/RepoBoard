@@ -5,7 +5,7 @@ Auftrag des Nutzers (2026-11-30): „Erst Review 0.5.0“ – vor einem Release 
 
 Acht parallele Agenten nach Themen, nur lesend, auf `2ed398e` (= Tag v0.5.0): Git/Auto-Sync (GI), Zustand/Nebenläufigkeit (ST), UI/CSS (UI), Host/Prozesse/Build (PH), Sicherheit (SE), Wiederverwendung/toter Code (RE), Tests (TE), Doku (DO). Befunde aus `docs/backlog.md` sind nur genannt, wenn ihre Umsetzung fehlt, fehlerhaft ist oder der Eintrag zu mild ist. Doppelte Befunde sind zusammengeführt (alle IDs genannt). **Nachgeprüft** = zusätzlich von Hand im Code bestätigt, **nachgestellt** = mit git 2.41 in einem Wegwerf-Repo reproduziert (A1–A4 auch von Hand); sonst die Einschätzung des Agenten.
 
-**Stand:** Befunde vorgelegt, Entscheidungen des Nutzers offen.
+**Stand:** in Umsetzung mit R2 (`docs/work-packages/r2-review-0.5.md`, Branch `wp/r2-review-0.5`), noch ohne Release.
 
 Schwere: **S** falsche Daten, Datenverlust, Sicherheitslücke, Hänger · **M** falsches Verhalten in realistischen Fällen oder klare Wartungslast · **K** Kleinkram.
 
@@ -142,5 +142,17 @@ Geschätzte Tokens: `CLAUDE.md` ~3,5k (0.4.0: ~3,2k, fast nur die Ausnahmeliste 
 7. **D1** – Mindestversion git 2.40 (wegen der Squash-Erkennung) – und ein Hinweis in der App, wenn git älter ist?
 8. **D9** – Branch beim Entfernen des Worktrees mitlöschen: wie gebaut, wenn er „nichts verliert“ (gemergt oder gepusht), oder nur, wenn er gemergt ist?
 9. **B1** – `BoardService` jetzt in `partial`-Dateien teilen (reine Verschiebung, als erster Commit von R2), oder später?
+
+## Entscheidungen des Nutzers (2026-11-30)
+
+1. **Umfang** – Alles (Teil A bis D) in **einem** Paket R2 (`wp/r2-review-0.5`) und einem Release; danach 1.0.
+2. **A1** – Eigener vorsichtiger Leser: Was er nicht sicher wie git zerlegt (einzelnes `\r`, NUL, `\` am Zeilenende, ungerade Anführungszeichen), gilt als „andere Einstellungen“; der Scan startet weiter kein git.
+3. **A4** – Auto-Pull überspringt mit Grund; Pull per Klick und Branchwechsel lehnen ab und nennen die ignorierten Dateien (keine Rückfrage zum Überschreiben).
+4. **A5** – Beenden wartet bis zu 30 s, solange eine Operation läuft (mit Hinweis), der gestartete Fast-Forward wird nicht mehr abgebrochen; „Jetzt neu starten“ ist gesperrt, solange etwas läuft.
+5. **A6** – Die Rückfrage nennt die Commits, die vom Branch gehen (`sequencer/head..HEAD`), sie stehen im Schlüssel; die alte HEAD-ID kommt ins Protokoll.
+6. **A10** – Löschungen von Branches (lokal, remote) zusätzlich ins Serilog-Log mit Repo, Branch, voller ID und Befehl; ADR 0017 nennt die Logdatei.
+7. **D1** – Mindestversion git 2.40 in README und Architektur, dazu ein Hinweis in der App, wenn git älter ist.
+8. **D9** – Wie gebaut: angeboten, wenn der Branch nichts verliert; vorangehakt nur bei gelöschtem Upstream. Als bestätigte Abweichung in ADR 0017 und WP-08.
+9. **B1** – `BoardService` jetzt in `partial`-Dateien teilen, als reine Verschiebung im ersten Commit von R2.
 
 Für alle übrigen Punkte gelten die Vorschläge oben. Verdachtsfälle werden vor einer Änderung nachgestellt bzw. gemessen; was sich nicht bestätigt, kommt mit Begründung ins Protokoll.
