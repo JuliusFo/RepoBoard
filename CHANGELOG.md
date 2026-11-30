@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-30
+
 ### Added
 
 - Groups: make groups by hand and put each repository into one – by dragging its name onto a group’s header or ticking it in a list. Fold a group, drag it to another place, rename or remove it (its repositories stay). A group’s header switches auto-fetch and auto-pull for every repository in it, fetches them and updates them.
