@@ -63,6 +63,13 @@ public sealed partial class BoardService
 
         try
         {
+            // A run offline takes minutes: what the user paused, switched off or removed meanwhile stays alone – the list of
+            // due repositories was made before (review 0.5.0, A9, reproduced).
+            if (_autoSyncPaused || !repo.AutoSyncOn || !_repos.Contains(repo))
+            {
+                return;
+            }
+
             await AutoSyncLockedAsync(repo, ct);
         }
         finally

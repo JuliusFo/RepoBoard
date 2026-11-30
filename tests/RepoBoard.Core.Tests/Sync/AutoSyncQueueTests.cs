@@ -33,6 +33,42 @@ public sealed class AutoSyncQueueTests : IDisposable
         Assert.True(git.MostBusy <= BoardService.MaxParallelNetwork - 1, $"{git.MostBusy} repositories were busy at once");
     }
 
+    /// <summary>
+    /// Review 0.5.0, A9 (reproduced): a run offline takes minutes, and the repositories still waiting in it were fetched and
+    /// fast-forwarded after the user paused auto-sync, switched it off for them or removed them from the board.
+    /// </summary>
+    [Theory]
+    [InlineData("pause")]
+    [InlineData("off")]
+    [InlineData("remove")]
+    public async Task What_the_user_stops_during_a_run_is_left_alone(string stop)
+    {
+        var (board, git) = await BoardAsync(repos: 5);
+        git.FetchTime = TimeSpan.FromSeconds(1);
+        var run = board.AutoSyncDueAsync(Ct);
+        await Wait.UntilAsync(() => git.Fetches == BoardService.MaxParallelNetwork - 1, "the first fetches");
+
+        foreach (var repo in board.Repos.Skip(3).ToList())
+        {
+            switch (stop)
+            {
+                case "pause":
+                    board.SetAutoSyncPaused(true);
+                    break;
+                case "off":
+                    await board.SetAutoFetchAsync(repo, false, Ct);
+                    break;
+                default:
+                    await board.RemoveAsync(repo, Ct);
+                    break;
+            }
+        }
+
+        await run;
+
+        Assert.Equal(BoardService.MaxParallelNetwork - 1, git.Fetches);
+    }
+
     [Fact]
     public async Task Fetch_all_skips_missing_repositories_and_waits_in_line_without_a_gate()
     {
