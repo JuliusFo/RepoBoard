@@ -438,6 +438,17 @@ public sealed class AutoSyncQueueTests : IDisposable
                 return new GitResult(0, Worktrees, "");
             }
 
+            // Pull asks for the upstream's remote first (code review R2).
+            if (args[0] == "symbolic-ref")
+            {
+                return new GitResult(0, "refs/heads/main\n", "");
+            }
+
+            if (args[0] == "config")
+            {
+                return new GitResult(0, "origin\n", "");
+            }
+
             if (args[0] == "status")
             {
                 lock (_lock)

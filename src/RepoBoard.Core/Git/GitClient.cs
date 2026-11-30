@@ -85,6 +85,29 @@ public sealed class GitClient(GitRunner runner)
         Network(repo, mode, ct, "fetch", "--all", "--prune");
 
     /// <summary>
+    /// Only <paramref name="remote"/> – what Pull needs, as <c>git pull</c> did: with <c>--all</c> a second remote that is
+    /// offline failed every Pull, and one with <c>skipFetchAll</c> was never fetched (code review R2).
+    /// </summary>
+    public Task<GitResult> FetchRemoteAsync(string repo, string remote, GitCallMode mode, CancellationToken ct) =>
+        remote.Length > 0 && !remote.StartsWith('-')
+            ? Network(repo, mode, ct, "fetch", "--prune", "--", remote)
+            : Task.FromResult(GitResult.Failed(SyncText.Blocker_NoUpstream));
+
+    /// <summary>The remote of HEAD's upstream (<c>branch.&lt;name&gt;.remote</c>, may be a URL or "."); null without one.</summary>
+    public async Task<string?> UpstreamRemoteAsync(string repo, CancellationToken ct)
+    {
+        var head = await Local(repo, ct, "symbolic-ref", "-q", "HEAD");
+        var branch = head.Output.Trim();
+        if (!head.Success || !branch.StartsWith("refs/heads/", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var remote = await Local(repo, ct, "config", "--get", "branch." + branch["refs/heads/".Length..] + ".remote");
+        return remote.Success && remote.Output.Trim() is { Length: > 0 } name ? name : null;
+    }
+
+    /// <summary>
     /// After a fetch: fast-forward to the upstream without a second network round trip – Pull and auto-pull alike (ADR 0003:
     /// never a merge commit, never a rebase). Never with the user's <c>merge.autoStash</c>: git would stash overlapping local
     /// changes, fast-forward and put them back with conflict markers – and end with success (review 0.4.0, A1); without it

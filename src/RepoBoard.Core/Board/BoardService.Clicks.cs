@@ -63,7 +63,12 @@ public sealed partial class BoardService
         {
             // Fetch, then the same checked fast-forward as auto-pull: git pull would overwrite an ignored file the upstream
             // brings without a word (review 0.5.0, A4). The user's decision: refuse and name the file.
-            var fetched = await git.FetchAsync(repo.Path, GitCallMode.Interactive, c);
+            if (await git.UpstreamRemoteAsync(repo.Path, c) is not { } remote)
+            {
+                return GitResult.Failed(SyncText.Blocker_NoUpstream);
+            }
+
+            var fetched = await git.FetchRemoteAsync(repo.Path, remote, GitCallMode.Interactive, c);
             if (!fetched.Success)
             {
                 return fetched;
@@ -335,6 +340,13 @@ public sealed partial class BoardService
         if (await git.CommitOfAsync(repo.Path, "@{u}", c) is not { } upstream)
         {
             return (null, GitResult.Failed(SyncText.Blocker_NoUpstream));
+        }
+
+        // No fast-forward possible (commits of its own): git refuses with its own reason. The paths from HEAD would also be
+        // those of the own commits – an untracked, now ignored file named "in the way" instead (code review R2).
+        if (await git.CommitOfAsync(repo.Path, "HEAD", c) is { } head && await git.IsAncestorAsync(repo.Path, head, upstream, c) == false)
+        {
+            return (upstream, null);
         }
 
         return await IgnoredOnTheWayToAsync(repo, upstream, c) is { } blocked ? (null, blocked) : (upstream, null);

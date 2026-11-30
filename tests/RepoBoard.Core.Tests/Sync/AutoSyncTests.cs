@@ -308,6 +308,43 @@ public sealed class AutoSyncTests : IDisposable
         Assert.False(repo.Status!.IsInitial);
     }
 
+    /// <summary>
+    /// Pull fetches only the upstream's remote, as git pull did (code review R2): with "fetch --all" a second remote that is
+    /// offline failed every Pull.
+    /// </summary>
+    [Fact]
+    public async Task Pull_needs_only_the_remote_of_the_upstream()
+    {
+        var repo = await AddMineAsync(autoPull: false);
+        GitSandbox.Git(_git.Mine, "remote", "add", "offline", Path.Combine(_git.Root, "gone.git"));
+        GitSandbox.Commit(_git.Theirs, "b.txt", "two");
+        GitSandbox.Git(_git.Theirs, "push");
+
+        Assert.True(await _board.PullAsync(repo, Ct), repo.Error);
+
+        Assert.True(File.Exists(Path.Combine(_git.Mine, "b.txt")));
+    }
+
+    /// <summary>
+    /// A branch with a commit of its own that stopped tracking a file now ignored: no fast-forward to make, and the file is no
+    /// obstacle – Pull named it "in the way" because the paths from HEAD included the own commit's (code review R2).
+    /// </summary>
+    [Fact]
+    public async Task Pull_of_a_branch_ahead_does_not_name_its_own_ignored_file()
+    {
+        GitSandbox.Commit(_git.Mine, "local.json", "tracked");
+        GitSandbox.Git(_git.Mine, "push");
+        GitSandbox.Git(_git.Mine, "rm", "-q", "--cached", "local.json");
+        File.AppendAllText(Path.Combine(_git.Mine, ".git", "info", "exclude"), "local.json\n");
+        GitSandbox.Git(_git.Mine, "commit", "-m", "stop tracking local.json");
+        var repo = await AddMineAsync(autoPull: false);
+
+        Assert.True(await _board.PullAsync(repo, Ct), repo.Error);
+
+        Assert.Equal("tracked", File.ReadAllText(Path.Combine(_git.Mine, "local.json")));
+        Assert.Equal(1, repo.Status!.Ahead);
+    }
+
     /// <summary>The fast-forward a click on Pull makes with the user's <c>pull.rebase</c>: unrelated local changes stay (review 0.4.0, A1).</summary>
     [Fact]
     public async Task Pull_fast_forwards_past_unrelated_local_changes_whatever_pull_rebase_says()
