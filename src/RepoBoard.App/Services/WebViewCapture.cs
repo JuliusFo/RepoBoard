@@ -233,6 +233,11 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger) : IDisposable
     /// </summary>
     private void RestartOrWhenShown(string reason)
     {
+        if (_restart is null)
+        {
+            return; // a restart is not possible with this WebView2 version (warned at the start): nothing to note either
+        }
+
         if (_plan.Now(reason, _control?.IsVisible == true))
         {
             Restart(reason);
@@ -291,7 +296,7 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger) : IDisposable
         if (WaitsForFrontBuffer())
         {
             _restart!.Stop();
-            logger.LogInformation("Restarting the WebView's capture ({Reason}) postponed: no front buffer, the restart follows once it is back",
+            logger.LogInformation("Restarting the WebView's capture ({Reason}) postponed: no front buffer, the restart follows once it is back (hidden: at the next show)",
                 _restartReason);
             return;
         }
