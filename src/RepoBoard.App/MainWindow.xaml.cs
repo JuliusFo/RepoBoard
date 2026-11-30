@@ -47,9 +47,10 @@ public partial class MainWindow : Window
             }
         };
 
-        // Back from minimized or from the notification area, the picture is captured anew: the way out should it stand, or
-        // stand in the old size after maximizing (FerretSharp 2026-10-30/11-06, ADR 0019). Not at the first show: the
-        // capture is attached only once the WebView has started.
+        // Back from minimized, the picture is captured anew: the way out should it stand, or stand in the old size after
+        // maximizing (FerretSharp 2026-10-30/11-06, ADR 0019). Shown from the notification area only when a restart was
+        // left out while hidden (sleep, session switch): each restart shows the window black until the first new frame.
+        // Not at the first show: the capture is attached only once the WebView has started.
         var minimized = false;
         StateChanged += (_, _) =>
         {
@@ -64,7 +65,7 @@ public partial class MainWindow : Window
         {
             if (e.NewValue is true && WindowState != WindowState.Minimized)
             {
-                capture.Restart("shown from the notification area");
+                capture.Shown();
             }
         };
 

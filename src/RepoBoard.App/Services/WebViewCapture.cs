@@ -30,8 +30,8 @@ namespace RepoBoard.App.Services;
 /// the window kept the last frame for good while the page went on running. Since WebView2 1.0.4258 the control rebuilds
 /// devices and capture after a change of the display settings; waking up does not always change them, and a front buffer
 /// that comes back does not set the back buffer again. The same recovery is started here: after waking, when the front
-/// buffer is back, and when the window returns from minimized or from the notification area (the user's way out should
-/// the picture stand, or stand in the old size, ADR 0019).</item>
+/// buffer is back, and when the window returns from minimized (the user's way out should the picture stand, or stand in
+/// the old size, ADR 0019); while hidden in the notification area not until it is shown again.</item>
 /// <item>Error dialog and frozen picture after a session switch (FerretSharp 2026-11-03, back at the laptop from RDP): until
 /// Windows has the console's display ready, creating the Direct3D 9 device fails with <c>E_NOTIMPL</c>. The control tries
 /// again only after a <c>COMException</c>. Here every rebuild – also the one after a display change, the control's handler
@@ -142,6 +142,9 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger) : IDisposable
     private DispatcherTimer? _restartSoon;
     private string _restartSoonReason = "";
 
+    /// <summary>A restart left out while the window was hidden (<see cref="RestartSoon"/>); done at the next show.</summary>
+    private string? _restartWhenShown;
+
     private DispatcherTimer? _rebuild;
     private object? _rebuildImage;
     private long _rebuildSince;
@@ -185,8 +188,10 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger) : IDisposable
                 _restartSoon.Stop();
                 if (!control.IsVisible)
                 {
-                    // Hidden in the notification area (RepoBoard's usual state, unlike FerretSharp): showing the window
-                    // restarts anyway (MainWindow), a restart now would only be done twice (code review ADR 0019, #3).
+                    // Hidden in the notification area (RepoBoard's usual state, unlike FerretSharp): done at the next show
+                    // instead (Shown) – a restart there each time showed the window black for 60–90 ms, so only when one
+                    // was left out (code review ADR 0019, #3, the user's decision).
+                    _restartWhenShown = _restartSoonReason;
                     logger.LogInformation("Restarting the WebView's capture ({Reason}) left to the next show: the window is hidden",
                         _restartSoonReason);
                     return;
@@ -221,9 +226,21 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger) : IDisposable
     }
 
     /// <summary>
+    /// The window was shown (from the notification area, on the UI thread): the restart left out while it was hidden, if
+    /// any. Not each time: a restart drops the shown picture, the window stayed black until the first new frame.
+    /// </summary>
+    public void Shown()
+    {
+        if (_restartWhenShown is { } reason)
+        {
+            Restart($"{reason}, left out while hidden");
+        }
+    }
+
+    /// <summary>
     /// After waking up or a session switch: a few seconds later, when the graphics output is back (from any thread). Several
-    /// in a row (connected, then unlocked) give one restart, with the last reason. Left out while the window is hidden: its
-    /// next show restarts.
+    /// in a row (connected, then unlocked) give one restart, with the last reason. Left out while the window is hidden and
+    /// done at its next show (<see cref="Shown"/>).
     /// </summary>
     public void RestartSoon(string reason)
     {
@@ -255,6 +272,7 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger) : IDisposable
         }
 
         _restartReason = reason;
+        _restartWhenShown = null; // this one covers it (back from minimized and hidden at once)
         if (timer.IsEnabled)
         {
             return;
