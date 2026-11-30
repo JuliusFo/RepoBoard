@@ -24,4 +24,22 @@ public sealed class PullCheckTests
 
         Assert.Equal(expected, PullCheck.Blocker(status, running));
     }
+
+    /// <summary>
+    /// WP-11: a local change git would refuse to overwrite – the same path, a file where the upstream needs a folder or the
+    /// other way round, the old path of a rename; a change elsewhere or a path that only starts alike is no obstacle.
+    /// </summary>
+    [Theory]
+    [InlineData("src/a.cs", null, "src/a.cs", "src/a.cs")]
+    [InlineData("docs", null, "docs/new.md", "docs")]
+    [InlineData("lib/x/y.txt", null, "lib/x", "lib/x/y.txt")]
+    [InlineData("new.cs", "old.cs", "old.cs", "old.cs")]
+    [InlineData("src/a.cs", null, "src/b.cs", null)]
+    [InlineData("src/a", null, "src/ab.cs", null)]
+    public void A_local_change_is_in_the_way_only_where_the_upstream_writes(string path, string? original, string incoming, string? expected)
+    {
+        var status = new RepoStatus("main", "abc", "origin/main", 0, 1, [new FileChange(path, original, '.', 'M', false, false)]);
+
+        Assert.Equal(expected, PullCheck.LocalChangeInTheWay(status, [incoming]));
+    }
 }

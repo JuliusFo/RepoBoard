@@ -16,10 +16,10 @@ public enum UpdateOutcome
     /// <summary>Fetched; nothing new on the upstream.</summary>
     UpToDate,
 
-    /// <summary>Left alone for a reason <see cref="PullCheck"/> (or the check for ignored files) gives.</summary>
+    /// <summary>Left alone for a reason <see cref="PullCheck"/> gives, an ignored file or a local change in the way.</summary>
     Skipped,
 
-    /// <summary>git failed: the fetch, or the fast-forward (a local change in the way).</summary>
+    /// <summary>git failed: the fetch (offline, a sign-in), or the fast-forward for another reason.</summary>
     Failed,
 }
 
@@ -205,7 +205,8 @@ public sealed partial class BoardService
 
     /// <summary>
     /// "Update all" – of the board or of a group: each repository fetched and fast-forwarded by the rules of a pull
-    /// (<see cref="PullCheck"/>, nothing ignored in the way; ADR 0003), the others left alone with the reason. No more at once
+    /// (<see cref="PullCheck"/>, nothing ignored in the way; ADR 0003) and only where no local change is in the way, the
+    /// others left alone with the reason. No more at once
     /// than the network takes (as <see cref="FetchAllAsync"/>). The results in the order of <paramref name="repos"/>.
     /// </summary>
     public async Task<IReadOnlyList<UpdateResult>> UpdateManyAsync(IEnumerable<RepoState> repos, CancellationToken ct)
@@ -271,6 +272,14 @@ public sealed partial class BoardService
             {
                 (upstream, var blocked) = await CheckFastForwardAsync(repo, c);
                 blocker = blocked?.Message;
+            }
+
+            // A local change in the way: git would refuse anyway, and the change stays – said as a reason, not as a failure
+            // (decision of the user, 2026-11-30). A change elsewhere does not keep the update out.
+            if (blocker is null && await git.PathsToAsync(repo.Path, upstream!, c) is { } incoming
+                && PullCheck.LocalChangeInTheWay(status, incoming) is { } changed)
+            {
+                blocker = TextFormat.Format(SyncText.Update_LocalChange, changed);
             }
 
             if (blocker is not null)

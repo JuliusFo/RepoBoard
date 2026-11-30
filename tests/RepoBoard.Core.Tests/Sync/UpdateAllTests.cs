@@ -63,6 +63,8 @@ public sealed class UpdateAllTests : IDisposable
     [InlineData("detached")]
     [InlineData("no upstream")]
     [InlineData("ignored")]
+    [InlineData("changed")]
+    [InlineData("untracked")]
     public async Task What_a_pull_must_not_do_is_skipped_with_the_reason(string state)
     {
         var repo = await AddMineAsync();
@@ -82,6 +84,16 @@ public sealed class UpdateAllTests : IDisposable
                 GitSandbox.Git(_git.Mine, "branch", "--unset-upstream");
                 expected = SyncText.Blocker_NoUpstream;
                 break;
+            // A local change git would refuse to overwrite: left alone with the reason, not failed (decision of the user, 2026-11-30).
+            case "changed":
+                GitSandbox.Commit(_git.Mine, "b.txt", "mine");
+                GitSandbox.Git(_git.Mine, "reset", "--soft", "HEAD~1"); // staged, not committed
+                expected = TextFormat.Format(SyncText.Update_LocalChange, "b.txt");
+                break;
+            case "untracked":
+                File.WriteAllText(Path.Combine(_git.Mine, "b.txt"), "mine, new");
+                expected = TextFormat.Format(SyncText.Update_LocalChange, "b.txt");
+                break;
             default:
                 // Review 0.5.0, A4: git overwrites an ignored file without a word.
                 File.AppendAllText(Path.Combine(_git.Mine, ".git", "info", "exclude"), ".env\n");
@@ -99,24 +111,25 @@ public sealed class UpdateAllTests : IDisposable
         Assert.Null(repo.Error);
         Assert.Equal(head, GitSandbox.Git(_git.Mine, "rev-parse", "HEAD"));
         Assert.Contains(_board.Activity.Entries, e => e.Kind == ActivityKind.Skipped && e.Text == TextFormat.Format(SyncText.Update_Skipped, expected));
-        if (state == "ignored")
+        if (state is "ignored" or "changed")
         {
-            Assert.Equal("mine", File.ReadAllText(Path.Combine(_git.Mine, ".env")));
+            Assert.Equal("mine", File.ReadAllText(Path.Combine(_git.Mine, state == "ignored" ? ".env" : "b.txt")));
         }
     }
 
-    /// <summary>A local change the fast-forward would overwrite: git refuses, the change stays, the list says it failed (CLAUDE.md §2).</summary>
+    /// <summary>A local change elsewhere does not keep the update out, and it stays (as with a pull; CLAUDE.md §2).</summary>
     [Fact]
-    public async Task A_local_change_in_the_way_stays_and_the_update_fails()
+    public async Task A_local_change_elsewhere_stays_and_the_repository_is_updated()
     {
         var repo = await AddMineAsync();
-        TheyPush("a.txt", "theirs");
+        TheyPush("b.txt");
         File.WriteAllText(Path.Combine(_git.Mine, "a.txt"), "mine, not committed");
 
         var result = Assert.Single(await _board.UpdateManyAsync(_board.Repos, Ct));
 
-        Assert.Equal(UpdateOutcome.Failed, result.Outcome);
-        Assert.Equal(repo.Error, result.Text);
+        Assert.Equal(UpdateOutcome.Updated, result.Outcome);
         Assert.Equal("mine, not committed", File.ReadAllText(Path.Combine(_git.Mine, "a.txt")));
+        Assert.True(File.Exists(Path.Combine(_git.Mine, "b.txt")));
+        Assert.Null(repo.Error);
     }
 }

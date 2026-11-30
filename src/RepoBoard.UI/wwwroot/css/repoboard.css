@@ -91,14 +91,15 @@ code { font-family: var(--mono); font-size: 12px; }
   background: var(--surface); border-bottom: 1px solid var(--border);
 }
 /* The buttons on the right; too narrow for one line, they go to a second one as a whole, still on the right (WP-11). */
-.tools { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+/* With "Update all" the line fits 1440 px in German, too (WP-11): search 210 px, 8 px between the buttons. */
+.tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .brand { font-weight: 600; font-size: 15px; white-space: nowrap; }
 .brand span { color: var(--accent); }
 .spacer { flex: 1; }
 
 .search {
   display: flex; align-items: center; gap: 6px;
-  height: 30px; padding: 0 10px; width: 240px;
+  height: 30px; padding: 0 10px; width: 210px;
   background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; color: var(--muted);
 }
 .search:focus-within { border-color: var(--accent); }

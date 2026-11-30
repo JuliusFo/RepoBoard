@@ -635,4 +635,8 @@
   <data name="Update_Missing" xml:space="preserve">
     <value>the folder is missing</value>
   </data>
+  <data name="Update_LocalChange" xml:space="preserve">
+    <value>a local change is in the way ({0}) – commit or stash it first</value>
+    <comment>{0} = path of the changed file</comment>
+  </data>
 </root>

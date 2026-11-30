@@ -945,7 +945,7 @@ Log: {1}</value>
     <value>{0} Repos werden aktualisiert …</value>
   </data>
   <data name="UpdateAll_Explain" xml:space="preserve">
-    <value>Jedes Repo wurde gefetcht; vorgespielt (Fast-Forward) nur ein Branch, der nur hinterherhing. Lokale Änderungen bleiben – liegt eine im Weg, verweigert git.</value>
+    <value>Jedes Repo wurde gefetcht; vorgespielt (Fast-Forward) nur ein Branch, der nur hinterherhing. Lokale Änderungen bleiben – ein Repo, bei dem eine im Weg liegt, bleibt, wie es ist.</value>
   </data>
   <data name="UpdateAll_Failed" xml:space="preserve">
     <value>Fehlgeschlagen ({0})</value>
@@ -1039,5 +1039,14 @@ Log: {1}</value>
   </data>
   <data name="Repo_Drag_Hint" xml:space="preserve">
     <value>Auf den Kopf einer Gruppe ziehen, um das Repo hineinzuschieben</value>
+  </data>
+  <data name="FetchAll_IconHint" xml:space="preserve">
+    <value>Alle fetchen: git fetch --all --prune in allen Repos</value>
+  </data>
+  <data name="Settings_Repos" xml:space="preserve">
+    <value>Repos</value>
+  </data>
+  <data name="Settings_Scan" xml:space="preserve">
+    <value>Repos in einem Ordner finden</value>
   </data>
 </root>

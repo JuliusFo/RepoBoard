@@ -538,4 +538,7 @@
   <data name="Update_Missing" xml:space="preserve">
     <value>der Ordner fehlt</value>
   </data>
+  <data name="Update_LocalChange" xml:space="preserve">
+    <value>eine lokale Änderung liegt im Weg ({0}) – erst committen oder stashen</value>
+  </data>
 </root>
