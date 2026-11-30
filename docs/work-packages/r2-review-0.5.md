@@ -40,3 +40,19 @@ Branch `wp/r2-review-0.5`, 2026-11-30, noch ohne Release.
   - A26: beim Überfahren des Branches „feature-with-a-long-name-for-the-hover“ hat der Name 102 px (vorher nach Rechnung 0), Mergen, Rebasen, Wechseln und Löschen passen, keine seitliche Rolle.
   - Log der Instanz: 0 Warnungen/Fehler.
 - **Offen, mit echter Maus und Taste zu prüfen** (der Nutzer): Doppelklick im Aufräum-Dialog, Tab und Esc in den Dialogen, der Hinweis beim Beenden während eines Auto-Pulls.
+
+## Nachtrag: Code-Review (2026-11-30)
+
+`/branch-code-review` mit einem eigenen Reviewer auf `2ed398e..30d50b5`. Entscheidung des Nutzers: „Alle beheben“; nach dem zweiten Durchgang: „Alle drei beheben“.
+
+- **1 (S) behoben:** `[user] [core]` – git liest den zweiten Kopf, der Scan nahm ihn als Schlüssel; ein `core.fsmonitor` darunter galt als harmlos (nachgestellt). Ein `[` nach dem schließenden `]` macht die Zeile unsicher (`Unsure`).
+- **2 (M) behoben:** Pull holt nur das Remote des Upstreams (`UpstreamRemoteAsync`, `FetchRemoteAsync`) – mit `fetch --all` ließ ein totes Zweit-Remote jeden Pull scheitern.
+- **3 (M) behoben** (Verdacht, mit dem neuen Test bestätigt): Links unter `worktrees/` und auf dem Weg relativer und verschachtelter `alternates` werden erkannt; jeder Eintrag unter `worktrees`, nicht nur Ordner (unter Linux ist ein Link auf ein fehlendes Ziel keiner).
+- **4 (K) behoben:** die Pfadprüfung vor Pull nur, wenn HEAD Vorfahr des Upstreams ist – sonst nannte sie eine Datei der eigenen Commits „im Weg“.
+- **5 (K) behoben:** `UpdateState` folgt dem Board in jeder Phase.
+- **6 (K) als Ausnahme notiert:** Merge und Wechsel auf einen Remote-Branch geben git den Namen (Nachricht, Upstream); `git.md` und Backlog.
+- **7 (K) behoben:** Endpunkt in `ModalFrame`, Shift+Tab kreist (mit CDP-Tasten geprüft).
+- **8 (K) behoben:** `Editor_OddName`; `VisibleText` im Hinweis beim Beenden, Fenster beim Warten versteckt; Abbrechen/Überspringen melden ein Lesen, das scheitert; `CheckGitAsync` nach dem Start statt in `LoadAsync`; mehr unsichtbare Zeichen; Doku.
+- **Zweiter Durchgang** (Fix-Commits `30d50b5..6837047`): 1, 2, 4, 5, 7, 8 gedeckt. Neu und behoben: **A (M)** – die Links auf dem Weg wurden von unten geprüft, und das Lesen von `worktrees/x/gitdir` löste unter Windows `x` schon auf (eine Anmeldung, bevor der Link erkannt war; mit Junctions nachgestellt). Jetzt von oben, Abbruch beim ersten Link; gilt auch für die älteren Aufrufer (`gitdir:`, `commondir`). **B (K)** – der Endpunkt hat einen Namen statt `aria-hidden`. **C (K)** – `UpdateState` übernimmt beim Abonnieren, ob schon etwas läuft.
+- **Vorher schon da, in den Backlog:** `cmd /c code` ohne eigenen Arbeitsordner; Auto-Pull wartet zwischen Fetch und Fast-Forward mit gehaltenem Tor. Außerdem: ein relativer Inhalt in `worktrees/*/gitdir` (`worktree.useRelativePaths`, git ≥ 2.48) wird nicht über Links verfolgt.
+- Jeder Fix mit einem Test, der gegen die Fassung davor rot war (außer 6, 7, B und dem Kleinkram aus 8). `dotnet test` danach 745 grün, Linux (Core 566, UI 177) grün.
