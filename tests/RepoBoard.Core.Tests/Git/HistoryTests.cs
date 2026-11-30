@@ -329,7 +329,7 @@ public sealed class HistoryTests : IDisposable
         { "merge", true, SyncText.Pick_Merge },
         { "not in head", true, SyncText.Revert_NotInHead },
         { "in head", false, SyncText.CherryPick_InHead },
-        { "operation", true, TextFormat.Format(SyncText.Pick_Operation, PullCheck.Name(GitOperation.Merge)) },
+        { "operation", true, OperationText.Running(GitOperation.Merge) },
     };
 
     [Theory]

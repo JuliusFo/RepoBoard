@@ -44,7 +44,7 @@
         }
         @if (Repo.Operation is { } op)
         {
-            <span class="badge warn">@TextFormat.Format(BoardText.OperationRunning, PullCheck.Name(op))</span>
+            <span class="badge warn">@TextFormat.Format(BoardText.OperationRunning, OperationText.Name(op))</span>
         }
     </span>
 

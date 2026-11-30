@@ -16,7 +16,7 @@ public static class OperationTools
     /// <summary>One line for the bar: what runs, where it stands, which commit.</summary>
     public static string Title(OperationInfo info)
     {
-        var name = PullCheck.Name(info.Kind);
+        var name = OperationText.Name(info.Kind);
         return info.Kind switch
         {
             GitOperation.Merge when info.Subject is { } subject => TextFormat.Format(BoardText.Operation_MergeTitle, subject),
@@ -38,21 +38,14 @@ public static class OperationTools
     public static string? ContinueBlocker(RepoState repo) =>
         repo.Status is not { } status ? SyncText.Pick_Unknown
         : repo.Unfinished is not { } info ? SyncText.Operation_Gone
-        : status.Conflicts > 0 ? TextFormat.Format(SyncText.Continue_Conflicts, status.Conflicts)
-        : info.Kind == GitOperation.Rebase && status.Changes.Any(c => !c.Untracked && c.WorkTree != '.') ? SyncText.Continue_Unstaged
-        : null;
+        : OperationCheck.Continue(info, status);
 
     /// <summary>
     /// Why the current branch cannot be merged into or rebased right now; null if it can. Whether a rebase would rewrite pushed
     /// commits only the board can tell (it asks git).
     /// </summary>
     public static string? MergeBlocker(RepoState repo) =>
-        repo.Status is not { } status ? SyncText.Pick_Unknown
-        : repo.Operation is { } running ? TextFormat.Format(SyncText.Pick_Operation, PullCheck.Name(running))
-        : status.IsInitial ? SyncText.Pick_Initial
-        : status.IsDetached ? SyncText.Blocker_Detached
-        : status.Changes.Any(c => !c.Untracked) ? SyncText.Pick_Changes
-        : null;
+        repo.Status is not { } status ? SyncText.Pick_Unknown : OperationCheck.Start(status, repo.Operation);
 
     /// <summary>
     /// What "Stage all" stages: everything (empty) – but with conflicts only the other files, a conflict is marked resolved on
@@ -80,7 +73,7 @@ public static class OperationTools
     {
         var text = info.Kind == GitOperation.Rebase
             ? BoardText.Operation_AbortTextRebase
-            : TextFormat.Format(BoardText.Operation_AbortText, PullCheck.Name(info.Kind));
+            : TextFormat.Format(BoardText.Operation_AbortText, OperationText.Name(info.Kind));
         // A cherry-pick or revert of several commits: the abort also takes the ones already made (review 0.5.0, A6).
         return lost is { Count: > 0 }
             ? TextFormat.Format(BoardText.Operation_AbortCommits, TextFormat.Plural(lost.Count, SyncText.CommitsOne, SyncText.CommitsOther),

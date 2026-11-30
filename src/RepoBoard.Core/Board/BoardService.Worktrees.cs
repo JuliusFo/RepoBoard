@@ -31,12 +31,11 @@ public sealed partial class BoardService
     /// </summary>
     public Task<WorktreeCleanup> FindCleanupAsync(RepoState repo, CancellationToken ct) => Task.Run(async () =>
     {
-        var target = await git.DefaultBranchAsync(repo.Path, ct);
-        // The full ref: a local branch called "origin/main" wins over the remote branch for a short name (second review pass WP-08).
-        var targetCommit = target is null ? null : await git.CommitOfAsync(repo.Path, "refs/remotes/" + target, ct);
-        var targetName = target?[(target.IndexOf('/', StringComparison.Ordinal) + 1)..]; // origin/main -> main
-        var branches = (await git.BranchesAsync(repo.Path, null, ct)).Where(b => !b.IsRemote).ToDictionary(b => b.Name, StringComparer.Ordinal);
+        // The default branch once, from the branch context: the derivation stood twice here, and a fix had to be made in both
+        // (review 0.5.0, B2).
         var context = await BranchContextAsync(repo, ct);
+        var (target, targetCommit, targetName) = (context.DefaultBranch, context.DefaultCommit, context.DefaultName);
+        var branches = (await git.BranchesAsync(repo.Path, null, ct)).Where(b => !b.IsRemote).ToDictionary(b => b.Name, StringComparer.Ordinal);
         var candidates = new List<WorktreeCandidate>();
         foreach (var worktree in repo.Worktrees)
         {

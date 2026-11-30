@@ -52,24 +52,9 @@ public sealed partial class BoardService
             return GitResult.Failed(SyncText.Pick_Unknown);
         }
 
-        if (GitClient.OperationIn(gitDir) is { } running)
+        if (OperationCheck.Start(status, GitClient.OperationIn(gitDir)) is { } keepOut)
         {
-            return GitResult.Failed(TextFormat.Format(SyncText.Pick_Operation, PullCheck.Name(running)));
-        }
-
-        if (status.IsInitial)
-        {
-            return GitResult.Failed(SyncText.Pick_Initial);
-        }
-
-        if (status.IsDetached)
-        {
-            return GitResult.Failed(SyncText.Blocker_Detached);
-        }
-
-        if (status.Changes.Any(f => !f.Untracked))
-        {
-            return GitResult.Failed(SyncText.Pick_Changes);
+            return GitResult.Failed(keepOut);
         }
 
         var branchRef = GitClient.RefOf(branch);
@@ -144,17 +129,12 @@ public sealed partial class BoardService
 
             if (info.Kind != expected)
             {
-                return GitResult.Failed(TextFormat.Format(SyncText.Operation_Changed, PullCheck.Name(expected)));
+                return GitResult.Failed(TextFormat.Format(SyncText.Operation_Changed, OperationText.Name(expected)));
             }
 
-            if (status.Conflicts > 0)
+            if (OperationCheck.Continue(info, status) is { } blocked)
             {
-                return GitResult.Failed(TextFormat.Format(SyncText.Continue_Conflicts, status.Conflicts));
-            }
-
-            if (info.Kind == GitOperation.Rebase && status.Changes.Any(f => !f.Untracked && f.WorkTree != '.'))
-            {
-                return GitResult.Failed(SyncText.Continue_Unstaged);
+                return GitResult.Failed(blocked);
             }
 
             var result = await git.ContinueAsync(repo.Path, info.Kind, c);
@@ -170,7 +150,7 @@ public sealed partial class BoardService
             return GitResult.Failed(info.Kind != GitOperation.Merge && after is { Conflicts: 0 } && after.Changes.All(f => f.Untracked)
                 ? SyncText.Continue_Empty
                 : TextFormat.Format(SyncText.Operation_Stopped, result.Message));
-        }, () => Info(TextFormat.Format(SyncText.Continued, PullCheck.Name(expected))), ct);
+        }, () => Info(TextFormat.Format(SyncText.Continued, OperationText.Name(expected))), ct);
 
     /// <summary>
     /// Ends the unfinished operation and goes back to the state before it (ADR 0015): what was resolved is lost, so the UI
@@ -180,7 +160,7 @@ public sealed partial class BoardService
     /// </summary>
     public Task<bool> AbortAsync(RepoState repo, string expectedKey, IReadOnlyCollection<string> expectedFiles, CancellationToken ct)
     {
-        var name = repo.Operation is { } op ? PullCheck.Name(op) : "";
+        var name = repo.Operation is { } op ? OperationText.Name(op) : "";
         (string Head, int Count)? dropped = null;
         return RunAsync(repo, SyncText.Op_Abort, network: false, async c =>
             {
@@ -275,7 +255,7 @@ public sealed partial class BoardService
 
         if (info.Key != expectedKey)
         {
-            return (GitResult.Failed(TextFormat.Format(SyncText.Operation_Changed, PullCheck.Name(info.Kind))), null);
+            return (GitResult.Failed(TextFormat.Format(SyncText.Operation_Changed, OperationText.Name(info.Kind))), null);
         }
 
         if (await DiscardedCoreAsync(repo, info, status, c) is not { } files)

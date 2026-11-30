@@ -47,7 +47,7 @@ public static class StashCheck
         var tracked = status.Changes.Any(c => !c.Untracked && (!c.Submodule || c.IsStaged));
         var untracked = status.Changes.Any(c => c.Untracked && !c.IsNestedRepository);
         return status.IsInitial ? SyncText.Pick_Initial
-            : running is { } op ? TextFormat.Format(SyncText.Pick_Operation, PullCheck.Name(op))
+            : running is { } op ? OperationText.Running(op)
             : status.Conflicts > 0 ? SyncText.Stash_Conflicts
             : IntentToAdd(status) is { } marked ? marked
             : tracked ? null
@@ -59,7 +59,7 @@ public static class StashCheck
 
     /// <summary>What speaks against applying (or popping) a stash entry; git itself refuses to overwrite a local change.</summary>
     public static string? Apply(RepoStatus status, GitOperation? running) =>
-        running is { } op ? TextFormat.Format(SyncText.Pick_Operation, PullCheck.Name(op))
+        running is { } op ? OperationText.Running(op)
         : status.Conflicts > 0 ? SyncText.StashApply_Conflicts // its own text: Stash_Conflicts speaks of creating one (E2E WP-06)
         : null;
 

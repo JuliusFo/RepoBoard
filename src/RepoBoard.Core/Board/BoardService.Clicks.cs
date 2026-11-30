@@ -238,7 +238,7 @@ public sealed partial class BoardService
 
         if (GitClient.OperationIn(gitDir) is { } running)
         {
-            return GitResult.Failed(TextFormat.Format(SyncText.Pick_Operation, PullCheck.Name(running)));
+            return GitResult.Failed(OperationText.Running(running));
         }
 
         if (expectedHead is not null && await git.CommitOfAsync(repo.Path, "HEAD", c) != expectedHead)
@@ -287,7 +287,7 @@ public sealed partial class BoardService
             return GitResult.Failed(SyncText.Pick_Unknown);
         }
 
-        if (PickCheck.Before(commit.IsMerge, status, GitClient.OperationIn(gitDir)) is { } before)
+        if (PickCheck.Before(status, GitClient.OperationIn(gitDir)) is { } before)
         {
             return GitResult.Failed(before);
         }

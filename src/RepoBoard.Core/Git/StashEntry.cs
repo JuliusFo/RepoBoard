@@ -8,8 +8,8 @@ namespace RepoBoard.Core.Git;
 /// <param name="Message">git's subject of the entry: "On main: message" or "WIP on main: abc1234 subject".</param>
 public sealed record StashEntry(int Position, string Id, string Message, DateTimeOffset? Created)
 {
-    /// <summary>The ref git takes for drop and pop: <c>stash@{n}</c>.</summary>
-    public string Ref => $"stash@{{{Position}}}";
+    // No stash@{n} from here: the position read with the list may have moved – drop and pop find it again inside the gate
+    // (ADR 0016; a property for it was unused and invited just that, review 0.5.0, B12).
 
     /// <summary>
     /// The entries of <c>stash list -z --format=%H%x00%ct%x00%gs</c>: three fields per entry, every field and entry ended by

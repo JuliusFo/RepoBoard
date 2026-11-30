@@ -10,16 +10,9 @@ public static class PullCheck
     public static string? Blocker(RepoStatus status, GitOperation? running) =>
         status.IsDetached ? SyncText.Blocker_Detached
         : !status.HasUpstream ? SyncText.Blocker_NoUpstream
-        : running is { } op ? TextFormat.Format(SyncText.Blocker_Operation, Name(op))
+        : running is { } op ? TextFormat.Format(SyncText.Blocker_Operation, OperationText.Name(op))
         : status.Conflicts > 0 ? SyncText.Blocker_Conflicts
         : status.Ahead > 0 ? TextFormat.Format(SyncText.Blocker_Diverged, status.Ahead, status.Behind)
         : null;
 
-    public static string Name(GitOperation operation) => operation switch
-    {
-        GitOperation.Merge => SyncText.Operation_Merge,
-        GitOperation.Rebase => SyncText.Operation_Rebase,
-        GitOperation.CherryPick => SyncText.Operation_CherryPick,
-        _ => SyncText.Operation_Revert,
-    };
 }
