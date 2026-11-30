@@ -246,6 +246,12 @@ public sealed partial class BoardService
                 : null;
             if (early is not null)
             {
+                if (missing)
+                {
+                    // The row says so too, not only the list: no git call for a folder without .git (code review WP-11, K-d).
+                    await RefreshCoreAsync(repo, ct);
+                }
+
                 Log(repo.Name, TextFormat.Format(SyncText.Update_Skipped, early), ActivityKind.Skipped, path: repo.Path);
                 return new(repo, UpdateOutcome.Skipped, early);
             }
@@ -310,6 +316,8 @@ public sealed partial class BoardService
                     blocker = TextFormat.Format(SyncText.Update_LocalChange, changed);
                 }
 
+                // Once more right before: the exit may have begun during the checks above (code review WP-11, K-c).
+                blocker ??= _closing ? SyncText.Update_Closing : null;
                 if (blocker is not null)
                 {
                     outcome = new(repo, UpdateOutcome.Skipped, blocker);

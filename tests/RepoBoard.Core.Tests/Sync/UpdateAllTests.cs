@@ -210,7 +210,7 @@ public sealed class UpdateAllTests : IDisposable
 
     /// <summary>
     /// Code review WP-11, K-a: a folder that lost its .git since the last status gets no git call – git would read the
-    /// repository around it (review 0.4.0, A6) – and is skipped as missing, not failed.
+    /// repository around it (review 0.4.0, A6) – and is skipped as missing, not failed; its row shows it missing (K-d).
     /// </summary>
     [Fact]
     public async Task A_folder_that_lost_its_git_since_the_last_status_gets_no_git_call()
@@ -225,6 +225,8 @@ public sealed class UpdateAllTests : IDisposable
 
         Assert.Equal((UpdateOutcome.Skipped, SyncText.Update_Missing), (result.Outcome, result.Text));
         Assert.Empty(runner.Calls);
+        Assert.True(board.Repos[0].Missing); // the row says so too (K-d)
+        Assert.Null(board.Repos[0].Status);
     }
 
     /// <summary>
@@ -253,42 +255,46 @@ public sealed class UpdateAllTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_git.Mine, "b.txt")));
     }
 
-    /// <summary>Code review WP-11, K-b: an exit that begins during the fetch leaves the fast-forward out.</summary>
-    [Fact]
-    public async Task An_exit_during_the_fetch_leaves_the_fast_forward_out()
+    /// <summary>
+    /// Code review WP-11, K-b and K-c: an exit that begins during the fetch or during the checks after it (the paths the
+    /// upstream writes: "diff") leaves the fast-forward out.
+    /// </summary>
+    [Theory]
+    [InlineData("fetch")]
+    [InlineData("diff")]
+    public async Task An_exit_during_the_fetch_or_the_checks_leaves_the_fast_forward_out(string during)
     {
         var runner = new WatchingGit();
         var board = new BoardService(new GitClient(runner), new ConfigStore(Path.Combine(_git.Root, "watch.json"), _time), _time);
         await board.AddAsync([_git.Mine], Ct);
         TheyPush();
-        runner.OnFetch = board.BeginClosing;
+        runner.On = (during, board.BeginClosing);
 
         var result = Assert.Single(await board.UpdateManyAsync(board.Repos, Ct));
 
         Assert.Equal((UpdateOutcome.Skipped, SyncText.Update_Closing), (result.Outcome, result.Text));
-        Assert.Contains("fetch", runner.Commands);
+        Assert.Contains(during, runner.Commands);
         Assert.DoesNotContain("merge", runner.Commands);
         Assert.False(File.Exists(Path.Combine(_git.Mine, "b.txt")));
     }
 
-    /// <summary>Runs git and records each call's folder and command; <see cref="OnFetch"/> runs as a fetch starts.</summary>
+    /// <summary>Runs git and records each call's folder and command; <see cref="On"/> runs as its command starts.</summary>
     private sealed class WatchingGit : GitRunner
     {
         public System.Collections.Concurrent.ConcurrentQueue<(string Folder, string Command)> Calls { get; } = new();
 
         public IEnumerable<string> Commands => Calls.Select(c => c.Command);
 
-        public Action? OnFetch { get; set; }
+        public (string Command, Action Do)? On { get; set; }
 
         public override Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> args, GitCallMode mode, TimeSpan timeout,
             string? input, CancellationToken cancellationToken)
         {
-            // The command is the first argument that is no option and no value of "-c".
-            var command = args.Where((a, i) => !a.StartsWith('-') && (i == 0 || args[i - 1] != "-c")).FirstOrDefault() ?? "";
+            var command = Command(args);
             Calls.Enqueue((workingDirectory, command));
-            if (command == "fetch")
+            if (On is { } on && on.Command == command)
             {
-                OnFetch?.Invoke();
+                on.Do();
             }
 
             return base.RunAsync(workingDirectory, args, mode, timeout, input, cancellationToken);
