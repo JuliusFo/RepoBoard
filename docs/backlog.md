@@ -6,7 +6,7 @@ Ideen und Themen, die nicht zum aktuellen Paket gehören – nach Bereich. Gepla
 
 - Icon `Terminal` (Lucide `square-terminal`) ist nicht aus FerretSharp kopiert, sondern ohne Paket geschrieben – gegen `lucide-static` 1.55.0 prüfen (`wwwroot/lib/lucide/README.md`).
 - Programmsymbol (WP-02, `tools/icon/New-AppIcon.ps1`) ist ein schlichter Entwurf – WP-10 hat es nicht überarbeitet; es steht jetzt auch in `Setup.exe` und im Startmenü.
-- Die Kopfzeile passt bei 1440 px Fensterbreite nicht in eine Zeile (WP-10 E2E; E2E R1; WP-08: 24 px; WP-11 mit „Alles aktualisieren“: 184 px). Seit WP-11 rutschen die Knöpfe rechts als Ganzes in eine zweite Zeile (Vorschlag, nicht bestätigt). Alternativen: Chips oder Suche schmaler, Knöpfe nur als Symbol, „Alles aktualisieren“ ins Einstellungsmenü wie bei WP-08.
+- Kopfzeile: seit WP-11 passt sie bei 1440 px auf Deutsch knapp in eine Zeile (Scannen im Menü, „Alle fetchen“ als Symbol, Entscheidung des Nutzers); der Update-Knopf (WP-10) oder „Auto-Sync pausiert“ schieben die Knöpfe rechts in eine zweite Zeile. Ein weiterer Knopf dort braucht wieder Platz.
 - Installer und Updates unsigniert (WP-10, ADR 0007): SmartScreen warnt; Signieren wie in FerretSharp (Kosten, SignPath) im Blick behalten.
 - Theme und Sprache folgen Windows; eine Einstellungsseite fehlt (ADR 0005). Passt zu WP-12 oder WP-16, falls dort Einstellungen dazukommen.
 - Schwärzen in git-Meldungen (`GitSecrets`, vor v0.1.0) erkennt Tokens ohne festes Präfix nur in einer URL: ein Azure-DevOps-PAT oder ein anderes Geheimnis, das ein Server frei in eine `remote:`-Zeile schreibt, bliebe sichtbar. Weitere Muster ergänzen, wenn eines auftaucht.
@@ -20,7 +20,8 @@ Ideen und Themen, die nicht zum aktuellen Paket gehören – nach Bereich. Gepla
 - Reihenfolge der Repos innerhalb einer Gruppe per Ziehen (heute nach Namen).
 - Gruppen ohne Maus verschieben (Tastatur oder „nach oben/unten“ im Kopf).
 - Beim Hinzufügen und Scannen gleich eine Gruppe wählen.
-- „Alles aktualisieren“ auch für Worktrees (ihr Branch per Fast-Forward, wenn er nur hinterherhängt) – offen, siehe ADR 0018.
+- „Alles aktualisieren“ auch für Worktrees – vom Nutzer erst einmal nicht gewollt (2026-11-30, ADR 0018): ein Fast-Forward änderte Dateien unter einer laufenden Session.
+- Auto-Pull überspringt eine lokale Änderung im Weg wie „Alles aktualisieren“ (heute bricht git ab und meldet es als Fehler, ADR 0003).
 - Regeln je Gruppe (Intervall, Branches für Auto-Pull) mit WP-12.
 
 ## Worktrees (Fortsetzung von WP-04)

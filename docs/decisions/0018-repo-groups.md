@@ -4,6 +4,7 @@
   - Gruppen legt der Nutzer **von Hand** an, nicht automatisch nach Ordner.
   - Ein Repo ist in **höchstens einer** Gruppe.
   - Den Plan (unten) hat er freigegeben („Ja, umsetzen“).
+  - Nach dem PR, auf Claudes Vorschläge („Ja, umsetzen“): Repos mit lokalen Änderungen werden aktualisiert; liegt eine Änderung im Weg, wird das Repo **übersprungen** (mit Grund), nicht als fehlgeschlagen gemeldet. Die Kopfzeile passt bei 1440 px wieder in **eine Zeile**: „Ordner scannen“ ins Einstellungsmenü, „Alle fetchen“ nur als Symbol, „Alles aktualisieren“ bleibt sichtbar; die zweite Zeile bleibt als Rückfall. **Worktrees** aktualisiert „Alles aktualisieren“ nicht.
 
   **Vorschlag (nicht bestätigt):** die Einzelheiten unten.
 - Datum: 2026-11-30
@@ -27,17 +28,17 @@ Mit vielen Repos (unter `C:\Dev-Repos` dutzende, dazu Worktrees) ist eine nach N
 
 ### „Alles aktualisieren“
 - Für das Board (Kopfzeile) und je Gruppe (Kopf, auch „Ohne Gruppe“). Je Repo im Tor: Status lesen; ohne Branch oder Upstream übersprungen, ohne Netz; sonst das Remote des Upstreams fetchen (interaktiv, wie Pull per Klick), Status neu, nichts Neues → „schon aktuell“; sonst `PullCheck.Blocker` mit der frisch aus dem Git-Ordner gelesenen Operation und die Prüfung auf ignorierte Dateien (`CheckFastForwardAsync`) → übersprungen mit Grund; sonst derselbe Fast-Forward wie Auto-Pull, einmal gestartet nicht abbrechbar (Review 0.5.0, A5).
-- Lokale Änderungen halten das Aktualisieren nicht ab (wie `PullCheck` und Pull per Klick): git bricht ab, wenn eine im Weg liegt, die Änderung bleibt, die Liste sagt „fehlgeschlagen“. **Offen:** die Roadmap sprach von „sauberen“ Repos – soll ein Repo mit Änderungen übersprungen werden?
+- Lokale Änderungen halten das Aktualisieren nicht ab (wie `PullCheck` und Pull per Klick), **entschieden**. Liegt eine im Weg, überspringt das Board das Repo mit diesem Grund, bevor git abbricht (`PullCheck.LocalChangeInTheWay`: eine geänderte, gestagte oder neue Datei an einem Pfad, den der Fast-Forward schreibt, oder Datei gegen Ordner; auch der alte Pfad einer Umbenennung). „Fehlgeschlagen“ bleibt für echte Fehler (offline, Anmeldung). Auto-Pull bleibt, wie ADR 0003 es sagt: dort bricht git ab und meldet es.
 - Höchstens vier gleichzeitig (`EachAsync` mit `MaxParallelNetwork`, wie „Alle fetchen“). Übersprungen ist kein Fehler in der Zeile; das Aktivitätsprotokoll sagt „Nicht aktualisiert: …“ (Art `Skipped`, nicht automatisch – keine Benachrichtigung).
 - Das Ergebnis als Dialog: fehlgeschlagen, übersprungen, aktualisiert, schon aktuell – je mit Repo und Text. Schließen während des Laufs hält nichts an.
-- Worktrees werden nicht aktualisiert, nur die Repos selbst (**offen**).
+- Worktrees werden nicht aktualisiert, nur die Repos selbst (**entschieden**): sie liegen meist auf Feature-Branches von Claude-Sessions, und ein Fast-Forward änderte Dateien unter einer laufenden Session. Pull an der Zeile des Worktrees geht weiter.
 
 ### Oberfläche
 - Ohne Gruppen sieht das Board aus wie vorher. Mit Gruppen hat jeder Abschnitt einen Kopf; „Ohne Gruppe“ steht immer am Ende, auch leer – dort lässt man ein Repo fallen, um es aus seiner Gruppe zu nehmen.
 - Filter und Suche wie bei Worktrees: Treffer erscheinen auch in einer zugeklappten Gruppe; Abschnitte ohne Treffer fallen weg. Eine geöffnete Zeile, die eine zugeklappte Gruppe versteckt, wird geschlossen (sie läse sonst mit jedem Status Branches und Historie). Ein Klick auf eine Benachrichtigung klappt die Gruppe des Repos auf.
 - **Ziehen mit Pointer-Events statt HTML5-Drag-and-drop** (`wwwroot/js/dom.js`, aus FerretSharp WP-50/WP-66): die WebView sitzt in einem `WebView2CompositionControl`, das kein OLE-Ziehen weiterreicht. Eine Gruppe zieht man am Griff (`dragToDrop`), ein Repo an seinem Namen (`dragAfter`: erst ab 5 px, sonst bleibt es ein Klick). Ziel ist der Kopf eines Abschnitts (`data-drop`); eine Gruppe nimmt den Platz der Zielgruppe ein. Der Host hält die Maus, solange die linke Taste unten ist (`MainWindow.HoldMouseWhileDragging`, aus FerretSharp). Das erste eigene Skript von RepoBoard; die CSP erlaubt `script-src 'self'`.
 - Ohne Maus: „+“ im Kopf öffnet eine Liste zum Anhaken (alle Repos außerhalb der Gruppe, nach ihrer bisherigen Gruppe); bei „Ohne Gruppe“ nimmt sie Repos aus ihren Gruppen. Die Reihenfolge der Gruppen geht nur per Ziehen (Backlog).
-- Die Kopfzeile wurde mit „Alles aktualisieren“ zu breit für 1440 px. Die Knöpfe rechts rutschen jetzt als Ganzes in eine zweite Zeile, wenn eine nicht reicht. **Offen:** bei WP-08 hat der Nutzer stattdessen den Knopf ins Einstellungsmenü verschoben.
+- Die Kopfzeile wurde mit „Alles aktualisieren“ 184 px zu breit für 1440 px. **Entschieden:** „Ordner scannen“ steht im Einstellungsmenü (Abschnitt „Repos“; selten gebraucht, auf dem leeren Board weiter als Knopf), „Alle fetchen“ ist nur ein Symbol mit Tooltip; dazu Suche 210 px und 8 px zwischen den Knöpfen – auf Deutsch passt die Zeile bei 1440 px. Ist das Fenster schmaler, rutschen die Knöpfe rechts als Ganzes in eine zweite Zeile, statt abgeschnitten zu werden.
 
 ## Folgen
 - Ein Downgrade auf 1.0 zeigt ein leeres Board mit dem Hinweis auf die neuere Datei, bis die neue Version wieder läuft.
