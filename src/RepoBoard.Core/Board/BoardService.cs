@@ -35,6 +35,7 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
     private int _autoSyncMinutes = BoardConfig.DefaultAutoSyncMinutes;
     private AppSettings _settings = new();
     private volatile bool _autoSyncPaused;
+    private volatile bool _closing;
     private int _autoSyncRuns;
     private bool _canSave = true;
 
@@ -179,6 +180,36 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
 
         await SaveAsync(ct);
         Notify();
+    }
+
+    /// <summary>
+    /// RepoBoard is ending (review 0.5.0, A5): auto-sync starts nothing more, so <see cref="WaitUntilIdleAsync"/> only waits
+    /// for what already runs. Not saved, not logged – unlike a pause.
+    /// </summary>
+    public void BeginClosing() => _closing = true;
+
+    /// <summary>The repository or worktree whose operation runs now, if any (the first one found).</summary>
+    public RepoState? Working =>
+        _repos.FirstOrDefault(r => r.Busy is not null) ?? _repos.SelectMany(r => r.Worktrees).FirstOrDefault(w => w.Busy is not null);
+
+    /// <summary>
+    /// Waits until no operation runs, at most <paramref name="max"/>; true if none runs. On the real clock: the host ends the
+    /// app after it – a git ended mid-checkout left a half-updated worktree and index.lock (review 0.5.0, A5).
+    /// </summary>
+    public async Task<bool> WaitUntilIdleAsync(TimeSpan max, CancellationToken ct)
+    {
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (Working is not null)
+        {
+            if (waited.Elapsed >= max)
+            {
+                return false;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100), ct);
+        }
+
+        return true;
     }
 
     public void SetAutoSyncPaused(bool paused)

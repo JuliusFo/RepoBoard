@@ -87,7 +87,8 @@
                 <button class="btn ghost" @onclick="Updates.HideDetails">@UpdateText.Later</button>
                 @if (Updates.Phase == UpdatePhase.Ready)
                 {
-                    <button class="btn primary" @onclick="() => Guard(Updates.Restart)">@UpdateText.RestartNow</button>
+                    <button class="btn primary" disabled="@(!Updates.CanRestart)" title="@(Updates.CanRestart ? null : UpdateText.Restart_Busy)"
+                            @onclick="() => Guard(Updates.Restart)">@UpdateText.RestartNow</button>
                 }
                 else
                 {

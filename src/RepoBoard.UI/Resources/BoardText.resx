@@ -302,6 +302,13 @@ Log: {1}</value>
   <data name="Tray_HintText" xml:space="preserve">
     <value>Auto-sync goes on in the notification area. Exit from the icon’s menu, or change what closing does in the settings.</value>
   </data>
+  <data name="Tray_ExitWaitingTitle" xml:space="preserve">
+    <value>RepoBoard ends when git is done</value>
+  </data>
+  <data name="Tray_ExitWaitingText" xml:space="preserve">
+    <value>{0} is still running in {1}. RepoBoard waits for it, at most {2} seconds, so that git does not stop halfway.</value>
+    <comment>{0} = the operation (Auto-pull, Rebase …), {1} = repository name, {2} = number of seconds</comment>
+  </data>
   <data name="Tray_ReposOne" xml:space="preserve">
     <value>{0} repository</value>
     <comment>Tooltip of the notification-area icon. {0} = 1</comment>

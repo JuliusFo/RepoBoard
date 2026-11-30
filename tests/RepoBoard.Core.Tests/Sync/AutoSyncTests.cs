@@ -36,6 +36,52 @@ public sealed class AutoSyncTests : IDisposable
         Assert.Contains(_board.Activity.Entries, e => e is { Text: "2 Commits gepullt (main)", Kind: ActivityKind.Pulled, IsAuto: true } && e.RepoPath == repo.Path);
     }
 
+    /// <summary>
+    /// Review 0.5.0, A5: the exit cancelled a started fast-forward at once – git ended mid-checkout and left a half-updated
+    /// worktree and index.lock. Once git runs, only its own time limit ends it.
+    /// </summary>
+    [Fact]
+    public async Task The_exit_never_cancels_a_started_fast_forward()
+    {
+        var runner = new StopAtMerge();
+        var board = new BoardService(new GitClient(runner), new ConfigStore(Path.Combine(_git.Root, "stop.json"), _time), _time);
+        await board.AddAsync([_git.Mine], Ct);
+        var repo = Assert.Single(board.Repos);
+        await board.SetAutoPullAsync(repo, true, Ct);
+        GitSandbox.Commit(_git.Theirs, "b.txt", "two");
+        GitSandbox.Git(_git.Theirs, "push");
+        using var exit = new CancellationTokenSource();
+        runner.OnMerge = exit.Cancel; // the exit comes while git checks out
+
+        try
+        {
+            await board.AutoSyncAsync(repo, exit.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // what comes after the fast-forward may stop; the fast-forward itself must not
+        }
+
+        Assert.True(File.Exists(Path.Combine(_git.Mine, "b.txt")));
+        Assert.Equal(GitSandbox.Git(_git.Mine, "rev-parse", "origin/main"), GitSandbox.Git(_git.Mine, "rev-parse", "HEAD"));
+    }
+
+    private sealed class StopAtMerge : GitRunner
+    {
+        public Action? OnMerge { get; set; }
+
+        public override Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> args, GitCallMode mode, TimeSpan timeout,
+            string? input, CancellationToken cancellationToken)
+        {
+            if (args[0] == "merge")
+            {
+                OnMerge?.Invoke();
+            }
+
+            return base.RunAsync(workingDirectory, args, mode, timeout, input, cancellationToken);
+        }
+    }
+
     [Fact]
     public async Task Auto_fetch_alone_only_reports_how_far_behind()
     {

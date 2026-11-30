@@ -285,6 +285,12 @@ Log: {1}</value>
   <data name="Tray_HintText" xml:space="preserve">
     <value>Auto-Sync läuft im Infobereich weiter. Beenden kannst du über das Menü des Symbols; was Schließen tut, stellst du in den Einstellungen um.</value>
   </data>
+  <data name="Tray_ExitWaitingTitle" xml:space="preserve">
+    <value>RepoBoard endet, wenn git fertig ist</value>
+  </data>
+  <data name="Tray_ExitWaitingText" xml:space="preserve">
+    <value>In {1} läuft noch {0}. RepoBoard wartet darauf, höchstens {2} Sekunden, damit git nicht mittendrin aufhört.</value>
+  </data>
   <data name="Tray_ReposOne" xml:space="preserve">
     <value>{0} Repository</value>
   </data>

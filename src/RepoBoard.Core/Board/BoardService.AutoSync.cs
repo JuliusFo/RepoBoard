@@ -18,7 +18,7 @@ public sealed partial class BoardService
     /// </summary>
     public async Task AutoSyncDueAsync(CancellationToken ct)
     {
-        if (_autoSyncPaused)
+        if (_autoSyncPaused || _closing)
         {
             return;
         }
@@ -65,7 +65,7 @@ public sealed partial class BoardService
         {
             // A run offline takes minutes: what the user paused, switched off or removed meanwhile stays alone – the list of
             // due repositories was made before (review 0.5.0, A9, reproduced).
-            if (_autoSyncPaused || !repo.AutoSyncOn || !_repos.Contains(repo))
+            if (_autoSyncPaused || _closing || !repo.AutoSyncOn || !_repos.Contains(repo))
             {
                 return;
             }
@@ -128,8 +128,10 @@ public sealed partial class BoardService
         ActivityNote? pulled = null;
         if (await RunLockedAsync(repo, SyncText.Op_AutoPull, network: true, async c =>
             {
-                var result = await git.FastForwardAsync(repo.Path, upstream!, GitCallMode.Background, c);
-                pulled = result.Success ? await PulledTextAsync(repo.Path, before, c) : null;
+                // Once started, only git's own time limit ends it: the stop at exit cancelled it at once, and git ended mid-checkout
+                // left a half-updated worktree and index.lock (review 0.5.0, A5). Waiting for the gate and the network stays cancellable.
+                var result = await git.FastForwardAsync(repo.Path, upstream!, GitCallMode.Background, CancellationToken.None);
+                pulled = result.Success ? await PulledTextAsync(repo.Path, before, CancellationToken.None) : null;
                 return result;
             }, () => pulled, auto: true, ct))
         {

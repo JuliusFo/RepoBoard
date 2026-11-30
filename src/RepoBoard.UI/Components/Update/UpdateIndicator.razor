@@ -16,7 +16,8 @@
             </button>
             break;
         case UpdatePhase.Ready:
-            <button class="btn small hot" title="@TextFormat.Format(UpdateText.Top_Ready_Hint, update.Version)"
+            <button class="btn small hot" disabled="@(!Updates.CanRestart)"
+                    title="@(Updates.CanRestart ? TextFormat.Format(UpdateText.Top_Ready_Hint, update.Version) : UpdateText.Restart_Busy)"
                     @onclick="() => Guard(Updates.Restart)">@TextFormat.Format(UpdateText.Top_Ready, update.Version)</button>
             break;
         case UpdatePhase.DownloadFailed:

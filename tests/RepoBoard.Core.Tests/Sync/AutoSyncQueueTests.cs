@@ -69,6 +69,28 @@ public sealed class AutoSyncQueueTests : IDisposable
         Assert.Equal(BoardService.MaxParallelNetwork - 1, git.Fetches);
     }
 
+    /// <summary>
+    /// Review 0.5.0, A5: at exit auto-sync starts nothing more, and the host waits for what runs – at most its limit – instead
+    /// of ending git midway.
+    /// </summary>
+    [Fact]
+    public async Task At_exit_auto_sync_starts_nothing_more_and_the_host_can_wait_for_what_runs()
+    {
+        var (board, git) = await BoardAsync(repos: 5);
+        git.FetchTime = TimeSpan.FromSeconds(1);
+        var run = board.AutoSyncDueAsync(Ct);
+        await Wait.UntilAsync(() => git.Fetches == BoardService.MaxParallelNetwork - 1, "the first fetches");
+
+        board.BeginClosing();
+
+        Assert.NotNull(board.Working);
+        Assert.False(await board.WaitUntilIdleAsync(TimeSpan.Zero, Ct));
+        Assert.True(await board.WaitUntilIdleAsync(TimeSpan.FromSeconds(30), Ct));
+        await run;
+        await board.AutoSyncDueAsync(Ct);
+        Assert.Equal(BoardService.MaxParallelNetwork - 1, git.Fetches);
+    }
+
     [Fact]
     public async Task Fetch_all_skips_missing_repositories_and_waits_in_line_without_a_gate()
     {

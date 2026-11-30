@@ -211,6 +211,42 @@ public sealed class UpdateStateTests : IDisposable
         Assert.Equal(2, _updater.Downloads.Count);
     }
 
+    /// <summary>
+    /// Review 0.5.0, A5 (the user's decision): "Restart now" ended a running git operation halfway, and the new version
+    /// started beside it. It is closed while one runs and opens again – with a change event, so the buttons re-render.
+    /// </summary>
+    [Fact]
+    public async Task Restart_waits_while_a_git_operation_runs()
+    {
+        using var git = new GitSandbox();
+        await _board.AddAsync([git.Mine], TestContext.Current.CancellationToken);
+        var repo = Assert.Single(_board.Repos);
+        _updater.Downloaded = Next;
+        var updates = Create();
+        await updates.StartAsync();
+        var changes = 0;
+        updates.Changed += () => changes++;
+        var closeRequests = 0;
+        _exit.Requested += () => closeRequests++;
+
+        repo.Busy = "Rebase";
+        _board.ClearError(repo); // any change of the board
+        updates.Restart();
+
+        Assert.False(updates.CanRestart);
+        Assert.Equal(0, closeRequests);
+        Assert.Equal(1, changes);
+
+        repo.Busy = null;
+        _board.ClearError(repo);
+
+        Assert.True(updates.CanRestart);
+        Assert.Equal(2, changes);
+        updates.Restart();
+        Assert.Equal(1, closeRequests);
+        updates.Dispose();
+    }
+
     [Fact]
     public async Task An_updater_that_cannot_start_does_not_stop_the_app_from_ending()
     {

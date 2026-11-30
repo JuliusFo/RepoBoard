@@ -212,14 +212,46 @@ public partial class App : Application
         _tray?.Notify(TextFormat.Format(UpdateText.Notify_Title, update.Version), UpdateText.Notify_Text, ActivityKind.Info, () => _updates?.ShowDetails());
     }
 
-    private void ExitApp()
+    /// <summary>The longest an exit waits for a running git operation (review 0.5.0, A5, the user's decision).</summary>
+    private static readonly TimeSpan ExitWait = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Ends the app – after the git operation that runs, at most <see cref="ExitWait"/>: stopping the host ended an auto-pull
+    /// mid-checkout (half-updated worktree, index.lock left behind), and the other operations went on as orphans (review
+    /// 0.5.0, A5). Auto-sync starts nothing more meanwhile; a notification says why RepoBoard has not ended yet.
+    /// </summary>
+    private async void ExitApp()
     {
         _exiting = true;
-        if (!_shutdownRequested)
+        if (_shutdownRequested)
         {
-            _shutdownRequested = true;
-            Shutdown();
+            return;
         }
+
+        _shutdownRequested = true;
+        try
+        {
+            if (_host?.Services.GetRequiredService<BoardService>() is { } board)
+            {
+                board.BeginClosing();
+                if (board.Working is { } busy)
+                {
+                    Log.Information("Exit waits for {Operation} in {Repo}", busy.Busy, busy.Path);
+                    _tray?.Notify(BoardText.Tray_ExitWaitingTitle,
+                        TextFormat.Format(BoardText.Tray_ExitWaitingText, busy.Busy, busy.Name, (int)ExitWait.TotalSeconds), ActivityKind.Info, null);
+                    if (!await board.WaitUntilIdleAsync(ExitWait, CancellationToken.None))
+                    {
+                        Log.Warning("Exit after {Seconds} s with an operation still running", (int)ExitWait.TotalSeconds);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Waiting for the board at exit failed");
+        }
+
+        Shutdown();
     }
 
     private void RegisterGlobalExceptionHandlers()

@@ -86,6 +86,12 @@ public sealed class UpdateState(IAppUpdater updater, BoardService board, AppExit
     /// <summary>"Check now" is possible: installed, nothing running, nothing downloaded waiting for the restart.</summary>
     public bool CanCheck => Phase is UpdatePhase.Idle or UpdatePhase.UpToDate or UpdatePhase.Available or UpdatePhase.CheckFailed or UpdatePhase.DownloadFailed;
 
+    /// <summary>
+    /// "Restart now" is possible: downloaded, and no git operation runs – the restart would end it midway, and the new version
+    /// would start beside a git still at work (review 0.5.0, A5, the user's decision).
+    /// </summary>
+    public bool CanRestart => Phase == UpdatePhase.Ready && board.Working is null;
+
     /// <summary>The update dialog (release notes, "Download", "Restart now") is open - from the top bar, the settings or a notification.</summary>
     public bool DetailsOpen { get; private set; }
 
@@ -127,6 +133,7 @@ public sealed class UpdateState(IAppUpdater updater, BoardService board, AppExit
 
         _started = _time.GetLocalNow();
         _background = _time.CreateTimer(_ => CheckIfDue(), null, BackgroundTick, BackgroundTick);
+        board.Changed += OnBoardChanged;
         if (Downloaded() is { } downloaded)
         {
             Update = downloaded;
@@ -297,7 +304,24 @@ public sealed class UpdateState(IAppUpdater updater, BoardService board, AppExit
         Announced?.Invoke(found);
     }
 
-    public void Dispose() => _background?.Dispose();
+    public void Dispose()
+    {
+        board.Changed -= OnBoardChanged;
+        _background?.Dispose();
+    }
+
+    private bool _restartBlocked;
+
+    /// <summary>"Restart now" opens and closes with the board's work: the update's components re-render only on <see cref="Changed"/>.</summary>
+    private void OnBoardChanged()
+    {
+        var blocked = board.Working is not null;
+        if (Phase == UpdatePhase.Ready && blocked != _restartBlocked)
+        {
+            _restartBlocked = blocked;
+            Changed?.Invoke();
+        }
+    }
 
     /// <summary>
     /// The click on "Download": checks once more and downloads the newest version (cancellable, <see cref="CancelDownload"/>);
@@ -392,7 +416,7 @@ public sealed class UpdateState(IAppUpdater updater, BoardService board, AppExit
     /// </summary>
     public void Restart()
     {
-        if (Phase != UpdatePhase.Ready || Update is not { } update)
+        if (!CanRestart || Update is not { } update)
         {
             return;
         }
