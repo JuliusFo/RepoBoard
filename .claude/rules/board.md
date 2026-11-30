@@ -22,7 +22,7 @@ Invarianten: `CLAUDE.md` §2; Begründungen: ADR 0003 (Auto-Sync), ADR 0011 (Dat
 - `RepoState`-Properties werden nur als Ganzes ersetzt (die UI liest sie von einem anderen Thread); keine Listen darin verändern.
 - Zustand des Boards, den mehr als ein Thread ändert, liest und ändert unter einer Sperre: `UpdateSettingsAsync` kommt auch vom Thread-Pool (Update-Prüfung), sonst geht eine Änderung des Nutzers verloren (Review WP-10).
 - Eine Board-Operation, die einen Diff liest und parst, läuft über `Task.Run` (`ReadDiffAsync`): Klicks kommen aus dem Renderer-Kontext, und ohne Thread-Wechsel parst sie auf dem UI-Thread (Review WP-05 und WP-25).
-- Ein Ordner ohne `.git` ist „fehlt“ und bekommt keinen git-Aufruf: git suchte sonst nach oben und arbeitete im Repo darum herum (Review 0.4.0, A6).
+- Ein Ordner ohne `.git` ist „fehlt“ und bekommt keinen git-Aufruf: git suchte sonst nach oben und arbeitete im Repo darum herum (Review 0.4.0, A6). `RepoState.Missing` ist der Stand des letzten Lesens: wer im Tor git aufruft, prüft den Ordner selbst (Code-Review WP-11, K-a).
 
 ## Fehler und Meldungen
 - Ein Fehler steht in `RepoState.Error` bis zum nächsten Erfolg. Derselbe Fehler bei jedem Auto-Sync kommt nur einmal ins Aktivitätsprotokoll – verglichen mit `RepoState.LastAutoError`, nicht mit `Error`: der erfolgreiche Fetch davor leert `Error` (Review 0.4.0, A2). Ein übersprungener Auto-Pull nur, wenn sich der Grund ändert; ein gescheiterter Fetch lässt den Grund stehen.
@@ -45,6 +45,6 @@ Invarianten: `CLAUDE.md` §2; Begründungen: ADR 0003 (Auto-Sync), ADR 0011 (Dat
 
 ## Ignorierte Dateien, Beenden (Review 0.5.0)
 - git überschreibt ignorierte Dateien ohne Rückfrage. Vor allem, was Dateien schreibt (Merge, Rebase, Revert, Cherry-Pick, Branchwechsel, Pull, Auto-Pull, „Alles aktualisieren“, `stash apply`), prüft das Board die Pfade mit `IgnoredInTheWayAsync` – beim Rebase die aller nachgespielten Commits (A3), beim Fast-Forward die zum Upstream (`CheckFastForwardAsync`; Auto-Pull überspringt, ein Klick lehnt ab, A4).
-- Ein gestarteter Fast-Forward bekommt nicht das Stopp-Token der App, nur sein Zeitlimit: abgebrochen blieb ein halber Checkout mit `index.lock` (A5). Beim Beenden `BeginClosing` (Auto-Sync und „Alles aktualisieren“ starten nichts mehr – wer viele Repos abarbeitet, prüft `_closing` vor jedem; Code-Review WP-11, M2), dann `WaitUntilIdleAsync` mit Obergrenze; „Jetzt neu starten“ nur ohne laufende Operation (`UpdateState.CanRestart`).
+- Ein gestarteter Fast-Forward bekommt nicht das Stopp-Token der App, nur sein Zeitlimit: abgebrochen blieb ein halber Checkout mit `index.lock` (A5). Beim Beenden `BeginClosing` (Auto-Sync und „Alles aktualisieren“ starten nichts mehr – wer viele Repos abarbeitet, prüft `_closing` vor jedem und noch einmal nach dem Warten auf den Netzwerkplatz; Code-Review WP-11, M2, K-b), dann `WaitUntilIdleAsync` mit Obergrenze; „Jetzt neu starten“ nur ohne laufende Operation (`UpdateState.CanRestart`).
 - Auto-Sync prüft im Tor erneut Pause, Schalter und ob das Repo noch auf dem Board ist – die Liste der fälligen entsteht vorher, ein Lauf offline dauert Minuten (A9) –, und es wartet nicht mit gehaltenem Tor auf Familie oder Netzwerkplatz (A15).
 - Status-Lesen vieler Repos oder Worktrees nur über `EachAsync` mit `MaxParallelReads` (A17).

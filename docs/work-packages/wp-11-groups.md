@@ -58,3 +58,24 @@ Auf Claudes Vorschläge zu den drei offenen Fragen („Ja, umsetzen“):
   - Nach den Entscheidungen: Kopfzeile bei 1440 px (Deutsch) in einer Zeile, 51 px hoch, Einstellungsknopf ganz sichtbar; das Menü hat „Repos – Ordner scannen“. „Alles aktualisieren“: beta (nicht committete Änderung an `a.txt`, Upstream ändert `a.txt`) übersprungen „eine lokale Änderung liegt im Weg (a.txt)“, die Änderung blieb; delta (Änderung an `a.txt`, Upstream bringt `c.txt`) aktualisiert.
   - Nicht geprüft: der Klick auf „Ordner scannen“ im Menü (öffnet den nativen Ordnerdialog, derselbe Aufruf wie vorher).
   - Nicht geprüft: Ziehen über den Fensterrand hinaus (Halten der Maus im Host).
+
+## Nachtrag: Code-Review (2026-11-30)
+Unabhängiger Reviewer-Agent über den ganzen Branch; Entscheidung des Nutzers: „Alle beheben“, nach dem zweiten Durchgang zu K-a und K-b „Ja, beide“, nach dem dritten zu K-c bis K-e „Ja, alle drei“.
+- **M1** behoben: ein gelöschter Upstream (Branch nach dem PR entfernt) wird mit diesem Grund übersprungen statt „bereits aktuell“; ein Klon eines leeren Repos zählt den ersten Push (wie das Board, Review 0.4.0, A18).
+- **M2** behoben: beim Beenden startet „Alles aktualisieren“ kein weiteres Repo (`_closing` vor jedem; Regel `board.md`).
+- **K1** behoben: der Stand vor dem Fast-Forward wird im Tor gelesen – ein Auto-Pull dazwischen wird nicht mitgezählt.
+- **K2** behoben (beide nachgestellt): „lokale Änderung im Weg“ vergleicht wie das Dateisystem (`readme.md` gegen `README.md` unter Windows) und lässt Submodule aus.
+- **K3** behoben: was ohne Netz entschieden wird (Beenden, detached, ohne Upstream), fällt vor dem Netzwerkplatz.
+- **K4** behoben: „Gruppe entfernen“ mit dem Symbol, das nichts löscht.
+- **K5** behoben: Gruppenkopf per Tastatur zuklappbar (`aria-expanded` am Knopf); ein Schalter „gemischt“ gilt für Screenreader als aus, sein Titel sagt „bei einigen an“.
+- **K6** behoben: das Namensfeld schließt über ein `EventCallback` (`OnSaved`).
+- **K7** behoben: `CLAUDE.md`, Regel `board.md` und ADR 0018 nennen „Alles aktualisieren“.
+- **K8** geprüft, nichts geändert: das Halten der Maus im Host stört andere Mausaktionen nicht – Auswahlliste, Textauswahl im Diff und Bildlaufleiste mit echter Maus geprüft.
+- **K9** behoben: Tests für Worktrees, fehlenden Ordner und gescheiterten Fetch.
+- **Vorher schon da**, behoben: die Aktivitätszeile zeigt Namen und Text auch zugeklappt über `VisibleText`.
+- **K-a** (zweiter Durchgang) behoben: ein Ordner, dessen `.git` seit dem letzten Status fehlt, bekommt keinen git-Aufruf und gilt als „fehlt“.
+- **K-b** (zweiter Durchgang) behoben: wer beim Beenden noch auf einen Netzwerkplatz wartet, fetcht nicht mehr; der Test zum Beenden während des Fetch hält die zweite Prüfung fest.
+- **K-c** (dritter Durchgang) behoben: das Beenden wird auch unmittelbar vor dem Fast-Forward geprüft – es kann während der Prüfungen nach dem Fetch beginnen.
+- **K-d** (dritter Durchgang) behoben: ein als „fehlt“ übersprungenes Repo zeigt das auch in seiner Zeile, nicht erst nach dem nächsten Lesen.
+- **K-e** (dritter Durchgang) behoben: der Test-Runner erkennt den git-Befehl über `GitRunner.Command`.
+- Jeder neue Test scheitert ohne seinen Fix (kurz gebrochen). 796 Tests grün, unter Linux grün.
