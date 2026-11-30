@@ -125,17 +125,26 @@ public sealed partial class BoardService
     }
 
     /// <summary>Puts <paramref name="repo"/> into <paramref name="group"/> (out of any other: one at most); null takes it out.</summary>
-    public async Task SetGroupAsync(RepoState repo, string? group, CancellationToken ct)
+    public Task SetGroupAsync(RepoState repo, string? group, CancellationToken ct) => SetGroupAsync([repo], group, ct);
+
+    /// <summary>
+    /// Puts each of <paramref name="repos"/> into <paramref name="group"/> (the dialog of a group's header), saved once. A
+    /// group removed meanwhile takes nothing; a worktree goes with its repository, never on its own.
+    /// </summary>
+    public async Task SetGroupAsync(IEnumerable<RepoState> repos, string? group, CancellationToken ct)
     {
         lock (_groupsLock)
         {
             var name = group is null ? null : _groups.FirstOrDefault(g => RepoGroup.Names.Equals(g.Name, group))?.Name;
-            if (repo.IsWorktree || (group is not null && name is null))
+            if (group is not null && name is null)
             {
-                return; // a worktree goes with its repository; a group removed meanwhile takes nothing
+                return;
             }
 
-            repo.Entry = repo.Entry with { Group = name };
+            foreach (var repo in repos.Where(r => !r.IsWorktree))
+            {
+                repo.Entry = repo.Entry with { Group = name };
+            }
         }
 
         await SavedAsync(null, ct);

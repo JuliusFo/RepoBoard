@@ -1,0 +1,80 @@
+@* "Update all" of the board or of a group (WP-11): each repository fetched and fast-forwarded by the rules of a pull, the
+   result as a list – updated, up to date, left alone with the reason, failed. Closing it while it runs stops nothing: the
+   activity log keeps what each repository did. *@
+@inherits BoardComponent
+
+<ModalFrame Label="@Title" OnCancel="OnClose">
+    <header>
+        <span>@Title</span>
+        <button class="btn icon-only ghost" title="@BoardText.Dialog_Close" @onclick="OnClose">@Icons.Close</button>
+    </header>
+    <div class="dialog-body">
+        @if (_results is null)
+        {
+            <p class="muted"><span class="spinner inline"></span> @TextFormat.Plural(Repos.Count, BoardText.UpdateAll_RunningOne, BoardText.UpdateAll_RunningOther)</p>
+        }
+        else
+        {
+            <p class="muted">@BoardText.UpdateAll_Explain</p>
+            @foreach (var outcome in Outcomes)
+            {
+                var results = _results.Where(r => r.Outcome == outcome).ToList();
+                if (results.Count == 0)
+                {
+                    continue;
+                }
+
+                <div class="pick-group" @key="outcome">@TextFormat.Format(Heading(outcome), results.Count)</div>
+                <div class="update-list">
+                    @foreach (var result in results)
+                    {
+                        <div class="update-item @Class(outcome)" @key="result.Repo">
+                            <strong>@VisibleText.Of(result.Repo.Name)</strong>
+                            <span>@VisibleText.Of(result.Text)</span>
+                        </div>
+                    }
+                </div>
+            }
+        }
+    </div>
+    <footer>
+        <span class="spacer"></span>
+        <button class="btn primary" @onclick="OnClose">@BoardText.Dialog_Close</button>
+    </footer>
+</ModalFrame>
+
+@code {
+    /// <summary>What the title names: the board, or a group's name.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>The repositories to update, taken when the dialog opens.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<RepoState> Repos { get; set; } = [];
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private IReadOnlyList<UpdateResult>? _results;
+
+    /// <summary>What needs a look first: failed, left alone, then what went well.</summary>
+    private static readonly UpdateOutcome[] Outcomes = [UpdateOutcome.Failed, UpdateOutcome.Skipped, UpdateOutcome.Updated, UpdateOutcome.UpToDate];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await GuardAsync(async () => _results = await Board.UpdateManyAsync(Repos, default));
+        _results ??= []; // failed: the activity log says why
+    }
+
+    private static string Heading(UpdateOutcome outcome) => outcome switch
+    {
+        UpdateOutcome.Failed => BoardText.UpdateAll_Failed,
+        UpdateOutcome.Skipped => BoardText.UpdateAll_Skipped,
+        UpdateOutcome.Updated => BoardText.UpdateAll_Updated,
+        _ => BoardText.UpdateAll_UpToDate,
+    };
+
+    private static string Class(UpdateOutcome outcome) => outcome switch
+    {
+        UpdateOutcome.Failed => "failed",
+        UpdateOutcome.Skipped => "skipped",
+        _ => "",
+    };
+}

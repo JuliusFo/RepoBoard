@@ -1,0 +1,78 @@
+@* The header of a group, or of the repositories in none (WP-11, ADR 0018): a click folds it; the grip drags the group to
+   another place; it is where a dragged group or repository is dropped (data-drop, dom.js). Its switches and buttons work
+   on every repository in it, whatever the filter shows. *@
+@inherits BoardComponent
+
+@{
+    var fetch = BoardSections.Switch(Section.Members, e => e.AutoFetch);
+    var pull = BoardSections.Switch(Section.Members, e => e.AutoPull);
+    var empty = Section.Members.Count == 0;
+    var name = Section.Group?.Name;
+}
+<div class="row group-head @(Section.Open ? "" : "closed")" data-drop="@Drop" aria-expanded="@(Section.Open ? "true" : "false")" @onclick="OnToggle">
+    <span class="chev">@(Section.Open ? Icons.ChevronDown : Icons.ChevronRight)</span>
+
+    <span class="group-name">
+        @if (name is not null)
+        {
+            <span class="grip" title="@BoardText.Group_Drag_Hint" @onclick:stopPropagation @onpointerdown="OnGripDown" @onpointerdown:preventDefault="true">@Icons.Grip</span>
+        }
+        @if (_renaming && name is not null)
+        {
+            <GroupNameInput Initial="@name" Label="@BoardText.Group_Rename" OnSave="RenameAsync" OnCancel="() => _renaming = false" />
+        }
+        else
+        {
+            <strong title="@(name ?? BoardText.Group_None_Hint)">@(name is null ? BoardText.Group_None : VisibleText.Of(name))</strong>
+            <span class="badge group-count" title="@TextFormat.Plural(Section.Members.Count, BoardText.Group_Count_HintOne, BoardText.Group_Count_HintOther)">@Section.Members.Count</span>
+        }
+    </span>
+
+    <span>
+        <Toggle Value="fetch.On" Mixed="fetch.Mixed" Disabled="empty" Title="@BoardText.Group_AutoFetch_Hint"
+                OnChange="v => GuardAsync(() => Board.SetAutoFetchAsync(Section.Members, v, default))" />
+    </span>
+    <span>
+        <Toggle Value="pull.On" Mixed="pull.Mixed" Disabled="empty" Title="@BoardText.Group_AutoPull_Hint"
+                OnChange="v => GuardAsync(() => Board.SetAutoPullAsync(Section.Members, v, default))" />
+    </span>
+
+    <span class="actions" @onclick:stopPropagation>
+        <button class="btn small" title="@BoardText.Group_Fetch_Hint" disabled="@empty" @onclick="() => GuardAsync(() => Board.FetchManyAsync(Section.Members, default))">@Icons.Fetch</button>
+        <button class="btn small" title="@BoardText.Group_Update_Hint" disabled="@empty" @onclick="OnUpdate">@Icons.Pull @BoardText.Group_Update</button>
+        <button class="btn small ghost" title="@(name is null ? BoardText.Group_TakeOut_Hint : BoardText.Group_Assign_Hint)" @onclick="OnAssign">@Icons.Plus</button>
+        @if (name is not null)
+        {
+            <button class="btn small ghost" title="@BoardText.Group_Rename" @onclick="() => _renaming = true">@Icons.Rename</button>
+            <button class="btn small ghost danger-hover" title="@BoardText.Group_Remove_Hint" @onclick="() => GuardAsync(() => Board.RemoveGroupAsync(name, default))">@Icons.Trash</button>
+        }
+    </span>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public BoardSection Section { get; set; } = null!;
+
+    /// <summary>What a drop on this header names: the group's place in the list, or "none".</summary>
+    [Parameter, EditorRequired] public string Drop { get; set; } = "";
+
+    /// <summary>Folds or opens it.</summary>
+    [Parameter] public EventCallback OnToggle { get; set; }
+
+    /// <summary>The grip was pressed: the shell drags the group (dom.js dragToDrop).</summary>
+    [Parameter] public EventCallback<PointerEventArgs> OnGripDown { get; set; }
+
+    /// <summary>"Update all" of this section: the shell shows the results.</summary>
+    [Parameter] public EventCallback OnUpdate { get; set; }
+
+    /// <summary>The dialog that puts repositories into this group (or, for the repositories in none, takes them out).</summary>
+    [Parameter] public EventCallback OnAssign { get; set; }
+
+    private bool _renaming;
+
+    private async Task<string?> RenameAsync(string name)
+    {
+        var problem = await Board.RenameGroupAsync(Section.Group!.Name, name, default);
+        _renaming = problem is not null;
+        return problem;
+    }
+}

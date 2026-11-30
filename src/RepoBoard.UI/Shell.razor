@@ -1,8 +1,9 @@
 @* The one page (decision of the user: everything on one page): toolbar, filter chips, the table of all repositories, the activity log. *@
 @inherits BoardComponent
-@implements IDisposable
+@implements IAsyncDisposable
 @inject TimeProvider Time
 @inject BoardNavigation Navigation
+@inject Microsoft.JSInterop.IJSRuntime JS
 
 <div class="app">
     <header class="topbar">
@@ -40,6 +41,8 @@
         </label>
         <button class="btn icon-only" title="@BoardText.Refresh_Hint" @onclick="() => GuardAsync(() => Board.RefreshAllAsync(default))">@Icons.Refresh</button>
         <button class="btn" title="@BoardText.FetchAll_Hint" @onclick="FetchAll">@Icons.Fetch @BoardText.FetchAll</button>
+        <button class="btn" title="@BoardText.UpdateAll_Hint" disabled="@(Board.Repos.Count == 0)"
+                @onclick="() => _update = new(BoardText.UpdateAll_Title, Board.Repos)">@Icons.Pull @BoardText.UpdateAll</button>
         <button class="btn" title="@BoardText.Scan_Hint" @onclick="Scan">@BoardText.Scan</button>
         <button class="btn primary" title="@BoardText.Add_Hint" @onclick="Add">@Icons.Plus @BoardText.Add</button>
         <SettingsMenu Settings="Board.Settings" Paused="Board.AutoSyncPaused" OnCleanUpBranches="() => _branchCleanup = true" />
@@ -59,9 +62,9 @@
         }
         else
         {
-            var visible = BoardFilter.Visible(Board.Repos, _filter, _search).ToList();
+            var sections = Sections();
             var now = Time.GetUtcNow();
-            <div class="table">
+            <div class="table @(Board.Groups.Count > 0 ? "grouped" : "")" @ref="_table">
                 <div class="row head">
                     <span></span>
                     <span>@BoardText.Col_Repository</span>
@@ -73,27 +76,50 @@
                     <span title="@BoardText.Col_AutoPull_Hint">@BoardText.Col_AutoPull</span>
                     <span></span>
                 </div>
-                @foreach (var repo in visible)
+                @foreach (var section in sections)
                 {
-                    var groupOpen = _worktreesOpen.Contains(repo);
-                    <RepoRow @key="repo" Repo="repo" Now="now" Expanded="_expanded.Contains(repo)" OnToggle="() => Toggle(repo)"
-                             ScrollRequest="repo == _scrollTo ? _scrollRequest : 0"
-                             WorktreesOpen="groupOpen" OnToggleWorktrees="() => ToggleWorktrees(repo)" />
-                    @foreach (var worktree in BoardFilter.VisibleWorktrees(repo, groupOpen, _filter, _search))
+                    @if (section.HasHeader)
                     {
-                        <RepoRow @key="worktree" Repo="worktree" Now="now" Expanded="_expanded.Contains(worktree)" OnToggle="() => Toggle(worktree)"
-                                 OnRemoveWorktree="() => _worktreeDialog = new(repo, worktree)" />
+                        var group = section.Group?.Name;
+                        <GroupHeader @key="@("h:" + section.Key)" Section="section" Drop="@DropOf(group)"
+                                     OnToggle="() => ToggleSectionAsync(section)"
+                                     OnGripDown="e => DragGroupAsync(group!, e)"
+                                     OnUpdate="() => _update = new(UpdateTitle(group), section.Members)"
+                                     OnAssign="() => _assign = new(group)" />
                     }
-                    @if (groupOpen && repo.Worktrees.Count > 0)
+                    @foreach (var repo in section.Shown)
                     {
-                        <div @key="(repo, 1)" class="worktree-foot">
-                            <button class="btn small" title="@BoardText.Worktrees_CleanUp_Hint" @onclick="() => _worktreeDialog = new(repo, null)">@BoardText.Worktrees_CleanUp</button>
-                        </div>
+                        var worktreesOpen = _worktreesOpen.Contains(repo);
+                        <RepoRow @key="repo" Repo="repo" Now="now" Expanded="_expanded.Contains(repo)" OnToggle="() => Toggle(repo)"
+                                 ScrollRequest="repo == _scrollTo ? _scrollRequest : 0"
+                                 WorktreesOpen="worktreesOpen" OnToggleWorktrees="() => ToggleWorktrees(repo)"
+                                 Draggable="Board.Groups.Count > 0" OnDragStart="e => DragRepoAsync(repo, e)" />
+                        @foreach (var worktree in BoardFilter.VisibleWorktrees(repo, worktreesOpen, _filter, _search))
+                        {
+                            <RepoRow @key="worktree" Repo="worktree" Now="now" Expanded="_expanded.Contains(worktree)" OnToggle="() => Toggle(worktree)"
+                                     OnRemoveWorktree="() => _worktreeDialog = new(repo, worktree)" />
+                        }
+                        @if (worktreesOpen && repo.Worktrees.Count > 0)
+                        {
+                            <div @key="(repo, 1)" class="worktree-foot">
+                                <button class="btn small" title="@BoardText.Worktrees_CleanUp_Hint" @onclick="() => _worktreeDialog = new(repo, null)">@BoardText.Worktrees_CleanUp</button>
+                            </div>
+                        }
                     }
                 }
-                @if (visible.Count == 0)
+                @if (sections.All(s => s.Shown.Count == 0) && BoardFilter.IsNarrowed(_filter, _search))
                 {
                     <div class="no-match">@BoardText.NoMatch</div>
+                }
+            </div>
+            <div class="board-foot">
+                @if (_addingGroup)
+                {
+                    <GroupNameInput Label="@BoardText.Group_New" OnSave="AddGroupAsync" OnCancel="() => _addingGroup = false" />
+                }
+                else
+                {
+                    <button class="btn small ghost" title="@BoardText.Group_New_Hint" @onclick="() => _addingGroup = true">@Icons.Plus @BoardText.Group_New</button>
                 }
             </div>
         }
@@ -124,6 +150,16 @@
     <ScanDialog @key="scan" Root="@scan.Root" Selection="scan.Selection" OnClose="() => _scan = null" />
 }
 
+@if (_update is { } update)
+{
+    <UpdateAllDialog @key="update" Title="@update.Title" Repos="update.Repos" OnClose="() => _update = null" />
+}
+
+@if (_assign is { } assign)
+{
+    <GroupAssignDialog @key="assign" Group="@assign.Group" OnClose="() => _assign = null" />
+}
+
 @code {
     private readonly HashSet<RepoState> _expanded = [];
     private readonly HashSet<RepoState> _worktreesOpen = [];
@@ -138,6 +174,29 @@
 
     /// <summary>The open question: clean up a repository's worktrees, or remove one.</summary>
     private sealed record WorktreeDialogRequest(RepoState Repo, RepoState? Worktree);
+
+    /// <summary>"Update all" of the board or a section (WP-11): its title and the repositories, taken when clicked.</summary>
+    private sealed record UpdateRequest(string Title, IReadOnlyList<RepoState> Repos);
+
+    /// <summary>Putting repositories into a group – or, with null, taking them out of theirs (WP-11).</summary>
+    private sealed record AssignRequest(string? Group);
+
+    private UpdateRequest? _update;
+    private AssignRequest? _assign;
+    private bool _addingGroup;
+
+    /// <summary>The repositories in no group are open; for this run only – a group's state is kept in the configuration.</summary>
+    private bool _ungroupedOpen = true;
+
+    private ElementReference _table;
+    private DomModule? _dom;
+
+    private DomModule Dom => _dom ??= new(JS);
+
+    /// <summary>What a drop on a section's header names (dom.js reads data-drop): "g:" and the group's name, or "none".</summary>
+    private const string NoGroup = "none";
+
+    private static string DropOf(string? group) => group is null ? NoGroup : "g:" + group;
     private BoardFilterKind _filter = BoardFilterKind.All;
     private string _search = "";
     private int _renderQueued;
@@ -175,6 +234,16 @@
 
         _filter = BoardFilterKind.All;
         _search = "";
+        // A folded group would hide the row (WP-11).
+        if (repo.Entry.Group is { } group && Board.Groups.Any(g => g.Collapsed && RepoGroup.Names.Equals(g.Name, group)))
+        {
+            await Board.SetGroupCollapsedAsync(group, false, default);
+        }
+        else if (repo.Entry.Group is null)
+        {
+            _ungroupedOpen = true;
+        }
+
         _scrollTo = repo;
         _scrollRequest++;
         StateHasChanged();
@@ -214,22 +283,87 @@
     }
 
     /// <summary>
-    /// An opened worktree row that is no longer shown – its group closed, the filter or search changed, the worktree removed –
-    /// is closed too: hidden, it would read branches and history with every status (review WP-04).
+    /// An opened row that is no longer shown – its repository's worktrees or its group folded (WP-11), the filter or search
+    /// changed, the worktree removed – is closed too: hidden, it would read branches and history with every status (review
+    /// WP-04).
     /// </summary>
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        var shown = BoardFilter.ShownWorktrees(Board.Repos, _worktreesOpen.Contains, _filter, _search).ToHashSet();
-        var hidden = _expanded.Where(r => r.IsWorktree && !shown.Contains(r)).ToList();
+        var repos = Sections().SelectMany(s => s.Shown).ToList();
+        var shown = repos.Concat(repos.SelectMany(r => BoardFilter.VisibleWorktrees(r, _worktreesOpen.Contains(r), _filter, _search))).ToHashSet();
+        var hidden = _expanded.Where(r => !shown.Contains(r)).ToList();
         return hidden.Count == 0 ? Task.CompletedTask : GuardAsync(async () =>
         {
-            foreach (var worktree in hidden)
+            foreach (var row in hidden)
             {
-                _expanded.Remove(worktree);
-                await Board.SetWantsDetailsAsync(worktree, false, default);
+                _expanded.Remove(row);
+                await Board.SetWantsDetailsAsync(row, false, default);
             }
         });
     }
+
+    private IReadOnlyList<BoardSection> Sections() => BoardSections.Of(Board.Repos, Board.Groups, _filter, _search, _ungroupedOpen);
+
+    private Task ToggleSectionAsync(BoardSection section) => GuardAsync(async () =>
+    {
+        if (section.Group is { } group)
+        {
+            await Board.SetGroupCollapsedAsync(group.Name, section.Open, default);
+        }
+        else
+        {
+            _ungroupedOpen = !_ungroupedOpen;
+        }
+    });
+
+    private static string UpdateTitle(string? group) =>
+        group is null ? BoardText.UpdateAll_NoneTitle : TextFormat.Format(BoardText.UpdateAll_GroupTitle, VisibleText.Of(group));
+
+    private async Task<string?> AddGroupAsync(string name)
+    {
+        var problem = await Board.AddGroupAsync(name, default);
+        _addingGroup = problem is not null;
+        return problem;
+    }
+
+    /// <summary>A group dragged by its grip onto another's header takes that one's place (dom.js dragToDrop, from FerretSharp).</summary>
+    private Task DragGroupAsync(string group, PointerEventArgs e) => GuardAsync(async () =>
+    {
+        if (e.Button != 0)
+        {
+            return;
+        }
+
+        var drop = await Dom.InvokeAsync<string?>("dragToDrop", _table, e.PointerId, ".group-head[data-drop]", "drop-line");
+        if (drop is null)
+        {
+            return;
+        }
+
+        var index = BoardSections.MoveIndex(Board.Groups, group, drop == NoGroup ? null : drop[2..]);
+        if (index >= 0)
+        {
+            await Board.MoveGroupAsync(group, index, default);
+        }
+    });
+
+    /// <summary>
+    /// A repository's row dragged onto a header goes into that group – onto the header of the repositories in none, out of
+    /// its group. Only once the pointer moved: a click opens the row as before (dom.js dragAfter).
+    /// </summary>
+    private Task DragRepoAsync(RepoState repo, PointerEventArgs e) => GuardAsync(async () =>
+    {
+        if (e.Button != 0)
+        {
+            return;
+        }
+
+        var drop = await Dom.InvokeAsync<string?>("dragAfter", _table, e.PointerId, e.ClientX, e.ClientY, ".group-head[data-drop]", "drop-into");
+        if (drop is not null)
+        {
+            await Board.SetGroupAsync(repo, drop == NoGroup ? null : drop[2..], default);
+        }
+    });
 
     private Task FetchAll() => GuardAsync(() => Board.FetchAllAsync(default));
 
@@ -258,10 +392,14 @@
         _scan = new ScanRequest(folder, new ScanSelection(found));
     });
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         Board.Changed -= OnBoardChanged;
         Navigation.Requested -= OnNavigationRequested;
         _clock?.Dispose();
+        if (_dom is not null)
+        {
+            await _dom.DisposeAsync();
+        }
     }
 }

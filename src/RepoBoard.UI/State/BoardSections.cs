@@ -1,0 +1,80 @@
+using RepoBoard.Core.Board;
+using RepoBoard.Core.Repos;
+
+namespace RepoBoard.UI.State;
+
+/// <summary>
+/// One part of the table (WP-11): a group under its header, or the repositories in none. Without groups the board is one
+/// section without a header, as before.
+/// </summary>
+/// <param name="Group">Null for the repositories in no group.</param>
+/// <param name="Members">Every repository in it, whatever the filter shows: what its header's actions work on.</param>
+/// <param name="Shown">The rows the table shows under the header.</param>
+/// <param name="Open">Not collapsed: every member the filter finds shows.</param>
+/// <param name="HasHeader">Groups exist: every section has its header, also the one of the repositories in none.</param>
+public sealed record BoardSection(RepoGroup? Group, IReadOnlyList<RepoState> Members, IReadOnlyList<RepoState> Shown, bool Open, bool HasHeader)
+{
+    /// <summary>Identifies the section across renders (a group's name, or none).</summary>
+    public string Key => Group?.Name ?? "";
+}
+
+/// <summary>How the board falls into sections, and what a drop on a section's header does.</summary>
+public static class BoardSections
+{
+    /// <summary>
+    /// The sections in the board's order: the groups as the user ordered them, then the repositories in none. A collapsed
+    /// section shows only what a chip or the search narrows to (as a closed worktree group, WP-04); a section the chip or
+    /// search leaves empty is not shown. An empty group shows while nothing narrows – it is where a repository can be
+    /// dropped; so does the header of the repositories in none, where one is dropped to take it out of its group.
+    /// </summary>
+    public static IReadOnlyList<BoardSection> Of(IReadOnlyList<RepoState> repos, IReadOnlyList<RepoGroup> groups, BoardFilterKind kind, string search,
+        bool ungroupedOpen)
+    {
+        if (groups.Count == 0)
+        {
+            return [new BoardSection(null, repos, [.. BoardFilter.Visible(repos, kind, search)], true, false)];
+        }
+
+        var narrowed = BoardFilter.IsNarrowed(kind, search);
+        var sections = new List<BoardSection>();
+        foreach (var group in groups)
+        {
+            Add(group, [.. repos.Where(r => RepoGroup.Names.Equals(r.Entry.Group, group.Name))], !group.Collapsed);
+        }
+
+        // A group not in the list cannot happen after the configuration is read; if it did, the repository shows here.
+        Add(null, [.. repos.Where(r => r.Entry.Group is null || !groups.Any(g => RepoGroup.Names.Equals(g.Name, r.Entry.Group)))], ungroupedOpen);
+        return sections;
+
+        void Add(RepoGroup? group, IReadOnlyList<RepoState> members, bool open)
+        {
+            IReadOnlyList<RepoState> shown = open || narrowed ? [.. BoardFilter.Visible(members, kind, search)] : [];
+            if (!narrowed || shown.Count > 0)
+            {
+                sections.Add(new BoardSection(group, members, shown, open, true));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Where a group dragged onto <paramref name="target"/>'s header goes: to its place – before it when dragged up, after it
+    /// when dragged down. Onto the repositories in none (null): to the end. -1 if <paramref name="dragged"/> is unknown.
+    /// </summary>
+    public static int MoveIndex(IReadOnlyList<RepoGroup> groups, string dragged, string? target)
+    {
+        if (!groups.Any(g => RepoGroup.Names.Equals(g.Name, dragged)))
+        {
+            return -1;
+        }
+
+        var index = target is null ? -1 : groups.ToList().FindIndex(g => RepoGroup.Names.Equals(g.Name, target));
+        return index < 0 ? groups.Count - 1 : index;
+    }
+
+    /// <summary>The auto-sync switch of a header: on when every member's is, mixed when some are.</summary>
+    public static (bool On, bool Mixed) Switch(IReadOnlyList<RepoState> members, Func<RepoEntry, bool> of)
+    {
+        var on = members.Count(r => of(r.Entry));
+        return (members.Count > 0 && on == members.Count, on > 0 && on < members.Count);
+    }
+}

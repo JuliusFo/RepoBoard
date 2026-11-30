@@ -1,0 +1,89 @@
+// Small DOM helpers Blazor cannot do on its own. Dragging taken from FerretSharp (dom.js, WP-50/WP-66 there): pointer
+// events, not HTML5 drag and drop – the WebView sits in a composition control, which passes no OLE drag on.
+
+/**
+ * Drags something onto a drop target while the pointer is down (a group's header, WP-11): the target under the pointer –
+ * the closest element matching the selector – gets hoverClass, root gets 'dragging'. Resolves with the target's data-drop
+ * when the pointer is released over one, else null.
+ */
+export function dragToDrop(root, pointerId, selector, hoverClass) {
+  return new Promise(resolve => {
+    let over = null;
+    const move = e => {
+      const target = document.elementFromPoint(e.clientX, e.clientY)?.closest(selector) ?? null;
+      if (target !== over) {
+        over?.classList.remove(hoverClass);
+        target?.classList.add(hoverClass);
+        over = target;
+      }
+    };
+    let done = false;
+    const onMove = e => ((e.buttons & 1) === 0 ? end(e) : move(e)); // the button came up unseen: no drop
+    const end = e => {
+      if (done) return;
+      done = true;
+      root.removeEventListener('pointermove', onMove);
+      root.removeEventListener('pointerup', end);
+      root.removeEventListener('pointercancel', end);
+      root.removeEventListener('lostpointercapture', end);
+      root.classList.remove('dragging');
+      over?.classList.remove(hoverClass);
+      if (root.hasPointerCapture(pointerId)) root.releasePointerCapture(pointerId);
+      resolve(e.type === 'pointerup' && over ? over.dataset.drop ?? null : null);
+    };
+    try {
+      root.setPointerCapture(pointerId);
+    } catch {
+      // released before the capture: nothing to drag
+    }
+    // A button released while the call came here leaves no capture (and no exception): a later click elsewhere must not
+    // drop there (FerretSharp, review of WP-50).
+    if (!root.hasPointerCapture(pointerId)) {
+      resolve(null);
+      return;
+    }
+    root.classList.add('dragging');
+    root.addEventListener('pointermove', onMove);
+    root.addEventListener('pointerup', end);
+    root.addEventListener('pointercancel', end);
+    root.addEventListener('lostpointercapture', end); // the table went away, or the capture ended otherwise
+  });
+}
+
+/**
+ * Like dragToDrop, but only once the pointer moved `threshold` pixels with the button down: a repository's row also takes
+ * clicks. Released before: resolves null without capturing, so the click goes to the row as usual.
+ */
+export function dragAfter(root, pointerId, startX, startY, selector, hoverClass, threshold = 5) {
+  return movedAway(pointerId, startX, startY, threshold).then(moved => (moved ? dragToDrop(root, pointerId, selector, hoverClass) : null));
+}
+
+/** Resolves true once the pointer moved `threshold` pixels with the button down, false when it was released before. */
+function movedAway(pointerId, startX, startY, threshold) {
+  return new Promise(resolve => {
+    const stop = () => {
+      document.removeEventListener('pointermove', wait, true);
+      document.removeEventListener('pointerup', release, true);
+      document.removeEventListener('pointercancel', release, true);
+    };
+    const release = e => {
+      if (e.pointerId !== pointerId) return;
+      stop();
+      resolve(false);
+    };
+    const wait = e => {
+      if (e.pointerId !== pointerId) return;
+      if ((e.buttons & 1) === 0) {
+        release(e);
+        return;
+      }
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) < threshold) return;
+      stop();
+      window.getSelection()?.removeAllRanges();
+      resolve(true);
+    };
+    document.addEventListener('pointermove', wait, true);
+    document.addEventListener('pointerup', release, true);
+    document.addEventListener('pointercancel', release, true);
+  });
+}

@@ -1,0 +1,70 @@
+@* Puts repositories into a group – or, for the repositories in none, takes them out of theirs (WP-11): every repository not
+   in it, under the group it is in now; the ticked ones move. One group per repository: moving takes it out of the other. *@
+@inherits BoardComponent
+
+<ModalFrame Label="@Title" OnCancel="OnClose">
+    <header>
+        <span>@Title</span>
+        <button class="btn icon-only ghost" title="@BoardText.Dialog_Close" @onclick="OnClose">@Icons.Close</button>
+    </header>
+    <div class="dialog-body">
+        <p class="muted">@(Group is null ? BoardText.Group_TakeOut_Explain : BoardText.Group_Assign_Explain)</p>
+        @if (_selection.Items.Count == 0)
+        {
+            <p>@BoardText.Group_Assign_Nothing</p>
+        }
+        <div class="pick-list">
+            @foreach (var from in _selection.Items.GroupBy(r => r.Entry.Group))
+            {
+                <div class="pick-group" @key="@("g:" + from.Key)">@(from.Key is { } other ? VisibleText.Of(other) : BoardText.Group_None)</div>
+                @foreach (var repo in from)
+                {
+                    <label class="pick-item" @key="repo">
+                        <input type="checkbox" checked="@_selection.IsSelected(repo)" @onchange="() => _selection.Toggle(repo)" />
+                        <span class="pick-text">
+                            <strong>@VisibleText.Of(repo.Name)</strong>
+                            <small class="muted">@VisibleText.Of(repo.Path)</small>
+                        </span>
+                    </label>
+                }
+            }
+        </div>
+    </div>
+    <footer>
+        <span class="spacer"></span>
+        <button class="btn ghost" @onclick="OnClose">@BoardText.Dialog_Cancel</button>
+        <button class="btn primary" disabled="@(_selection.Selected.Count == 0)" @onclick="MoveAsync">
+            @(Group is null
+                ? TextFormat.Plural(_selection.Selected.Count, BoardText.Group_TakeOutOne, BoardText.Group_TakeOutOther)
+                : TextFormat.Plural(_selection.Selected.Count, BoardText.Group_AssignOne, BoardText.Group_AssignOther, VisibleText.Of(Group)))
+        </button>
+    </footer>
+</ModalFrame>
+
+@code {
+    /// <summary>The group to put repositories into; null to take them out of theirs.</summary>
+    [Parameter] public string? Group { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private PickSelection<RepoState> _selection = new([], _ => false);
+
+    private string Title => Group is { } group ? TextFormat.Format(BoardText.Group_Assign_Title, VisibleText.Of(group)) : BoardText.Group_TakeOut_Title;
+
+    /// <summary>Every repository not in the group, by the board's order of groups (the ones in none last), each by name.</summary>
+    protected override void OnInitialized()
+    {
+        var order = Board.Groups.Select(g => g.Name).ToList();
+        _selection = new PickSelection<RepoState>(
+            [.. Board.Repos
+                .Where(r => Group is null ? r.Entry.Group is not null : !RepoGroup.Names.Equals(r.Entry.Group, Group))
+                .OrderBy(r => r.Entry.Group is { } g ? order.FindIndex(n => RepoGroup.Names.Equals(n, g)) : int.MaxValue)],
+            _ => false);
+    }
+
+    private Task MoveAsync() => GuardAsync(async () =>
+    {
+        await Board.SetGroupAsync(_selection.Selected, Group, default);
+        await OnClose.InvokeAsync();
+    });
+}
