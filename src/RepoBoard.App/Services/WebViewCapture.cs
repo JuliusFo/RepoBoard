@@ -183,6 +183,15 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger) : IDisposable
             _restartSoon.Tick += (_, _) =>
             {
                 _restartSoon.Stop();
+                if (!control.IsVisible)
+                {
+                    // Hidden in the notification area (RepoBoard's usual state, unlike FerretSharp): showing the window
+                    // restarts anyway (MainWindow), a restart now would only be done twice (code review ADR 0019, #3).
+                    logger.LogInformation("Restarting the WebView's capture ({Reason}) left to the next show: the window is hidden",
+                        _restartSoonReason);
+                    return;
+                }
+
                 Restart(_restartSoonReason);
             };
             _rebuild = new DispatcherTimer(DispatcherPriority.Normal, control.Dispatcher) { Interval = RebuildStep };
@@ -213,7 +222,8 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger) : IDisposable
 
     /// <summary>
     /// After waking up or a session switch: a few seconds later, when the graphics output is back (from any thread). Several
-    /// in a row (connected, then unlocked) give one restart, with the last reason.
+    /// in a row (connected, then unlocked) give one restart, with the last reason. Left out while the window is hidden: its
+    /// next show restarts.
     /// </summary>
     public void RestartSoon(string reason)
     {
