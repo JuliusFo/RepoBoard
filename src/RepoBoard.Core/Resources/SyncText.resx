@@ -639,4 +639,11 @@
     <value>a local change is in the way ({0}) – commit or stash it first</value>
     <comment>{0} = path of the changed file</comment>
   </data>
+  <data name="Update_UpstreamGone" xml:space="preserve">
+    <value>its upstream {0} no longer exists on the remote</value>
+    <comment>{0} = upstream branch</comment>
+  </data>
+  <data name="Update_Closing" xml:space="preserve">
+    <value>RepoBoard is closing</value>
+  </data>
 </root>

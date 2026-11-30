@@ -65,10 +65,14 @@ public sealed class UpdateAllTests : IDisposable
     [InlineData("ignored")]
     [InlineData("changed")]
     [InlineData("untracked")]
+    [InlineData("case")]
+    [InlineData("upstream gone")]
+    [InlineData("closing")]
     public async Task What_a_pull_must_not_do_is_skipped_with_the_reason(string state)
     {
+        Assert.SkipWhen(state == "case" && !OperatingSystem.IsWindows(), "Only Windows file systems ignore the case.");
         var repo = await AddMineAsync();
-        TheyPush(state == "ignored" ? ".env" : "b.txt");
+        TheyPush(state switch { "ignored" => ".env", "case" => "README.md", _ => "b.txt" });
         string expected;
         switch (state)
         {
@@ -94,6 +98,23 @@ public sealed class UpdateAllTests : IDisposable
                 File.WriteAllText(Path.Combine(_git.Mine, "b.txt"), "mine, new");
                 expected = TextFormat.Format(SyncText.Update_LocalChange, "b.txt");
                 break;
+            // Code review WP-11, K2 (reproduced): git refuses – the file system takes readme.md for README.md.
+            case "case":
+                File.WriteAllText(Path.Combine(_git.Mine, "readme.md"), "mine, new");
+                expected = TextFormat.Format(SyncText.Update_LocalChange, "readme.md");
+                break;
+            // Code review WP-11, M1: a branch whose remote branch was deleted after its pull request is not "up to date".
+            case "upstream gone":
+                GitSandbox.Git(_git.Mine, "switch", "-c", "feature");
+                GitSandbox.Git(_git.Mine, "push", "-u", "origin", "feature");
+                GitSandbox.Git(_git.Theirs, "push", "origin", "--delete", "feature");
+                expected = TextFormat.Format(SyncText.Update_UpstreamGone, "origin/feature");
+                break;
+            // Code review WP-11, M2: RepoBoard ending starts nothing more – the exit waits only for what runs.
+            case "closing":
+                _board.BeginClosing();
+                expected = SyncText.Update_Closing;
+                break;
             default:
                 // Review 0.5.0, A4: git overwrites an ignored file without a word.
                 File.AppendAllText(Path.Combine(_git.Mine, ".git", "info", "exclude"), ".env\n");
@@ -115,6 +136,11 @@ public sealed class UpdateAllTests : IDisposable
         {
             Assert.Equal("mine", File.ReadAllText(Path.Combine(_git.Mine, state == "ignored" ? ".env" : "b.txt")));
         }
+
+        if (state == "closing")
+        {
+            Assert.Equal(head, GitSandbox.Git(_git.Mine, "rev-parse", "origin/main")); // not even fetched
+        }
     }
 
     /// <summary>A local change elsewhere does not keep the update out, and it stays (as with a pull; CLAUDE.md §2).</summary>
@@ -131,5 +157,52 @@ public sealed class UpdateAllTests : IDisposable
         Assert.Equal("mine, not committed", File.ReadAllText(Path.Combine(_git.Mine, "a.txt")));
         Assert.True(File.Exists(Path.Combine(_git.Mine, "b.txt")));
         Assert.Null(repo.Error);
+    }
+
+    /// <summary>
+    /// Code review WP-11, M1 (review 0.4.0, A18): a clone of an empty repository, once a colleague pushed the first commit, is
+    /// behind – not "up to date".
+    /// </summary>
+    [Fact]
+    public async Task A_clone_of_an_empty_repository_gets_the_first_commit()
+    {
+        var remote = Path.Combine(_git.Root, "empty.git");
+        GitSandbox.Git(_git.Root, "init", "--bare", "-b", "main", remote);
+        GitSandbox.Git(_git.Root, "clone", remote, Path.Combine(_git.Root, "empty-mine"));
+        GitSandbox.Git(_git.Root, "clone", remote, Path.Combine(_git.Root, "empty-theirs"));
+        GitSandbox.Commit(Path.Combine(_git.Root, "empty-theirs"), "first.txt", "first");
+        GitSandbox.Git(Path.Combine(_git.Root, "empty-theirs"), "push", "-u", "origin", "main");
+        await _board.AddAsync([Path.Combine(_git.Root, "empty-mine")], Ct);
+
+        var result = Assert.Single(await _board.UpdateManyAsync(_board.Repos, Ct));
+
+        Assert.Equal(UpdateOutcome.Updated, result.Outcome);
+        Assert.True(File.Exists(Path.Combine(_git.Root, "empty-mine", "first.txt")));
+    }
+
+    /// <summary>
+    /// Code review WP-11, K9: worktrees are not updated (decision of the user, 2026-11-30), a missing folder is left alone, a
+    /// fetch that fails is a failure with git's message – also in the row.
+    /// </summary>
+    [Fact]
+    public async Task Worktrees_stay_out_a_missing_folder_is_skipped_and_a_failed_fetch_fails()
+    {
+        var mine = await AddMineAsync();
+        GitSandbox.Git(_git.Mine, "worktree", "add", "-b", "wt", Path.Combine(_git.Root, "wt"));
+        GitSandbox.Git(_git.Mine, "remote", "set-url", "origin", Path.Combine(_git.Root, "gone.git"));
+        GitSandbox.Git(_git.Root, "clone", _git.Remote, Path.Combine(_git.Root, "later-gone"));
+        await _board.AddAsync([Path.Combine(_git.Root, "later-gone")], Ct);
+        var gone = _board.Repos.Single(r => r.Name == "later-gone");
+        Directory.Move(Path.Combine(_git.Root, "later-gone", ".git"), Path.Combine(_git.Root, "later-gone", "git-moved"));
+        await _board.RefreshAllAsync(Ct);
+        var worktree = Assert.Single(mine.Worktrees);
+
+        var results = await _board.UpdateManyAsync([mine, worktree, gone], Ct);
+
+        Assert.Equal([mine, gone], results.Select(r => r.Repo));
+        Assert.Equal(UpdateOutcome.Failed, results[0].Outcome);
+        Assert.NotNull(mine.Error);
+        Assert.Equal(mine.Error, results[0].Text);
+        Assert.Equal((UpdateOutcome.Skipped, SyncText.Update_Missing), (results[1].Outcome, results[1].Text));
     }
 }

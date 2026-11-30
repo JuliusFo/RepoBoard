@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using RepoBoard.Core.Git;
+using RepoBoard.Core.IO;
 using RepoBoard.Core.Repos;
 using RepoBoard.Core.Resources;
 using RepoBoard.Core.Sync;
@@ -227,84 +228,110 @@ public sealed partial class BoardService
             return new(repo, UpdateOutcome.Skipped, SyncText.Update_Missing);
         }
 
-        var before = repo.Status?.Head;
         UpdateResult? outcome = null;
-        var succeeded = await RunAsync(repo, SyncText.Op_Update, network: true, async c =>
+        bool succeeded;
+        await repo.Gate.WaitAsync(ct);
+        try
         {
-            var (status, read) = await git.StatusAsync(repo.Path, c);
-            if (status is null)
+            // Decided before a network slot is taken (code review WP-11, K3): RepoBoard ending starts nothing more – the exit
+            // waits only for what runs (review 0.5.0, A5; code review WP-11, M2) –, and without a branch or upstream there is
+            // nothing to fetch for.
+            var (first, _) = _closing ? (null, null!) : await git.StatusAsync(repo.Path, ct);
+            var early = _closing ? SyncText.Update_Closing
+                : first is { IsDetached: true } ? SyncText.Blocker_Detached
+                : first is { HasUpstream: false } ? SyncText.Blocker_NoUpstream
+                : null;
+            if (early is not null)
             {
-                return read;
+                Log(repo.Name, TextFormat.Format(SyncText.Update_Skipped, early), ActivityKind.Skipped, path: repo.Path);
+                return new(repo, UpdateOutcome.Skipped, early);
             }
 
-            // Without a branch or upstream there is nothing to fetch for: no network for it.
-            var early = status.IsDetached ? SyncText.Blocker_Detached : !status.HasUpstream ? SyncText.Blocker_NoUpstream : null;
-            var remote = early is null ? await git.UpstreamRemoteAsync(repo.Path, c) : null;
-            if (early is not null || remote is null)
+            succeeded = await RunLockedAsync(repo, SyncText.Op_Update, network: true, async c =>
             {
-                outcome = new(repo, UpdateOutcome.Skipped, early ?? SyncText.Blocker_NoUpstream);
-                return Ok;
-            }
+                if (await git.UpstreamRemoteAsync(repo.Path, c) is not { } remote)
+                {
+                    outcome = new(repo, UpdateOutcome.Skipped, SyncText.Blocker_NoUpstream);
+                    return Ok;
+                }
 
-            var fetched = await git.FetchRemoteAsync(repo.Path, remote, GitCallMode.Interactive, c);
-            if (!fetched.Success)
+                var fetched = await git.FetchRemoteAsync(repo.Path, remote, GitCallMode.Interactive, c);
+                if (!fetched.Success)
+                {
+                    return fetched;
+                }
+
+                // As the board reads it: a clone of an empty repository counts what the first push brought (review 0.4.0, A18).
+                var (status, read) = await ReadStatusAsync(repo.Path, c);
+                if (status is null)
+                {
+                    return read;
+                }
+
+                // Deleted on the remote after its pull request: nothing to update from – not "up to date" (code review WP-11, M1).
+                if (status.UpstreamGone)
+                {
+                    outcome = new(repo, UpdateOutcome.Skipped, TextFormat.Format(SyncText.Update_UpstreamGone, status.Upstream));
+                    return Ok;
+                }
+
+                if (status.Behind == 0)
+                {
+                    outcome = new(repo, UpdateOutcome.UpToDate, SyncText.AlreadyUpToDate);
+                    return Ok;
+                }
+
+                // The operation as it is now, not as the last status read it: another session may have started a rebase.
+                var running = repo.GitDir is { } dir ? OperationInfo.Read(dir)?.Kind : repo.Operation;
+                var blocker = _closing ? SyncText.Update_Closing : PullCheck.Blocker(status, running);
+                string? upstream = null;
+                if (blocker is null)
+                {
+                    (upstream, var blocked) = await CheckFastForwardAsync(repo, c);
+                    blocker = blocked?.Message;
+                }
+
+                // A local change in the way: git would refuse anyway, and the change stays – said as a reason, not as a
+                // failure (decision of the user, 2026-11-30). A change elsewhere does not keep the update out.
+                if (blocker is null && await git.PathsToAsync(repo.Path, upstream!, c) is { } incoming
+                    && PullCheck.LocalChangeInTheWay(status, incoming, Paths.Comparison) is { } changed)
+                {
+                    blocker = TextFormat.Format(SyncText.Update_LocalChange, changed);
+                }
+
+                if (blocker is not null)
+                {
+                    outcome = new(repo, UpdateOutcome.Skipped, blocker);
+                    return Ok;
+                }
+
+                // HEAD as it was right before, read inside the gate: an auto-pull in between is not counted (code review WP-11, K1).
+                var before = status.Head;
+                // Once started, only git's own time limit ends it (review 0.5.0, A5).
+                var result = await git.FastForwardAsync(repo.Path, upstream!, GitCallMode.Interactive, CancellationToken.None);
+                if (result.Success)
+                {
+                    var pulled = await PulledTextAsync(repo.Path, before, CancellationToken.None);
+                    outcome = new(repo, pulled.Kind == ActivityKind.Pulled ? UpdateOutcome.Updated : UpdateOutcome.UpToDate, pulled.Text);
+                }
+
+                return result;
+            }, () => outcome switch
             {
-                return fetched;
-            }
-
-            (status, read) = await git.StatusAsync(repo.Path, c);
-            if (status is null)
-            {
-                return read;
-            }
-
-            if (status.Behind == 0)
-            {
-                outcome = new(repo, UpdateOutcome.UpToDate, SyncText.AlreadyUpToDate);
-                return Ok;
-            }
-
-            // The operation as it is now, not as the last status read it: another session may have started a rebase.
-            var running = repo.GitDir is { } dir ? OperationInfo.Read(dir)?.Kind : repo.Operation;
-            var blocker = PullCheck.Blocker(status, running);
-            string? upstream = null;
-            if (blocker is null)
-            {
-                (upstream, var blocked) = await CheckFastForwardAsync(repo, c);
-                blocker = blocked?.Message;
-            }
-
-            // A local change in the way: git would refuse anyway, and the change stays – said as a reason, not as a failure
-            // (decision of the user, 2026-11-30). A change elsewhere does not keep the update out.
-            if (blocker is null && await git.PathsToAsync(repo.Path, upstream!, c) is { } incoming
-                && PullCheck.LocalChangeInTheWay(status, incoming) is { } changed)
-            {
-                blocker = TextFormat.Format(SyncText.Update_LocalChange, changed);
-            }
-
-            if (blocker is not null)
-            {
-                outcome = new(repo, UpdateOutcome.Skipped, blocker);
-                return Ok;
-            }
-
-            // Once started, only git's own time limit ends it (review 0.5.0, A5).
-            var result = await git.FastForwardAsync(repo.Path, upstream!, GitCallMode.Interactive, CancellationToken.None);
-            if (result.Success)
-            {
-                var pulled = await PulledTextAsync(repo.Path, before, CancellationToken.None);
-                outcome = new(repo, pulled.Kind == ActivityKind.Pulled ? UpdateOutcome.Updated : UpdateOutcome.UpToDate, pulled.Text);
-            }
-
-            return result;
-        }, () => outcome switch
+                { Outcome: UpdateOutcome.Skipped } skipped => new ActivityNote(TextFormat.Format(SyncText.Update_Skipped, skipped.Text), ActivityKind.Skipped),
+                { Outcome: UpdateOutcome.Updated } updated => new ActivityNote(updated.Text, ActivityKind.Pulled),
+                { } other => Info(other.Text),
+                null => null,
+            }, auto: false, ct);
+        }
+        finally
         {
-            { Outcome: UpdateOutcome.Skipped } skipped => new ActivityNote(TextFormat.Format(SyncText.Update_Skipped, skipped.Text), ActivityKind.Skipped),
-            { Outcome: UpdateOutcome.Updated } updated => new ActivityNote(updated.Text, ActivityKind.Pulled),
-            { } other => Info(other.Text),
-            null => null,
-        }, ct);
+            repo.Gate.Release();
+            Notify();
+        }
 
+        // As after any click with the network: the worktrees share the refs (RunAsync).
+        await RefreshWorktreesAsync(repo, ct);
         return succeeded && outcome is not null
             ? outcome
             : new(repo, UpdateOutcome.Failed, repo.Error ?? SyncText.Pick_Unknown);

@@ -36,10 +36,22 @@ public sealed class PullCheckTests
     [InlineData("new.cs", "old.cs", "old.cs", "old.cs")]
     [InlineData("src/a.cs", null, "src/b.cs", null)]
     [InlineData("src/a", null, "src/ab.cs", null)]
-    public void A_local_change_is_in_the_way_only_where_the_upstream_writes(string path, string? original, string incoming, string? expected)
+    [InlineData("readme.md", null, "README.md", null)] // a file system that tells case apart
+    [InlineData("lib", null, "lib", null, true)] // a submodule's own commits: git moves only its recorded commit (code review WP-11, K2, reproduced)
+    public void A_local_change_is_in_the_way_only_where_the_upstream_writes(string path, string? original, string incoming, string? expected,
+        bool submodule = false)
     {
-        var status = new RepoStatus("main", "abc", "origin/main", 0, 1, [new FileChange(path, original, '.', 'M', false, false)]);
+        var status = new RepoStatus("main", "abc", "origin/main", 0, 1, [new FileChange(path, original, '.', 'M', false, false, submodule)]);
 
         Assert.Equal(expected, PullCheck.LocalChangeInTheWay(status, [incoming]));
+    }
+
+    /// <summary>Code review WP-11, K2 (reproduced): where the file system ignores case, git refuses readme.md against README.md.</summary>
+    [Fact]
+    public void Ignoring_case_a_new_file_is_in_the_way_of_one_that_differs_only_in_case()
+    {
+        var status = new RepoStatus("main", "abc", "origin/main", 0, 1, [new FileChange("Docs/readme.md", null, '.', '?', true, false)]);
+
+        Assert.Equal("Docs/readme.md", PullCheck.LocalChangeInTheWay(status, ["docs/README.md"], StringComparison.OrdinalIgnoreCase));
     }
 }

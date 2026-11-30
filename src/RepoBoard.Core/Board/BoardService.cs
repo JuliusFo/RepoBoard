@@ -421,19 +421,12 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
 
         repo.Missing = false;
         repo.GitDir ??= await git.GitDirAsync(repo.Path, ct);
-        var (status, result) = await git.StatusAsync(repo.Path, ct);
+        var (status, result) = await ReadStatusAsync(repo.Path, ct);
         if (status is null)
         {
             repo.Error = TextFormat.Format(SyncText.OperationFailed, SyncText.Op_Status, result.Message);
             repo.StatusFailed = true;
             return;
-        }
-
-        // A clone of an empty repository has no commit, and git writes no ahead/behind for it – even once a colleague pushed
-        // the first commit. Then it is that far behind, and auto-pull brings it (review 0.4.0, A18).
-        if (status is { IsInitial: true, Upstream: { } upstream } && await git.CountAsync(repo.Path, upstream, ct) is > 0 and var behind)
-        {
-            status = status with { Behind = behind };
         }
 
         repo.Status = status;
@@ -460,6 +453,22 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
             var stashes = await git.StashesAsync(repo.Path, ct) ?? [];
             repo.Details = new RepoDetails(branches, log, CommitGraph.Build(log), more, onRemote, stashes);
         }
+    }
+
+    /// <summary>
+    /// The status as the board shows it. A clone of an empty repository has no commit, and git writes no ahead/behind for it –
+    /// even once a colleague pushed the first commit. Then it is that far behind, and auto-pull and "Update all" bring it
+    /// (review 0.4.0, A18; code review WP-11, M1).
+    /// </summary>
+    private async Task<(RepoStatus? Status, GitResult Result)> ReadStatusAsync(string path, CancellationToken ct)
+    {
+        var (status, result) = await git.StatusAsync(path, ct);
+        if (status is { IsInitial: true, Upstream: { } upstream } && await git.CountAsync(path, upstream, ct) is > 0 and var behind)
+        {
+            status = status with { Behind = behind };
+        }
+
+        return (status, result);
     }
 
     /// <summary>

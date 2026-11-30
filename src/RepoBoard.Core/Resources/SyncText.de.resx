@@ -541,4 +541,10 @@
   <data name="Update_LocalChange" xml:space="preserve">
     <value>eine lokale Änderung liegt im Weg ({0}) – erst committen oder stashen</value>
   </data>
+  <data name="Update_UpstreamGone" xml:space="preserve">
+    <value>sein Upstream {0} existiert auf dem Remote nicht mehr</value>
+  </data>
+  <data name="Update_Closing" xml:space="preserve">
+    <value>RepoBoard wird beendet</value>
+  </data>
 </root>
