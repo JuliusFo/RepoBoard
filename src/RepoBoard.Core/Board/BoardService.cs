@@ -89,7 +89,7 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
 
             // A linked worktree shows under its repository (WP-04): that one goes on the board.
             string? worktree = null;
-            if (await MainOfLinkedWorktreeAsync(root, ct) is { } main && !SamePath(main, root))
+            if (await MainOfLinkedWorktreeAsync(root, ct) is { } main && !Paths.Same(main, root))
             {
                 (worktree, root) = (root, main);
             }
@@ -98,7 +98,7 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
             var exists = false;
             ImmutableInterlocked.Update(ref _repos, list =>
             {
-                exists = list.Any(r => SamePath(r.Path, root));
+                exists = list.Any(r => Paths.Same(r.Path, root));
                 return exists ? list : [.. list.Add(repo).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)];
             });
             if (!exists)

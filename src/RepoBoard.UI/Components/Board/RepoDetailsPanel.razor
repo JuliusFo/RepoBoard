@@ -259,10 +259,10 @@
                                 @* Merge and rebase show on hover (WP-07): with every branch at once the list would be all buttons. *@
                                 <span class="b-actions">
                                     <button class="btn small ghost b-more" disabled="@(mergeBlocker is not null)"
-                                            title="@(mergeBlocker ?? TextFormat.Format(BoardText.Branch_Merge_Hint, branch.Name, current))"
+                                            title="@(mergeBlocker ?? TextFormat.Format(BoardText.Branch_Merge_Hint, VisibleText.Of(branch.Name), VisibleText.Of(current)))"
                                             @onclick="() => GuardAsync(() => Board.MergeAsync(Repo, branch, default))">@BoardText.Branch_Merge</button>
                                     <button class="btn small ghost b-more" disabled="@(mergeBlocker is not null)"
-                                            title="@(mergeBlocker ?? TextFormat.Format(BoardText.Branch_Rebase_Hint, branch.Name, current))"
+                                            title="@(mergeBlocker ?? TextFormat.Format(BoardText.Branch_Rebase_Hint, VisibleText.Of(branch.Name), VisibleText.Of(current)))"
                                             @onclick="() => GuardAsync(() => Board.RebaseAsync(Repo, branch, default))">@BoardText.Branch_Rebase</button>
                                     <button class="btn small ghost" title="@BoardText.Switch_Hint" @onclick="() => GuardAsync(() => Board.SwitchAsync(Repo, branch, default))">@BoardText.Switch</button>
                                     @* Deleting asks first, with what it would lose (WP-08, ADR 0017). *@

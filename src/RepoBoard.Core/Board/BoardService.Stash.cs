@@ -64,17 +64,12 @@ public sealed partial class BoardService
         List<string> full = [];
         foreach (var path in untracked)
         {
-            var file = Paths.Full(Path.Combine(root, path));
-            if (!Paths.IsUnder(file, root) || Paths.Same(file, root))
+            // Only a path that stays exactly as git wrote it: "foo." would send "foo" beside it to the recycle bin (code review
+            // WP-06). The same check as the editor's (Paths.FileIn, review 0.5.0, A31).
+            if (Paths.FileIn(root, path) is not { } file)
             {
-                return (GitResult.Failed(TextFormat.Format(SyncText.Discard_NotInRepo, path)), null);
-            }
-
-            // Windows drops a dot or space at the end of a name when it opens one: "foo." would send "foo" beside it to the
-            // recycle bin (code review WP-06). Only a path that stays exactly as git wrote it goes there.
-            if (!string.Equals(file, Path.Combine(root, path.Replace('/', Path.DirectorySeparatorChar)), StringComparison.Ordinal))
-            {
-                return (GitResult.Failed(TextFormat.Format(SyncText.Discard_OddName, path)), null);
+                var inside = Paths.Full(Path.Combine(root, path)) is var normalized && Paths.IsUnder(normalized, root) && !Paths.Same(normalized, root);
+                return (GitResult.Failed(TextFormat.Format(inside ? SyncText.Discard_OddName : SyncText.Discard_NotInRepo, path)), null);
             }
 
             full.Add(file);

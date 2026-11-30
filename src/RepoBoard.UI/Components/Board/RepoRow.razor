@@ -7,7 +7,7 @@
 
     <span class="name">
         <span class="name-line">
-            <strong>@Repo.Name</strong>
+            <strong>@VisibleText.Of(Repo.Name)</strong>
             @if (Repo.Worktrees.Count > 0)
             {
                 <button class="badge worktrees @(WorktreesOpen ? "open" : "")" title="@TextFormat.Format(BoardText.Worktrees_Hint, Repo.Worktrees.Count)"
@@ -57,21 +57,21 @@
             }
             else if (s.UpstreamGone)
             {
-                <span class="muted" title="@TextFormat.Format(BoardText.UpstreamGone_Hint, s.Upstream)">@BoardText.UpstreamGone</span>
+                <span class="muted" title="@TextFormat.Format(BoardText.UpstreamGone_Hint, VisibleText.Of(s.Upstream ?? ""))">@BoardText.UpstreamGone</span>
             }
             else
             {
                 if (s.Ahead > 0)
                 {
-                    <span class="ahead" title="@TextFormat.Plural(s.Ahead, BoardText.Ahead_HintOne, BoardText.Ahead_HintOther, s.Upstream)">@Icons.Push@s.Ahead</span>
+                    <span class="ahead" title="@TextFormat.Plural(s.Ahead, BoardText.Ahead_HintOne, BoardText.Ahead_HintOther, VisibleText.Of(s.Upstream ?? ""))">@Icons.Push@s.Ahead</span>
                 }
                 if (s.Behind > 0)
                 {
-                    <span class="behind" title="@TextFormat.Plural(s.Behind, BoardText.Behind_HintOne, BoardText.Behind_HintOther, s.Upstream)">@Icons.Pull@s.Behind</span>
+                    <span class="behind" title="@TextFormat.Plural(s.Behind, BoardText.Behind_HintOne, BoardText.Behind_HintOther, VisibleText.Of(s.Upstream ?? ""))">@Icons.Pull@s.Behind</span>
                 }
                 if (s is { Ahead: 0, Behind: 0 })
                 {
-                    <span class="ok" title="@TextFormat.Format(BoardText.UpToDate_Hint, s.Upstream)">@Icons.Check @BoardText.UpToDate</span>
+                    <span class="ok" title="@TextFormat.Format(BoardText.UpToDate_Hint, VisibleText.Of(s.Upstream ?? ""))">@Icons.Check @BoardText.UpToDate</span>
                 }
             }
         }

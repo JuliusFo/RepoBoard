@@ -35,14 +35,14 @@
                         <input type="checkbox" checked="@_selected.Contains(worktree)" disabled="@(!candidate.CanRemove)" @onchange="() => Select(worktree)" />
                         <span class="pick-text">
                             <span class="wt-name">
-                                <strong>@worktree.Name</strong>
+                                <strong>@VisibleText.Of(worktree.Name)</strong>
                                 <span class="muted">@BranchText(worktree)</span>
                                 @if (worktree.IsClaudeWorktree)
                                 {
                                     <span class="badge claude" title="@BoardText.Worktree_Claude_Hint">@BoardText.Worktree_Claude</span>
                                 }
                             </span>
-                            <small class="muted">@worktree.Path</small>
+                            <small class="muted">@VisibleText.Of(worktree.Path)</small>
                             @if (ReasonText(candidate) is { } reason)
                             {
                                 <span>@reason</span>
@@ -58,7 +58,7 @@
                                     @* All of them: what is not shown would be deleted unseen (review WP-04); a long list scrolls. *@
                                     @foreach (var path in candidate.Ignored)
                                     {
-                                        <code>@path</code>
+                                        <code>@VisibleText.Of(path)</code>
                                     }
                                 </span>
                             }

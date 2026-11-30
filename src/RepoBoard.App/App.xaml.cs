@@ -193,7 +193,8 @@ public partial class App : Application
         }
 
         var navigation = _host!.Services.GetRequiredService<BoardNavigation>();
-        _tray?.Notify(notification.Title, notification.Text, notification.Worst, notification.RepoPath is { } repo ? () => navigation.Open(repo) : null);
+        // Repository and branch names inside: shown as git has them, not reordered (review 0.5.0, A30).
+        _tray?.Notify(VisibleText.Of(notification.Title), VisibleText.Of(notification.Text), notification.Worst, notification.RepoPath is { } repo ? () => navigation.Open(repo) : null);
     }
 
     /// <summary>

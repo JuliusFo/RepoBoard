@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using Microsoft.Win32;
+using RepoBoard.Core.IO;
 using RepoBoard.Core.Resources;
 using RepoBoard.UI.Resources;
 using RepoBoard.UI.State;
@@ -57,7 +58,7 @@ internal sealed class WpfDesktop : IDesktop
         var start = new ProcessStartInfo("cmd.exe") { ArgumentList = { "/c", "code", Checked(path) }, UseShellExecute = false, CreateNoWindow = true };
         if (file is not null)
         {
-            var full = EditorPath.FileIn(path, file) ?? throw new InvalidOperationException($"The file is not inside the repository: {file}");
+            var full = Paths.FileIn(path, file) ?? throw new InvalidOperationException(TextFormat.Format(BoardText.Editor_NotInRepo, file));
             start.ArgumentList.Add(Checked(full));
         }
 

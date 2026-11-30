@@ -29,7 +29,7 @@
             <p class="muted">@BoardText.BranchCleanup_Explain</p>
             @foreach (var cleanup in _selection.Cleanups.Where(c => c.DefaultBranch is null))
             {
-                <div class="note failed">@TextFormat.Format(BoardText.BranchCleanup_NoDefaultBranch, cleanup.Repo.Name)</div>
+                <div class="note failed">@TextFormat.Format(BoardText.BranchCleanup_NoDefaultBranch, VisibleText.Of(cleanup.Repo.Name))</div>
             }
             @if (_selection.Cleanups.All(c => c.Candidates.Count == 0))
             {
@@ -40,7 +40,7 @@
                 {
                     @if (Repo is null)
                     {
-                        <div class="pick-group" @key="cleanup.Repo">@cleanup.Repo.Name</div>
+                        <div class="pick-group" @key="cleanup.Repo">@VisibleText.Of(cleanup.Repo.Name)</div>
                     }
                     @foreach (var branch in cleanup.Candidates)
                     {
@@ -97,7 +97,7 @@
 
     /// <summary>The second question has its own title, naming what it asks (code review WP-08).</summary>
     private string Title => _confirmLosing ? BoardText.BranchCleanup_LosingTitle
-        : Repo is { } repo ? TextFormat.Format(BoardText.BranchCleanup_Title, repo.Name)
+        : Repo is { } repo ? TextFormat.Format(BoardText.BranchCleanup_Title, VisibleText.Of(repo.Name))
         : BoardText.BranchCleanup_TitleAll;
 
     /// <summary>Esc closes, so the dialog takes the keyboard when it opens (review 0.4.0, A30).</summary>

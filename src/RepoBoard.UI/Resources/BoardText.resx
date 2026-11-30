@@ -816,6 +816,10 @@ Log: {1}</value>
   <data name="Editor_NotFound" xml:space="preserve">
     <value>VS Code was not found: the command “code” is not on the PATH.</value>
   </data>
+  <data name="Editor_NotInRepo" xml:space="preserve">
+    <value>{0} is not a file inside the repository – it is not passed to VS Code.</value>
+    <comment>{0} = path of the file as git names it</comment>
+  </data>
   <data name="Error_Unexpected" xml:space="preserve">
     <value>Unexpected error.</value>
   </data>

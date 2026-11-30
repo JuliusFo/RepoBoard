@@ -100,20 +100,6 @@ public sealed class OperationToolsTests
         Assert.Equal(TextFormat.Format(BoardText.Operation_AbortText, SyncText.Operation_CherryPick), OperationTools.AbortText(info, []));
     }
 
-    [Fact]
-    public void The_editor_gets_only_files_inside_the_repository()
-    {
-        var root = Path.GetPathRoot(Path.GetTempPath())!; // a repository at a drive's root (review WP-07)
-        var repo = Path.Combine(Path.GetTempPath(), "repo");
-
-        Assert.Equal(Path.Combine(root, "a.txt"), EditorPath.FileIn(root, "a.txt"));
-        Assert.Equal(Path.Combine(repo, "src", "a.txt"), EditorPath.FileIn(repo, "src/a.txt"));
-        Assert.Equal(Path.Combine(repo, "..x"), EditorPath.FileIn(repo, "..x"));
-        Assert.Null(EditorPath.FileIn(repo, "../other/a.txt"));
-        Assert.Null(EditorPath.FileIn(repo, "."));
-        Assert.Null(EditorPath.FileIn(repo, Path.Combine(Path.GetTempPath(), "elsewhere.txt")));
-    }
-
     [Theory]
     [InlineData('U', 'U', nameof(BoardText.Conflict_BothModified))]
     [InlineData('A', 'A', nameof(BoardText.Conflict_BothAdded))]

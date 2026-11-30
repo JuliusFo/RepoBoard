@@ -28,6 +28,27 @@ public static class Paths
         || path.StartsWith(@"\??\", StringComparison.Ordinal) || path.StartsWith("/??/", StringComparison.Ordinal);
 
     /// <summary>
+    /// The full path of <paramref name="relative"/> (as git writes it, with <c>/</c>) inside <paramref name="root"/>; null if it
+    /// lies outside (<c>..</c>, a rooted path), is the folder itself, or would name another file: Windows drops a dot or space
+    /// at the end of a name, so <c>foo.</c> opened <c>foo</c> beside it (code review WP-06). Every file RepoBoard or the host
+    /// touches by a path from the status – the recycle bin, the editor – goes through this one check (review 0.5.0, A31).
+    /// A drive's root as <paramref name="root"/> works too.
+    /// </summary>
+    public static string? FileIn(string root, string relative)
+    {
+        var folder = Full(root);
+        var file = Full(Path.Combine(folder, relative));
+        if (!IsUnder(file, folder) || Same(file, folder))
+        {
+            return null;
+        }
+
+        return string.Equals(file, Path.Combine(folder, relative.Replace('/', Path.DirectorySeparatorChar)), StringComparison.Ordinal)
+            ? file
+            : null;
+    }
+
+    /// <summary>
     /// <paramref name="path"/> is <paramref name="folder"/> or lies below it. Both already full and normalized – this only
     /// compares (the file watcher asks it for every event).
     /// </summary>

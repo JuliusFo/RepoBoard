@@ -302,10 +302,10 @@ public sealed partial class BoardService
         }
 
         BranchBlock? block = tip is null || onlyHere is null || context.Worktrees is null ? BranchBlock.Unknown : null;
-        var at = context.Worktrees?.FirstOrDefault(w => w.Branch == name && !(leaving is not null && SamePath(w.Path, leaving)))?.Path;
+        var at = context.Worktrees?.FirstOrDefault(w => w.Branch == name && !(leaving is not null && Paths.Same(w.Path, leaving)))?.Path;
         if (at is not null)
         {
-            block = SamePath(at, repo.Path) ? BranchBlock.Current : BranchBlock.CheckedOut;
+            block = Paths.Same(at, repo.Path) ? BranchBlock.Current : BranchBlock.CheckedOut;
         }
 
         return new BranchCandidate(repo, name, tip ?? "", info?.Upstream, info?.Gone ?? false, merge, onlyHere ?? 0, block, at);

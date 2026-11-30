@@ -244,7 +244,7 @@ public sealed partial class BoardService
             return; // keep the last list
         }
 
-        if (list is not [{ IsBare: false } main, ..] || !SamePath(main.Path, repo.Path))
+        if (list is not [{ IsBare: false } main, ..] || !Paths.Same(main.Path, repo.Path))
         {
             repo.ReplaceWorktrees(known, []);
             return;
@@ -254,7 +254,7 @@ public sealed partial class BoardService
         // send a sign-in to that host, and the entry came from a file in the repository, not from the user (review 0.4.0, A9).
         ImmutableList<RepoState> next = [.. list.Skip(1).Where(w => !w.IsBare && (!Paths.IsShare(w.Path) || Paths.IsShare(repo.Path))).Select(info =>
         {
-            var worktree = known.FirstOrDefault(w => SamePath(w.Path, info.Path)) ?? new RepoState(new RepoEntry(info.Path), repo);
+            var worktree = known.FirstOrDefault(w => Paths.Same(w.Path, info.Path)) ?? new RepoState(new RepoEntry(info.Path), repo);
             worktree.Worktree = info;
             return worktree;
         })];
@@ -269,5 +269,4 @@ public sealed partial class BoardService
     /// <summary>A worktree root: <c>.git</c> as a folder, or as a file in a linked worktree or submodule.</summary>
     private static bool IsRepository(string path) => Path.Exists(Path.Combine(path, ".git"));
 
-    private static bool SamePath(string a, string b) => Paths.Same(a, b);
 }
