@@ -424,6 +424,9 @@ code { font-family: var(--mono); font-size: 12px; }
 /* Merge and rebase only on the branch under the mouse or in focus (WP-07); "Switch" always. */
 .branch-item .b-more { display: none; }
 .branch-item:hover .b-more, .branch-item:focus-within .b-more { display: inline-flex; }
+/* Their buttons need the room: in German at 1440 px the name shrank to nothing (review 0.5.0, A26). */
+.branch-item:hover .b-track, .branch-item:hover .b-when,
+.branch-item:focus-within .b-track, .branch-item:focus-within .b-when { display: none; }
 
 .log { overflow: auto; flex: 1; }
 /* A row of the history (WP-09): no border or padding above and below, so the graph's lines meet the next row's. */

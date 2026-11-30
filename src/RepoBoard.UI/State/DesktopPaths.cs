@@ -51,6 +51,16 @@ public static class DesktopPaths
     public static bool SafeForCmd(string path) => path.IndexOfAny(['"', '&', '|', '<', '>', '^', '%']) < 0;
 
     /// <summary>
+    /// The PATH a program started now gets from Windows: the system's and then the user's, as the registry has them now. The
+    /// process's own PATH is the one from RepoBoard's start – with autostart, from the sign-in: VS Code installed later was
+    /// "not found" until the next sign-in (review 0.5.0, A23). The process's only if Windows names none.
+    /// </summary>
+    public static string? FreshPath(string? machine, string? user, string? process) =>
+        string.IsNullOrEmpty(machine) && string.IsNullOrEmpty(user)
+            ? process
+            : string.Join(Path.PathSeparator, new[] { machine, user }.Where(p => !string.IsNullOrEmpty(p)));
+
+    /// <summary>
     /// The file a command name starts from the PATH (<paramref name="command"/> with each extension of PATHEXT); null if it
     /// is on none – "In VS Code" did nothing at all without one (review 0.4.0, A34).
     /// </summary>
