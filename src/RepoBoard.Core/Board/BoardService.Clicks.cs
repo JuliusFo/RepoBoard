@@ -61,7 +61,16 @@ public sealed partial class BoardService
         ActivityNote? pulled = null;
         return await RunAsync(repo, SyncText.Op_Pull, network: true, async c =>
         {
-            var result = await git.PullAsync(repo.Path, c);
+            // Fetch, then the same checked fast-forward as auto-pull: git pull would overwrite an ignored file the upstream
+            // brings without a word (review 0.5.0, A4). The user's decision: refuse and name the file.
+            var fetched = await git.FetchAsync(repo.Path, GitCallMode.Interactive, c);
+            if (!fetched.Success)
+            {
+                return fetched;
+            }
+
+            var (upstream, blocked) = await CheckFastForwardAsync(repo, c);
+            var result = blocked ?? await git.FastForwardAsync(repo.Path, upstream!, GitCallMode.Interactive, c);
             pulled = result.Success ? await PulledTextAsync(repo.Path, before, c) : null;
             return result;
         }, () => pulled, ct);
@@ -317,6 +326,27 @@ public sealed partial class BoardService
     }
 
     /// <summary>
+    /// The upstream's commit a fast-forward may go to – or why not: no upstream, or an ignored file on the way there, which
+    /// git would overwrite and, once the upstream drops it again, delete (review 0.5.0, A4, reproduced). Pull and auto-pull
+    /// check the same; the merge then gets this commit, not <c>@{u}</c>, which a fetch elsewhere may have moved meanwhile.
+    /// </summary>
+    private async Task<(string? Upstream, GitResult? Blocked)> CheckFastForwardAsync(RepoState repo, CancellationToken c)
+    {
+        if (await git.CommitOfAsync(repo.Path, "@{u}", c) is not { } upstream)
+        {
+            return (null, GitResult.Failed(SyncText.Blocker_NoUpstream));
+        }
+
+        return await IgnoredOnTheWayToAsync(repo, upstream, c) is { } blocked ? (null, blocked) : (upstream, null);
+    }
+
+    /// <summary>An ignored file a checkout of <paramref name="commit"/> would overwrite (fast-forward, branch switch; review 0.5.0, A4).</summary>
+    private async Task<GitResult?> IgnoredOnTheWayToAsync(RepoState repo, string commit, CancellationToken c) =>
+        await git.PathsToAsync(repo.Path, commit, c) is { } paths
+            ? await IgnoredInTheWayAsync(repo, paths, c)
+            : GitResult.Failed(SyncText.Pick_Unknown);
+
+    /// <summary>
     /// An ignored file git would overwrite without a word (review WP-09): at one of <paramref name="paths"/> – a commit's, or
     /// those a merge or rebase changes (WP-07) –, also inside an ignored folder where a file is needed (the path as pathspec
     /// finds the folder's files), or where a folder is needed (<c>foo</c> for <c>foo/bar</c>; second review pass). For a
@@ -360,6 +390,17 @@ public sealed partial class BoardService
     public Task<bool> SwitchAsync(RepoState repo, BranchInfo branch, CancellationToken ct) =>
         RunAsync(repo, SyncText.Op_Switch, network: false, async c =>
         {
+            // git overwrites an ignored file the other branch tracks, and deletes it when switching back (review 0.5.0, A4).
+            if (await git.CommitOfAsync(repo.Path, GitClient.RefOf(branch), c) is not { } target)
+            {
+                return GitResult.Failed(TextFormat.Format(SyncText.Merge_BranchGone, branch.Name));
+            }
+
+            if (await IgnoredOnTheWayToAsync(repo, target, c) is { } blocked)
+            {
+                return blocked;
+            }
+
             if (!branch.IsRemote)
             {
                 return await CheckedAsync(repo, branch.Name, git.SwitchAsync, c);

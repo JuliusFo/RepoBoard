@@ -330,6 +330,58 @@ public sealed class OperationTests : IDisposable
         Assert.Equal(before, Head());
     }
 
+    /// <summary>
+    /// Review 0.5.0, A3 (reproduced with git 2.41): a file one commit of the branch adds and a later one removes is not in
+    /// the difference to the target, but the rebase writes and deletes it on the way – "the .env committed by mistake". Without
+    /// the check the user's own ignored file of that name was gone, and git ended with success.
+    /// </summary>
+    [Fact]
+    public async Task A_rebase_keeps_out_where_a_replayed_commit_would_overwrite_an_ignored_file()
+    {
+        GitSandbox.Commit(_git.Mine, ".gitignore", "local.json\n");
+        GitSandbox.Git(_git.Mine, "switch", "-c", "feature");
+        File.WriteAllText(Mine("local.json"), "oops");
+        GitSandbox.Git(_git.Mine, "add", "-f", "local.json");
+        GitSandbox.Git(_git.Mine, "commit", "-m", "oops");
+        GitSandbox.Git(_git.Mine, "rm", "-q", "--cached", "local.json");
+        GitSandbox.Git(_git.Mine, "commit", "-m", "untrack");
+        File.WriteAllText(Mine("local.json"), "secrets");
+        GitSandbox.Git(_git.Mine, "switch", "main");
+        GitSandbox.Commit(_git.Mine, "m.txt", "main");
+        GitSandbox.Git(_git.Mine, "switch", "feature");
+        var before = Head();
+        var repo = await OpenMineAsync();
+
+        Assert.False(await _board.RebaseAsync(repo, Branch(repo, "main"), Ct));
+
+        Assert.Contains(TextFormat.Format(SyncText.Pick_Ignored, "local.json"), repo.Error, StringComparison.Ordinal);
+        Assert.Equal("secrets", File.ReadAllText(Mine("local.json")));
+        Assert.Equal(before, Head());
+    }
+
+    /// <summary>
+    /// Review 0.5.0, A4 (reproduced): switching to a branch that tracks a file the user keeps ignored overwrote it, and
+    /// switching back deleted it. The user's decision: refuse and name the file.
+    /// </summary>
+    [Fact]
+    public async Task Switching_keeps_out_where_the_branch_would_overwrite_an_ignored_file()
+    {
+        GitSandbox.Commit(_git.Mine, ".gitignore", ".env\n");
+        GitSandbox.Git(_git.Mine, "switch", "-c", "other");
+        File.WriteAllText(Mine(".env"), "theirs");
+        GitSandbox.Git(_git.Mine, "add", "-f", ".env");
+        GitSandbox.Git(_git.Mine, "commit", "-m", "track .env");
+        GitSandbox.Git(_git.Mine, "switch", "main");
+        File.WriteAllText(Mine(".env"), "mine");
+        var repo = await OpenMineAsync();
+
+        Assert.False(await _board.SwitchAsync(repo, Branch(repo, "other"), Ct));
+
+        Assert.Contains(TextFormat.Format(SyncText.Pick_Ignored, ".env"), repo.Error, StringComparison.Ordinal);
+        Assert.Equal("mine", File.ReadAllText(Mine(".env")));
+        Assert.Equal("main", repo.Status!.Branch);
+    }
+
     [Fact]
     public async Task A_rebase_never_rewrites_pushed_commits_but_merges_a_remote_branch()
     {

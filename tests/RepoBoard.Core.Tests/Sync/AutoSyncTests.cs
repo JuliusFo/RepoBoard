@@ -2,6 +2,7 @@ using Microsoft.Extensions.Time.Testing;
 using RepoBoard.Core.Board;
 using RepoBoard.Core.Git;
 using RepoBoard.Core.Repos;
+using RepoBoard.Core.Resources;
 using RepoBoard.Core.Sync;
 
 namespace RepoBoard.Core.Tests.Sync;
@@ -67,18 +68,40 @@ public sealed class AutoSyncTests : IDisposable
         Assert.Single(_board.Activity.Entries, e => e.Text.StartsWith("Auto-Pull übersprungen", StringComparison.Ordinal) && e.Kind == ActivityKind.Skipped);
     }
 
-    [Fact]
-    public async Task Auto_pull_keeps_local_changes_it_would_overwrite()
+    /// <summary>
+    /// Review 0.5.0, A4 (reproduced with git 2.41): a colleague force-adds the file the user keeps ignored (.env). The fast-forward
+    /// overwrote it with exit 0, and once the colleague took it out again the next one deleted it – unattended. Auto-pull
+    /// skips with the file as reason, once; a click on Pull refuses and names it (the user's decision).
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_ignored_file_the_upstream_brings_is_never_overwritten(bool auto)
     {
-        var repo = await AddMineAsync(autoPull: true);
-        GitSandbox.Commit(_git.Theirs, "a.txt", "theirs");
+        var repo = await AddMineAsync(autoPull: auto);
+        File.AppendAllText(Path.Combine(_git.Mine, ".git", "info", "exclude"), ".env\n");
+        File.WriteAllText(Path.Combine(_git.Mine, ".env"), "mine");
+        GitSandbox.Commit(_git.Theirs, ".env", "theirs");
         GitSandbox.Git(_git.Theirs, "push");
-        File.WriteAllText(Path.Combine(_git.Mine, "a.txt"), "my unsaved work");
+        var expected = TextFormat.Format(SyncText.Pick_Ignored, ".env");
 
-        await _board.AutoSyncAsync(repo, Ct);
+        if (auto)
+        {
+            await _board.AutoSyncAsync(repo, Ct);
+            await _board.AutoSyncAsync(repo, Ct);
 
-        Assert.NotNull(repo.Error);
-        Assert.Equal("my unsaved work", File.ReadAllText(Path.Combine(_git.Mine, "a.txt")));
+            Assert.Equal(expected, repo.AutoPullBlocked);
+            Assert.Null(repo.Error);
+            Assert.Single(_board.Activity.Entries, e => e.Kind == ActivityKind.Skipped);
+        }
+        else
+        {
+            Assert.False(await _board.PullAsync(repo, Ct));
+            Assert.Contains(expected, repo.Error, StringComparison.Ordinal);
+        }
+
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(_git.Mine, ".env")));
+        Assert.Equal(1, repo.Status!.Behind);
     }
 
     /// <summary>
@@ -133,6 +156,8 @@ public sealed class AutoSyncTests : IDisposable
 
         Assert.NotNull(repo.Error);
         Assert.Single(_board.Activity.Entries, e => e.Kind == ActivityKind.Error);
+        // From the former Auto_pull_keeps_local_changes_it_would_overwrite (review 0.5.0, C14): the work stays.
+        Assert.Equal("my unsaved work", File.ReadAllText(Path.Combine(_git.Mine, "a.txt")));
     }
 
     /// <summary>Offline or signed out, every interval fails the same way: one entry, not one per interval (ADR 0003, review 0.4.0, C1).</summary>

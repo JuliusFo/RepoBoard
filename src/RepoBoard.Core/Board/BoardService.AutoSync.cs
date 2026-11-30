@@ -97,6 +97,14 @@ public sealed partial class BoardService
         }
 
         var blocker = PullCheck.Blocker(status, repo.Operation);
+        string? upstream = null;
+        if (blocker is null)
+        {
+            // An ignored file on the way: skipped like any other reason, never overwritten in the background (review 0.5.0, A4).
+            (upstream, var blocked) = await CheckFastForwardAsync(repo, ct);
+            blocker = blocked?.Message;
+        }
+
         if (blocker is not null && blocker != repo.AutoPullBlocked)
         {
             Log(repo.Name, TextFormat.Format(SyncText.AutoPullSkipped, blocker), ActivityKind.Skipped, auto: true, repo.Path);
@@ -113,7 +121,7 @@ public sealed partial class BoardService
         ActivityNote? pulled = null;
         if (await RunLockedAsync(repo, SyncText.Op_AutoPull, network: true, async c =>
             {
-                var result = await git.FastForwardAsync(repo.Path, GitCallMode.Background, c);
+                var result = await git.FastForwardAsync(repo.Path, upstream!, GitCallMode.Background, c);
                 pulled = result.Success ? await PulledTextAsync(repo.Path, before, c) : null;
                 return result;
             }, () => pulled, auto: true, ct))

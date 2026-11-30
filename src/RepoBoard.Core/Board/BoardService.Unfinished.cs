@@ -92,7 +92,9 @@ public sealed partial class BoardService
             }
         }
 
-        var paths = await git.ChangedPathsAsync(repo.Path, branchRef, mergeBase: !rebase, c);
+        // A rebase replays every commit of the branch: an ignored file at a path only one of them touches was lost (review
+        // 0.5.0, A3). Both look at the commit read above – the ref may move meanwhile (a fetch of the repository's family).
+        var paths = rebase ? await git.ReplayedPathsAsync(repo.Path, target, c) : await git.MergedPathsAsync(repo.Path, target, c);
         if (paths is null)
         {
             return GitResult.Failed(SyncText.Pick_Unknown);
@@ -106,7 +108,7 @@ public sealed partial class BoardService
         GitResult result;
         if (rebase)
         {
-            result = await git.RebaseAsync(repo.Path, branchRef, c);
+            result = await git.RebaseAsync(repo.Path, target, c); // the commit checked, not the name (review 0.5.0, A19)
         }
         else
         {
