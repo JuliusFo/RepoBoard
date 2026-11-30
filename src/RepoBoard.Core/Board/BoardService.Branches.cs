@@ -130,7 +130,14 @@ public sealed partial class BoardService
             // on a branch no worktree has checked out; what is left is an update-ref of another tool within milliseconds
             // (accepted, ADR 0017; code review WP-08).
             return await git.DeleteBranchAsync(repo.Path, confirmed.Name, c);
-        }, () => Info(TextFormat.Format(SyncText.Branch_Deleted, confirmed.Name, confirmed.Tip[..7], confirmed.Tip)), ct);
+        }, () =>
+        {
+            // The activity log lives only while RepoBoard runs, and branch -D deletes the branch's reflog: the log file keeps
+            // the id for its 14 days (ADR 0017, review 0.5.0, A10).
+            logger?.LogInformation("Deleted branch {Branch} in {Repo} at {Commit}; to get it back: git branch {Branch} {Commit}",
+                confirmed.Name, repo.Path, confirmed.Tip, confirmed.Name, confirmed.Tip);
+            return Info(TextFormat.Format(SyncText.Branch_Deleted, confirmed.Name, confirmed.Tip[..7], confirmed.Tip));
+        }, ct);
     }
 
     /// <summary>
@@ -221,8 +228,13 @@ public sealed partial class BoardService
             }
 
             return await git.DeleteRemoteBranchAsync(repo.Path, now.Remote, now.Branch, confirmed.Tip, c);
-        }, () => Info(TextFormat.Format(SyncText.Branch_RemoteDeleted, confirmed.Name, confirmed.Tip[..7], confirmed.Remote, confirmed.Tip,
-            confirmed.Branch)), ct);
+        }, () =>
+        {
+            logger?.LogInformation("Deleted {RemoteBranch} on its remote in {Repo} at {Commit}; to push it again: git push {Remote} {Commit}:refs/heads/{Branch}",
+                confirmed.Name, repo.Path, confirmed.Tip, confirmed.Remote, confirmed.Tip, confirmed.Branch);
+            return Info(TextFormat.Format(SyncText.Branch_RemoteDeleted, confirmed.Name, confirmed.Tip[..7], confirmed.Remote, confirmed.Tip,
+                confirmed.Branch));
+        }, ct);
     }
 
     /// <summary>The question's sentence for a remote branch that must stay, or null.</summary>
