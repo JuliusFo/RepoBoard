@@ -67,8 +67,8 @@
         <span class="spacer"></span>
         @if (_confirmLosing)
         {
-            <button class="btn ghost" @onclick="() => _confirmLosing = false">@BoardText.Dialog_Back</button>
-            <button class="btn danger" disabled="@_deleting" @onclick="Delete">@Icons.Trash @BoardText.Branch_DeleteAnyway</button>
+            <button class="btn ghost" @onclick="Back">@BoardText.Dialog_Back</button>
+            <button class="btn danger" disabled="@_deleting" @onclick="DeleteAnyway">@Icons.Trash @BoardText.Branch_DeleteAnyway</button>
         }
         else
         {
@@ -123,16 +123,37 @@
         _selection ??= new BranchSelection([]); // failed: the activity log says why
     }
 
-    /// <summary>Deletes, or first asks about the branches that lose commits.</summary>
-    private Task Next()
+    /// <summary>
+    /// Deletes, or first asks about the branches that lose commits. The second question's button stands where the first one
+    /// was: the second click of a double click must not answer it unread (review 0.5.0, A7) – both ignore it, and the
+    /// question takes the focus.
+    /// </summary>
+    private async Task Next(MouseEventArgs e)
     {
+        if (e.Detail >= 2)
+        {
+            return;
+        }
+
         if (_selection!.Losing.Count > 0)
         {
             _confirmLosing = true;
-            return Task.CompletedTask;
+            StateHasChanged();
+            await FocusQuietlyAsync(_dialog);
+            return;
         }
 
-        return Delete();
+        await Delete();
+    }
+
+    private Task DeleteAnyway(MouseEventArgs e) => e.Detail >= 2 ? Task.CompletedTask : Delete();
+
+    /// <summary>Back to the list; the dialog keeps the focus, so Esc still closes it (review 0.5.0, A25).</summary>
+    private async Task Back()
+    {
+        _confirmLosing = false;
+        StateHasChanged();
+        await FocusQuietlyAsync(_dialog);
     }
 
     private Task Delete() => GuardAsync(async () =>

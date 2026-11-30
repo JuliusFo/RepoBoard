@@ -94,7 +94,9 @@
                 @if (unstaged.Count > 0)
                 {
                     var discardable = unstaged.Where(StashCheck.CanDiscard).ToList();
-                    var discardAllBlocker = StashTools.DiscardBlocker(Repo, discardable);
+                    var trackedBlocker = StashTools.DiscardBlocker(Repo, tracked: true);
+                    var newBlocker = StashTools.DiscardBlocker(Repo, tracked: false);
+                    var discardAllBlocker = discardable.Any(f => !f.Untracked) ? trackedBlocker : newBlocker;
                     <div class="files-head with-action">
                         <span>@TextFormat.Format(BoardText.Unstaged_Head, unstaged.Count)</span>
                         @if (discardable.Count > 0)
@@ -114,7 +116,7 @@
                             @if (StashCheck.CanDiscard(file))
                             {
                                 @* Shows on hover and focus, as merge and rebase in the branch list (WP-07). *@
-                                var discardBlocker = StashTools.DiscardBlocker(Repo, [file]);
+                                var discardBlocker = file.Untracked ? newBlocker : trackedBlocker;
                                 <button class="btn small ghost icon-only danger-hover f-discard" disabled="@(discardBlocker is not null)"
                                         title="@(discardBlocker ?? BoardText.Discard_Hint)" @onclick="() => AskDiscard([file])">@Icons.Undo</button>
                             }
@@ -323,7 +325,7 @@
 
 @if (_question is { } question)
 {
-    <ConfirmDialog Title="@question.Title" Text="@question.Text" Files="question.Files" ConfirmLabel="@question.Confirm"
+    <ConfirmDialog @key="question" Title="@question.Title" Text="@question.Text" Files="question.Files" ConfirmLabel="@question.Confirm"
                    Danger="question.Kind != QuestionKind.Markers"
                    CancelLabel="@(question.Confirm.Length == 0 ? BoardText.Dialog_Close : question.Kind is QuestionKind.Abort or QuestionKind.Skip ? BoardText.Dialog_Back : null)"
                    OnConfirm="Confirm" OnCancel="() => _question = null" />
@@ -452,17 +454,35 @@
 
     /// <summary>Discard: asks with every file and where its changes go (ADR 0016); the board acts only on files that still have them.</summary>
     private void AskDiscard(IReadOnlyList<FileChange> files) =>
-        _question = new Question(QuestionKind.Discard,
+        Open(Asking(), new Question(QuestionKind.Discard,
             TextFormat.Plural(files.Count, BoardText.Discard_TitleOne, BoardText.Discard_TitleOther), StashTools.DiscardText(files),
-            BoardText.Discard_Confirm, [.. files.Select(f => f.Path)], "", null);
+            BoardText.Discard_Confirm, [.. files.Select(f => f.Path)], "", null));
+
+    private int _asked;
+
+    /// <summary>
+    /// A ticket for a question that may read first (review 0.5.0, A8): only the click asked last opens its question, and never
+    /// over one that is open – a late answer replaced the open question in place, and the next click confirmed what the user
+    /// had not read. Negative while a question is open.
+    /// </summary>
+    private int Asking() => _question is null ? ++_asked : -1;
+
+    private void Open(int ticket, Question question)
+    {
+        if (ticket >= 0 && ticket == _asked && _question is null)
+        {
+            _question = question;
+        }
+    }
 
     /// <summary>Drop: asks with the entry's files; the board drops the entry by its commit, wherever it is in the list by then.</summary>
     private Task AskDrop(StashEntry entry) => GuardAsync(async () =>
     {
+        var ticket = Asking();
         var files = await Board.StashFilesAsync(Repo, entry, default);
         // Without its files the question says so instead of "these files" over an empty list (code review WP-06).
         var text = TextFormat.Format(files is null ? BoardText.Stash_DropTextNoFiles : BoardText.Stash_DropText, entry.Message);
-        _question = new Question(QuestionKind.DropStash, BoardText.Stash_DropTitle, text, BoardText.Stash_DropConfirm, files, entry.Id, null, entry);
+        Open(ticket, new Question(QuestionKind.DropStash, BoardText.Stash_DropTitle, text, BoardText.Stash_DropConfirm, files, entry.Id, null, entry));
     });
 
     /// <summary>Branch clean-up of this repository is open (WP-08).</summary>
@@ -474,21 +494,22 @@
     /// </summary>
     private Task AskDeleteBranch(BranchInfo branch) => GuardAsync(async () =>
     {
+        var ticket = Asking();
         if (branch.IsRemote)
         {
             // Read when the question opens: the board deletes only this commit (code review WP-08).
             var (remote, problem) = await Board.InspectRemoteBranchAsync(Repo, branch, default);
             var (remoteText, remoteConfirm) = remote is null ? (problem!, "") : BranchTools.DeleteRemoteQuestion(remote);
-            _question = new Question(QuestionKind.DeleteRemoteBranch, TextFormat.Format(BoardText.Branch_DeleteRemoteTitle, branch.Name),
-                remoteText, remoteConfirm, null, "", null, Remote: remote);
+            Open(ticket, new Question(QuestionKind.DeleteRemoteBranch, TextFormat.Format(BoardText.Branch_DeleteRemoteTitle, branch.Name),
+                remoteText, remoteConfirm, null, "", null, Remote: remote));
             return;
         }
 
         var found = await Board.InspectBranchAsync(Repo, branch, default);
         var candidate = found.Candidates[0];
         var (text, confirm) = BranchTools.DeleteQuestion(candidate, found.DefaultBranch);
-        _question = new Question(QuestionKind.DeleteBranch, TextFormat.Format(BoardText.Branch_DeleteTitle, branch.Name), text, confirm,
-            null, "", null, Branch: candidate);
+        Open(ticket, new Question(QuestionKind.DeleteBranch, TextFormat.Format(BoardText.Branch_DeleteTitle, branch.Name), text, confirm,
+            null, "", null, Branch: candidate));
     });
 
     private Task StashChanges() => GuardAsync(async () =>
@@ -528,6 +549,7 @@
     /// </summary>
     private Task Ask(QuestionKind kind, OperationInfo op) => GuardAsync(async () =>
     {
+        var ticket = Asking();
         if (await Board.DiscardedFilesAsync(Repo, default) is not { } files
             || (kind == QuestionKind.Abort ? await Board.AbortedCommitsAsync(Repo, default) : []) is not { } lost)
         {
@@ -535,11 +557,11 @@
         }
 
         var name = PullCheck.Name(op.Kind);
-        _question = kind == QuestionKind.Abort
+        Open(ticket, kind == QuestionKind.Abort
             ? new Question(kind, TextFormat.Format(BoardText.Operation_AbortTitle, name), OperationTools.AbortText(op, lost),
                 TextFormat.Format(BoardText.Operation_AbortConfirm, name), files, op.Key, null)
             : new Question(kind, BoardText.Operation_SkipTitle, TextFormat.Format(BoardText.Operation_SkipText, OperationTools.SkippedCommit(op)),
-                BoardText.Operation_SkipConfirm, files, op.Key, null);
+                BoardText.Operation_SkipConfirm, files, op.Key, null));
     });
 
     /// <summary>
@@ -547,11 +569,12 @@
     /// </summary>
     private Task MarkResolved(FileChange file) => GuardAsync(async () =>
     {
+        var ticket = Asking();
         if (await Board.HasConflictMarkersAsync(Repo, file.Path, default) is var markers and not false)
         {
             var text = markers is true ? BoardText.Conflict_MarkersText : BoardText.Conflict_MarkersUnknownText;
-            _question = new Question(QuestionKind.Markers, BoardText.Conflict_MarkersTitle, TextFormat.Format(text, file.Path),
-                BoardText.Conflict_MarkersConfirm, null, "", file.Path);
+            Open(ticket, new Question(QuestionKind.Markers, BoardText.Conflict_MarkersTitle, TextFormat.Format(text, file.Path),
+                BoardText.Conflict_MarkersConfirm, null, "", file.Path));
             return;
         }
 

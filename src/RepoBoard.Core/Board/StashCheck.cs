@@ -26,12 +26,18 @@ public static class StashCheck
     /// </summary>
     public static string? Discard(RepoStatus status, IEnumerable<string> files)
     {
-        var tracked = files.Any(path => status.Changes.Any(c => c.Path == path && !c.Untracked));
-        return !tracked ? null
-            : status.IsInitial ? SyncText.Pick_Initial
-            : status.Conflicts > 0 ? SyncText.Stash_Conflicts
-            : IntentToAdd(status);
+        var tracked = status.Changes.Where(c => !c.Untracked).Select(c => c.Path).ToHashSet(StringComparer.Ordinal);
+        return files.Any(tracked.Contains) ? DiscardTracked(status) : null;
     }
+
+    /// <summary>
+    /// What speaks against discarding when a tracked file is among them; new files alone need nothing. The page asks this once
+    /// per render – asking per file looked each path up in the whole status (review 0.5.0, A14).
+    /// </summary>
+    public static string? DiscardTracked(RepoStatus status) =>
+        status.IsInitial ? SyncText.Pick_Initial
+        : status.Conflicts > 0 ? SyncText.Stash_Conflicts
+        : IntentToAdd(status);
 
     /// <summary>What speaks against stashing the changes (<paramref name="includeUntracked"/>: new files too).</summary>
     public static string? Create(RepoStatus status, GitOperation? running, bool includeUntracked)
