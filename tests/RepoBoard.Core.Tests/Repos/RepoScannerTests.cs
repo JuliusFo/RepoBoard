@@ -66,11 +66,38 @@ public sealed class RepoScannerTests : IDisposable
     [InlineData("[branch \"main\"]\n\tremote = \\\\host\\share\\r.git\n", RepoRuns.OtherSettings)]
     [InlineData("[branch \"main\"]\n\tpushRemote = ext::calc\n", RepoRuns.OtherSettings)]
     [InlineData("[lfs]\n\tstorage = //host/share/lfs\n", RepoRuns.OtherSettings)]
+    // A2 (reproduced): off, a pull writes .git./hooks/post-merge into .git/hooks and runs it.
+    [InlineData("[core]\n\tprotectNTFS = false\n", RepoRuns.OtherSettings)]
+    [InlineData("[core]\n\tprotectHFS = no\n", RepoRuns.OtherSettings)]
+    // A12, A13: files every status or fetch reads, on a share; file:////host/share is a share for git.
+    [InlineData("[core]\n\texcludesFile = //host/share/ignore\n", RepoRuns.OtherSettings)]
+    [InlineData("[core]\n\tattributesFile = \\\\host\\share\\attributes\n", RepoRuns.OtherSettings)]
+    [InlineData("[http]\n\tsslCAInfo = //host/share/ca.pem\n", RepoRuns.OtherSettings)]
+    [InlineData("[http \"https://example.invalid\"]\n\tcookieFile = //host/share/cookies\n", RepoRuns.OtherSettings)]
+    [InlineData("[remote \"origin\"]\n\turl = file:////host/share/r.git\n", RepoRuns.OtherSettings)]
     public void What_the_configuration_makes_git_run_is_named(string config, RepoRuns runs)
     {
         var candidate = Inspect(Repo("r", config));
 
         Assert.Equal([runs], candidate.Runs);
+        Assert.False(candidate.Plain);
+    }
+
+    /// <summary>
+    /// Review 0.5.0, A1 (reproduced): a file this reader may split or join differently from git is never harmless. git reads
+    /// core.fsmonitor in the first two – a lone \r is a space for git, a \ at the end continues the value on the next line;
+    /// .NET's ReadAllLines saw a [user] section in both.
+    /// </summary>
+    [Theory]
+    [InlineData("[core]\n\texcludesfile = x\r[user]\n\tfsmonitor = calc\n")]
+    [InlineData("[core]\n\texcludesfile = x\\\n[user]\n\tfsmonitor = calc\n")]
+    [InlineData("[core]\n\texcludesfile = \"x\n[user]\n\tfsmonitor = calc\n")]
+    [InlineData("[core]\n\tbare = false\0\n")]
+    public void A_file_the_scan_may_read_differently_from_git_is_not_harmless(string config)
+    {
+        var candidate = Inspect(Repo("r", config));
+
+        Assert.Contains(RepoRuns.OtherSettings, candidate.Runs);
         Assert.False(candidate.Plain);
     }
 
@@ -87,6 +114,8 @@ public sealed class RepoScannerTests : IDisposable
     [InlineData("[remote \"origin\"]\n\turl = file:///C:/repos/r.git\n[remote \"local\"]\n\turl = C:/repos/r.git\n[remote \"l\"]\n\turl = file://localhost/r.git\n")]
     [InlineData("[remote]\n\tpushDefault = origin\n[branch \"main\"]\n\tpushRemote = origin\n[lfs]\n\tstorage = C:/lfs\n")]
     [InlineData("[remote \"origin\"]\n\tgh-resolved = base\n[gui]\n\twmstate = normal\n")] // GitHub CLI, git gui
+    // Review 0.5.0: CRLF, quotes in pairs, an escaped quote, the protection on, files on this computer.
+    [InlineData("[core]\r\n\tprotectNTFS = true\r\n\tprotectHFS\r\n\texcludesFile = \"C:/x \\\"y\\\"\"\r\n[http]\r\n\tsslCAInfo = C:/certs/ca.pem\r\n\tpostBuffer = 1\r\n")]
     public void Settings_that_run_nothing_of_the_repository_s_are_not_named(string config) =>
         Assert.Empty(Inspect(Repo("r", config)).Runs);
 
@@ -263,6 +292,106 @@ public sealed class RepoScannerTests : IDisposable
     public void Hooks_of_its_own_are_named_git_s_samples_are_not()
     {
         Assert.Equal([RepoRuns.Hooks], Inspect(Repo("hooked", null, "post-merge")).Runs);
+    }
+
+    /// <summary>
+    /// Paths git itself reads on every status or worktree list, before RepoBoard filters anything: a worktree's git folder
+    /// (<c>git worktree list</c> checks it) and an object folder in <c>alternates</c> (review 0.5.0, A13, reproduced).
+    /// </summary>
+    [Theory]
+    [InlineData("worktrees/x/gitdir", "//host.invalid/share/wt/.git\n")]
+    [InlineData("objects/info/alternates", "# objects\n\"//host.invalid/share/objects\"\n")]
+    public void Paths_git_reads_on_every_status_are_named_on_a_share(string file, string content)
+    {
+        var repo = Repo("r");
+        var path = Path.Combine([repo, ".git", .. file.Split('/')]);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content);
+
+        Assert.Equal([RepoRuns.GitDirOnShare], Inspect(repo).Runs);
+    }
+
+    /// <summary>
+    /// A .git file naming another repository's git folder outside the scanned folder: the row would show that repository's
+    /// index against this folder and a commit would write there (review 0.5.0, A11, reproduced). Never ticked at first.
+    /// </summary>
+    [Fact]
+    public void A_git_file_naming_another_repository_outside_is_named()
+    {
+        var other = _folder.Combine("elsewhere", "other", ".git");
+        Directory.CreateDirectory(other);
+        File.WriteAllText(Path.Combine(other, "config"), "[core]\n\tbare = false\n");
+        var repo = _folder.Combine("scan", "sample");
+        Directory.CreateDirectory(repo);
+        File.WriteAllText(Path.Combine(repo, ".git"), "gitdir: ../../elsewhere/other/.git\n");
+
+        var candidate = Inspect(repo);
+
+        Assert.Equal([RepoRuns.GitDirElsewhere], candidate.Runs);
+        Assert.False(candidate.Plain);
+    }
+
+    /// <summary>
+    /// The share branches of the scan that no test reached (review 0.5.0, C5): a worktree's commondir on a share, the hooks
+    /// folder and .gitmodules as links to one, a link on the way to a submodule, an old submodule's git folder on one. Each
+    /// is named and not read – without it the scan signed in to the host.
+    /// </summary>
+    [Theory]
+    [InlineData("commondir")]
+    [InlineData("hooks")]
+    [InlineData("gitmodules")]
+    [InlineData("submodule-link")]
+    [InlineData("submodule-gitdir")]
+    public void Every_way_to_a_share_is_named_and_not_read(string way)
+    {
+        // A .git written as git writes it with a share in a file; a link where a folder or file of the repository would be.
+        var share = OperatingSystem.IsWindows() ? @"\\host.invalid\share\x" : "//host.invalid/share/x";
+        Assert.SkipUnless(OperatingSystem.IsWindows() || way is "hooks" or "gitmodules" or "submodule-link",
+            "Shares in a git file are written as \\\\host\\share on Windows.");
+        var repo = _folder.Combine("scan", "r");
+        var git = Path.Combine(repo, ".git");
+        try
+        {
+            switch (way)
+            {
+                case "commondir":
+                    var worktreeGit = _folder.Combine("scan", "wtgit");
+                    Directory.CreateDirectory(worktreeGit);
+                    File.WriteAllText(Path.Combine(worktreeGit, "commondir"), share);
+                    Directory.CreateDirectory(repo);
+                    File.WriteAllText(git, $"gitdir: {worktreeGit}\n");
+                    break;
+                case "hooks":
+                    Directory.CreateDirectory(git);
+                    File.WriteAllText(Path.Combine(git, "config"), "[core]\n\tbare = false\n");
+                    Directory.CreateSymbolicLink(Path.Combine(git, "hooks"), share);
+                    break;
+                case "gitmodules":
+                    Repo("r");
+                    File.CreateSymbolicLink(Path.Combine(repo, ".gitmodules"), share);
+                    break;
+                case "submodule-link":
+                    Repo("r");
+                    File.WriteAllText(Path.Combine(repo, ".gitmodules"), "[submodule \"s\"]\n\tpath = sub/s\n");
+                    Directory.CreateSymbolicLink(Path.Combine(repo, "sub"), share);
+                    break;
+                case "submodule-gitdir":
+                    Repo("r");
+                    File.WriteAllText(Path.Combine(repo, ".gitmodules"), "[submodule \"s\"]\n\tpath = sub\n");
+                    Directory.CreateDirectory(Path.Combine(repo, "sub"));
+                    File.WriteAllText(Path.Combine(repo, "sub", ".git"), $"gitdir: {share}\n");
+                    break;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Assert.Skip($"No right to create a symbolic link: {ex.Message}");
+        }
+
+        var candidate = Inspect(repo);
+
+        Assert.Equal([RepoRuns.GitDirOnShare], candidate.Runs);
+        Assert.False(candidate.Plain);
     }
 
     /// <summary>A linked worktree in the folder whose repository lies outside: that repository goes on the board, and the list says so.</summary>

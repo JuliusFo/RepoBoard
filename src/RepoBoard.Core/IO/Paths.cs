@@ -18,8 +18,14 @@ public static class Paths
     /// <summary>The same folder or file, however written (<c>C:/x</c>, <c>C:\a\..\x\</c>).</summary>
     public static bool Same(string a, string b) => string.Equals(Full(a), Full(b), Comparison);
 
-    /// <summary>A path on another computer's share (<c>\\host\share</c>, also written with forward slashes).</summary>
-    public static bool IsShare(string path) => path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal);
+    /// <summary>
+    /// A path on another computer's share (<c>\\host\share</c>, also written with forward slashes) – or a device path
+    /// (<c>\\?\</c>, <c>\\.\</c>, <c>\??\</c>), which can name one too: <c>\??\UNC\host\share</c> reaches the share through
+    /// .NET (review 0.5.0, A12). Such a path never comes from the user, so taking every one for a share is safe.
+    /// </summary>
+    public static bool IsShare(string path) =>
+        path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal)
+        || path.StartsWith(@"\??\", StringComparison.Ordinal) || path.StartsWith("/??/", StringComparison.Ordinal);
 
     /// <summary>
     /// <paramref name="path"/> is <paramref name="folder"/> or lies below it. Both already full and normalized – this only

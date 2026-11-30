@@ -36,6 +36,7 @@ public sealed class ScanSelection(IReadOnlyList<ScanCandidate> candidates)
         RepoRuns.Hooks => BoardText.Scan_Runs_Hooks,
         RepoRuns.Includes => BoardText.Scan_Runs_Includes,
         RepoRuns.GitDirOnShare => BoardText.Scan_Runs_GitDirOnShare,
+        RepoRuns.GitDirElsewhere => BoardText.Scan_Runs_GitDirElsewhere,
         _ => BoardText.Scan_Runs_OtherSettings,
     };
 }

@@ -29,4 +29,16 @@ public sealed class PathsTests
         Assert.False(Paths.IsUnder(Path.Combine(Root, "repo2"), repo));
         Assert.False(Paths.IsUnder(Root, repo));
     }
+
+    /// <summary>A share in every way .NET reaches one: device paths too (review 0.5.0, A12 – \??\UNC\host\share read the share).</summary>
+    [Theory]
+    [InlineData(@"\\host\share\x", true)]
+    [InlineData("//host/share/x", true)]
+    [InlineData(@"\??\UNC\host\share\x", true)]
+    [InlineData(@"\\?\UNC\host\share\x", true)]
+    [InlineData(@"\\.\UNC\host\share\x", true)]
+    [InlineData("C:/repos/x", false)]
+    [InlineData("/home/me/x", false)]
+    public void A_share_is_any_path_that_can_reach_another_computer(string path, bool share) =>
+        Assert.Equal(share, Paths.IsShare(path));
 }

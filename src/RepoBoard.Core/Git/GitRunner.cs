@@ -86,6 +86,10 @@ public class GitRunner(string executable = "git")
         start.ArgumentList.Add("core.quotepath=false");
         start.ArgumentList.Add("-c");
         start.ArgumentList.Add("color.ui=false");
+        // A repository's core.protectNTFS=false lets a pull write .git./hooks/post-merge into .git/hooks and run it (review
+        // 0.5.0, A2, reproduced) – git's default everywhere since 2.24.1, so nothing else changes.
+        start.ArgumentList.Add("-c");
+        start.ArgumentList.Add("core.protectNTFS=true");
         foreach (var arg in args)
         {
             start.ArgumentList.Add(arg);
@@ -199,6 +203,10 @@ public class GitRunner(string executable = "git")
     [
         "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
         "GIT_NAMESPACE", "GIT_PREFIX", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
+        // The rest of git rev-parse --local-env-vars, and the pathspec switches: with GIT_GLOB_PATHSPECS every call with
+        // --literal-pathspecs fails, with GIT_LITERAL_PATHSPECS discard finds no :(literal) path (review 0.5.0, A21).
+        "GIT_CONFIG", "GIT_IMPLICIT_WORK_TREE", "GIT_GRAFT_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE", "GIT_SHALLOW_FILE",
+        "GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS",
     ];
 
     private static async Task WriteInputAsync(Process process, string? input, CancellationToken token)

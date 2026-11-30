@@ -38,7 +38,9 @@ public sealed class GitRunnerTests : IDisposable
     {
         var environment = Environment(mode);
 
-        foreach (var name in new[] { "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT" })
+        // Review 0.5.0, A21: the rest of git rev-parse --local-env-vars and the pathspec switches too.
+        foreach (var name in new[] { "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
+                     "GIT_CONFIG", "GIT_SHALLOW_FILE", "GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_ICASE_PATHSPECS" })
         {
             Assert.True(environment.TryGetValue(name, out var value) && value is null, name);
         }
@@ -55,6 +57,21 @@ public sealed class GitRunnerTests : IDisposable
         var lines = result.Output.Split('\n', StringSplitOptions.TrimEntries);
         Assert.Contains("GIT_ASKPASS=", lines);
         Assert.Contains("GCM_INTERACTIVE=never", lines);
+    }
+
+    /// <summary>
+    /// Review 0.5.0, A2 (reproduced): a repository's own core.protectNTFS=false let a pull write .git./hooks/post-merge into
+    /// .git/hooks and run it. git reads the protection as on in every call, whatever the repository says.
+    /// </summary>
+    [Fact]
+    public async Task The_repository_cannot_turn_off_the_protection_of_the_git_folder()
+    {
+        GitSandbox.Git(_git.Mine, "config", "core.protectNTFS", "false");
+
+        var result = await new GitRunner().RunAsync(_git.Mine, ["config", "--get", "core.protectNTFS"], GitCallMode.Background,
+            GitRunner.LocalTimeout, null, Ct);
+
+        Assert.Equal("true", result.Output.Trim());
     }
 
     /// <summary>Review 0.4.0, A21: the message names the command, not its arguments – they may hold a whole commit message.</summary>
