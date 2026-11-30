@@ -126,6 +126,34 @@ public sealed class AutoSyncQueueTests : IDisposable
     }
 
     /// <summary>
+    /// Review 0.5.0, A15 (reproduced): auto-sync waited for the network of its family with its gate held – a push of a
+    /// worktree waiting for a sign-in kept the repository "Auto-fetch" for minutes, commit locked, no status. It leaves it to
+    /// the next tick instead.
+    /// </summary>
+    [Fact]
+    public async Task Auto_sync_leaves_a_repository_whose_family_is_on_the_network_to_the_next_tick()
+    {
+        var (board, git) = await BoardAsync(repos: 1);
+        var repo = board.Repos[0];
+        var worktreePath = _folder.Combine("worktree");
+        Directory.CreateDirectory(worktreePath);
+        File.WriteAllText(Path.Combine(worktreePath, ".git"), "gitdir: elsewhere");
+        git.Worktrees = $"worktree {repo.Path}\0HEAD {new string('a', 40)}\0branch refs/heads/main\0\0"
+            + $"worktree {worktreePath}\0HEAD {new string('b', 40)}\0branch refs/heads/side\0\0";
+        await board.RefreshAsync(repo, Ct);
+        git.FetchTime = TimeSpan.FromSeconds(5);
+        var click = board.FetchAsync(Assert.Single(repo.Worktrees), Ct); // the worktree's click holds the family's network
+        await Wait.UntilAsync(() => git.Fetches == 1, "the click's fetch");
+
+        await board.AutoSyncAsync(repo, Ct);
+
+        Assert.False(click.IsCompleted); // auto-sync did not wait for it
+        Assert.Equal(1, git.Fetches);
+        Assert.Null(repo.LastAutoSync); // due again on the next tick
+        await click;
+    }
+
+    /// <summary>
     /// Review 0.5.0, A17: after a fetch every worktree's status was read at once – 25 Claude worktrees, 25 git processes per
     /// fetch. No more than the tick reads at once.
     /// </summary>

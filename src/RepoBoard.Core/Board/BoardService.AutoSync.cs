@@ -83,6 +83,14 @@ public sealed partial class BoardService
 
     private async Task AutoSyncLockedAsync(RepoState repo, CancellationToken ct)
     {
+        // A push of a worktree waiting for a sign-in, or "Fetch all" on every slot: waiting here held this repository's gate
+        // meanwhile – "Auto-fetch" for minutes, commit locked, no status (review 0.5.0, A15). Not due-marked: the next tick
+        // tries again. A slot taken right after this look only means the old wait.
+        if (repo.FamilyNetwork.CurrentCount == 0 || _network.CurrentCount == 0)
+        {
+            return;
+        }
+
         repo.LastAutoSync = time.GetUtcNow();
         var behindBefore = repo.Status?.Behind ?? 0;
         var fetched = await RunLockedAsync(repo, SyncText.Op_AutoFetch, network: true,
