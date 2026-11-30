@@ -276,6 +276,32 @@ public sealed class UpdateStateTests : IDisposable
         updates.Dispose();
     }
 
+    /// <summary>
+    /// Code review R2: an operation that already ran when the update state started (auto-sync starts with the host) and a
+    /// download ready from the last session – the button stayed closed after the operation, for its start was never seen.
+    /// </summary>
+    [Fact]
+    public async Task Restart_opens_once_an_operation_that_ran_at_start_ends()
+    {
+        using var git = new GitSandbox();
+        await _board.AddAsync([git.Mine], TestContext.Current.CancellationToken);
+        var repo = Assert.Single(_board.Repos);
+        _updater.Downloaded = Next;
+        repo.Busy = "Auto-fetch";
+        var updates = Create();
+        await updates.StartAsync();
+        Assert.False(updates.CanRestart);
+        var changes = 0;
+        updates.Changed += () => changes++;
+
+        repo.Busy = null;
+        _board.ClearError(repo);
+
+        Assert.True(updates.CanRestart);
+        Assert.Equal(1, changes);
+        updates.Dispose();
+    }
+
     [Fact]
     public async Task An_updater_that_cannot_start_does_not_stop_the_app_from_ending()
     {

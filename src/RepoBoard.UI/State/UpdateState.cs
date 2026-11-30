@@ -133,6 +133,9 @@ public sealed class UpdateState(IAppUpdater updater, BoardService board, AppExit
 
         _started = _time.GetLocalNow();
         _background = _time.CreateTimer(_ => CheckIfDue(), null, BackgroundTick, BackgroundTick);
+        // From the state at hand: an operation that runs already and ends without another change of the board left a download
+        // that is ready at start closed (code review R2).
+        _restartBlocked = board.Working is not null;
         board.Changed += OnBoardChanged;
         if (Downloaded() is { } downloaded)
         {

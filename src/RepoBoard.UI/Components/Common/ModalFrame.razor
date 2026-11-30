@@ -11,7 +11,8 @@
 <div class="dialog @Class" role="@(Alert ? "alertdialog" : "dialog")" aria-modal="true" aria-label="@Label" tabindex="-1" @ref="_box"
      @onkeydown="OnKeyDown">
     @ChildContent
-    <span class="focus-guard" tabindex="0" aria-hidden="true" @ref="_tail"></span>
+    @* Named, not aria-hidden: a focusable element hidden from screen readers is a known accessibility trap (code review R2). *@
+    <span class="focus-guard" tabindex="0" aria-label="@Label" @ref="_tail"></span>
 </div>
 <span class="focus-guard" tabindex="0" @onfocus="FocusAsync"></span>
 
