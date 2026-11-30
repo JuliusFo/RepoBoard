@@ -416,11 +416,21 @@ public static class RepoScanner
     }
 
     /// <summary>A folder from <paramref name="root"/> down to <paramref name="path"/> (both full) is a link to a share.</summary>
-    private static bool LinkedToShareOnTheWay(string root, string path)
+    internal static bool LinkedToShareOnTheWay(string root, string path, Func<string, bool>? linkedToShare = null)
     {
+        // From the top down, stopping at the first link to a share: reading the link of a path below a link resolves that link
+        // first (Windows), so a check from the bottom sent the sign-in to the share before it saw the link (code review R2,
+        // reproduced with junctions).
+        var steps = new Stack<string>();
         for (var folder = path; folder is not null && !IO.Paths.Same(folder, root); folder = System.IO.Path.GetDirectoryName(folder))
         {
-            if (LinkedToShare(folder))
+            steps.Push(folder);
+        }
+
+        var linked = linkedToShare ?? LinkedToShare;
+        foreach (var step in steps) // the top first
+        {
+            if (linked(step))
             {
                 return true;
             }

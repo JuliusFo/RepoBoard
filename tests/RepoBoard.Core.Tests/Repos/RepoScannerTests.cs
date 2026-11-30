@@ -410,6 +410,28 @@ public sealed class RepoScannerTests : IDisposable
         Assert.False(candidate.Plain);
     }
 
+    /// <summary>
+    /// Code review R2 (reproduced with junctions): the links on the way were checked from the bottom, and reading the link of
+    /// worktrees/x/gitdir resolved x first – a sign-in to the share before x was seen as a link to it. From the top, nothing
+    /// below a link to a share is read.
+    /// </summary>
+    [Fact]
+    public void Links_on_the_way_are_checked_from_the_top_and_nothing_below_a_share_is_read()
+    {
+        var root = _folder.Combine("repo", ".git");
+        var link = Path.Combine(root, "worktrees", "x");
+        var asked = new List<string>();
+
+        var found = RepoScanner.LinkedToShareOnTheWay(root, Path.Combine(link, "gitdir"), path =>
+        {
+            asked.Add(path);
+            return path == link;
+        });
+
+        Assert.True(found);
+        Assert.Equal([Path.Combine(root, "worktrees"), link], asked);
+    }
+
     /// <summary>A linked worktree in the folder whose repository lies outside: that repository goes on the board, and the list says so.</summary>
     [Fact]
     public void A_linked_worktree_names_its_repository_and_whether_it_lies_outside_the_folder()
