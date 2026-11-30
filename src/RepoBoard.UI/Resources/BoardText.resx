@@ -203,6 +203,12 @@
   <data name="UnstageAll" xml:space="preserve">
     <value>Unstage all</value>
   </data>
+  <data name="StageAll_OnlyConflicts" xml:space="preserve">
+    <value>Only conflicted files are left – open each and mark it as resolved</value>
+  </data>
+  <data name="UnstageAll_Nothing" xml:space="preserve">
+    <value>Nothing is staged – conflicted files are staged by “Resolved”</value>
+  </data>
   <data name="NoChanges" xml:space="preserve">
     <value>No changes.</value>
   </data>
@@ -662,6 +668,9 @@ Log: {1}</value>
   <data name="Conflict_Open_Hint" xml:space="preserve">
     <value>Open in VS Code – resolve the conflict there, also in its merge editor</value>
   </data>
+  <data name="Conflict_Open_BothDeleted" xml:space="preserve">
+    <value>Both sides deleted this file – there is nothing to open; mark it as resolved</value>
+  </data>
   <data name="Conflict_Resolved" xml:space="preserve">
     <value>Resolved</value>
     <comment>Button: mark a conflicted file as resolved</comment>
@@ -823,14 +832,14 @@ Log: {1}</value>
     <value>its .git points to the git folder of another repository outside the scanned folder – a commit here writes into that repository</value>
   </data>
   <data name="Discard_Hint" xml:space="preserve">
-    <value>Discard the changes to this file…</value>
+    <value>Discard the changes to this file …</value>
   </data>
   <data name="Discard_All" xml:space="preserve">
     <value>Discard all</value>
     <comment>Button in the head of the unstaged files</comment>
   </data>
   <data name="Discard_All_Hint" xml:space="preserve">
-    <value>Discard every change that is not staged…</value>
+    <value>Discard every change that is not staged …</value>
   </data>
   <data name="Discard_TitleOne" xml:space="preserve">
     <value>Discard the changes to {0} file?</value>
@@ -889,7 +898,7 @@ Log: {1}</value>
     <value>Apply the changes and drop the entry – it stays if a conflict comes up</value>
   </data>
   <data name="Stash_Drop_Hint" xml:space="preserve">
-    <value>Drop this entry…</value>
+    <value>Drop this entry …</value>
   </data>
   <data name="Stash_Files_Hint" xml:space="preserve">
     <value>Show or hide the files of this entry</value>

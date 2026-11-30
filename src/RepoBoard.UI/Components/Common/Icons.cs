@@ -53,7 +53,7 @@ internal static class Icons
     public static readonly MarkupString Branch = Svg(
         """<path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>""");
 
-    /// <summary>Lucide <c>check</c>: up to date; the current branch.</summary>
+    /// <summary>Lucide <c>check</c>: done – up to date; the current branch; every conflict resolved (review 0.5.0, A29).</summary>
     public static readonly MarkupString Check = Svg(
         """<path d="M20 6 9 17l-5-5"/>""");
 

@@ -198,6 +198,12 @@
   <data name="UnstageAll" xml:space="preserve">
     <value>Alle unstagen</value>
   </data>
+  <data name="StageAll_OnlyConflicts" xml:space="preserve">
+    <value>Nur noch Dateien mit Konflikt – jede öffnen und als gelöst markieren</value>
+  </data>
+  <data name="UnstageAll_Nothing" xml:space="preserve">
+    <value>Nichts ist gestagt – Dateien mit Konflikt stagt „Gelöst“</value>
+  </data>
   <data name="NoChanges" xml:space="preserve">
     <value>Keine Änderungen.</value>
   </data>
@@ -596,6 +602,9 @@ Log: {1}</value>
   </data>
   <data name="Conflict_Open_Hint" xml:space="preserve">
     <value>In VS Code öffnen – den Konflikt dort lösen, auch im Merge-Editor</value>
+  </data>
+  <data name="Conflict_Open_BothDeleted" xml:space="preserve">
+    <value>Beide Seiten haben die Datei gelöscht – es gibt nichts zu öffnen; als gelöst markieren</value>
   </data>
   <data name="Conflict_Resolved" xml:space="preserve">
     <value>Gelöst</value>

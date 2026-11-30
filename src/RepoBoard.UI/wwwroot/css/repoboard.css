@@ -46,7 +46,7 @@
     --border-strong: #3a3b44;
     --text: #e6e6ea;
     --muted: #9a9aa6;
-    --faint: #5f606b;
+    --faint: #7c7d88; /* 4.1:1 on --surface, as the light one (review 0.5.0, A27: was 2.7:1) */
     --accent: #7aa2ff;
     --accent-text: #0e1220;
     --danger: #ff6b6b;

@@ -12,10 +12,12 @@
             @if (Status is { IsClean: false })
             {
                 var stageAll = StageAllPaths;
-                <button class="btn small ghost" disabled="@(stageAll is null)" @onclick="() => GuardAsync(() => Board.StageAsync(Repo, stageAll!, default))">@BoardText.StageAll</button>
+                @* A closed button says why (review 0.5.0, A28). *@
+                <button class="btn small ghost" disabled="@(stageAll is null)" title="@(stageAll is null ? BoardText.StageAll_OnlyConflicts : null)"
+                        @onclick="() => GuardAsync(() => Board.StageAsync(Repo, stageAll!, default))">@BoardText.StageAll</button>
                 var unstageAll = UnstageAllPaths;
                 <button class="btn small ghost" disabled="@(unstageAll is null)"
-                        title="@(Repo.Operation is { } blocking ? TextFormat.Format(SyncText.Pick_Operation, PullCheck.Name(blocking)) : null)"
+                        title="@(unstageAll is not null ? null : Repo.Operation is { } blocking ? TextFormat.Format(SyncText.Pick_Operation, PullCheck.Name(blocking)) : BoardText.UnstageAll_Nothing)"
                         @onclick="() => GuardAsync(() => Board.UnstageAsync(Repo, unstageAll!, default))">@BoardText.UnstageAll</button>
             }
         </header>
@@ -70,7 +72,8 @@
                         <div class="file conflict @(IsSelected(selected, file, false) ? "selected" : "")" @key="ConflictKey(file)">
                             <span class="letter l-U" title="@kind">U</span>
                             <button class="path" title="@($"{VisibleText.Of(file.Path)} – {kind}")" @onclick="() => Select(file, false)"><span>@VisibleText.Of(file.Path)</span></button>
-                            <button class="btn small ghost" title="@BoardText.Conflict_Open_Hint" disabled="@(file is { Index: 'D', WorkTree: 'D' })"
+                            <button class="btn small ghost" disabled="@(file is { Index: 'D', WorkTree: 'D' })"
+                                    title="@(file is { Index: 'D', WorkTree: 'D' } ? BoardText.Conflict_Open_BothDeleted : BoardText.Conflict_Open_Hint)"
                                     @onclick="() => Guard(() => Desktop.OpenInEditor(Repo.Path, file.Path))">@Icons.Code @BoardText.Conflict_Open</button>
                             <button class="btn small ghost" title="@BoardText.Conflict_Resolved_Hint" disabled="@(Repo.Busy is not null)"
                                     @onclick="() => MarkResolved(file)">@BoardText.Conflict_Resolved</button>
