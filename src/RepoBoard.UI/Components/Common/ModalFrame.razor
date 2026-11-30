@@ -4,7 +4,9 @@
    No script: the guards are plain focusable elements, which RepoBoard's content policy allows. *@
 @inherits BoardComponent
 
-<div class="modal-backdrop" @onclick="OnCancel"></div>
+@* The second click of a double click is no click on the backdrop: a dialog that shrinks after the first (the clean-up's
+   second question) closed under it (E2E with real mouse, R2). *@
+<div class="modal-backdrop" @onclick="OnBackdrop"></div>
 @* Shift+Tab before the first element goes to the stop at the end of the box, and from there to its last button: without a
    script the frame does not know that button (code review R2 – Shift+Tab went between guard and box only). *@
 <span class="focus-guard" tabindex="0" @onfocus="() => FocusQuietlyAsync(_tail)"></span>
@@ -44,6 +46,8 @@
             await FocusAsync();
         }
     }
+
+    private Task OnBackdrop(MouseEventArgs e) => e.Detail >= 2 ? FocusAsync() : OnCancel.InvokeAsync();
 
     private Task OnKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? OnCancel.InvokeAsync() : Task.CompletedTask;
 }
