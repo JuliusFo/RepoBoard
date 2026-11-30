@@ -126,6 +126,34 @@ public sealed class AutoSyncQueueTests : IDisposable
     }
 
     /// <summary>
+    /// Review 0.5.0, A17: after a fetch every worktree's status was read at once – 25 Claude worktrees, 25 git processes per
+    /// fetch. No more than the tick reads at once.
+    /// </summary>
+    [Fact]
+    public async Task The_worktrees_status_is_read_no_more_at_once_than_the_tick_reads()
+    {
+        var (board, git) = await BoardAsync(repos: 1);
+        var repo = board.Repos[0];
+        var list = $"worktree {repo.Path}\0HEAD {new string('a', 40)}\0branch refs/heads/main\0\0";
+        for (var i = 0; i < 20; i++)
+        {
+            var path = _folder.Combine($"wt{i}");
+            Directory.CreateDirectory(path);
+            File.WriteAllText(Path.Combine(path, ".git"), "gitdir: elsewhere");
+            list += $"worktree {path}\0HEAD {new string('b', 40)}\0branch refs/heads/w{i}\0\0";
+        }
+
+        git.Worktrees = list;
+        await board.RefreshAsync(repo, Ct);
+        Assert.Equal(20, repo.Worktrees.Count);
+        git.StatusTime = TimeSpan.FromMilliseconds(50);
+
+        await board.FetchAsync(repo, Ct);
+
+        Assert.InRange(git.MostStatusAtOnce, 2, BoardService.MaxParallelReads);
+    }
+
+    /// <summary>
     /// Review 0.4.0, A9 (decision of the user): a worktree entry on another host's share comes from a file in the repository –
     /// reading its status every tick would send a sign-in there. Only for a repository on a share itself.
     /// </summary>
@@ -265,6 +293,13 @@ public sealed class AutoSyncQueueTests : IDisposable
         public TimeSpan FetchTime { get; set; } = TimeSpan.FromMilliseconds(300);
 
         public int StatusReads { get; private set; }
+
+        /// <summary>How long a status read takes – zero unless a test measures how many run at once.</summary>
+        public TimeSpan StatusTime { get; set; } = TimeSpan.Zero;
+
+        public int MostStatusAtOnce { get; private set; }
+
+        private int _statusRunning;
         public int Fetches { get; private set; }
         public int MostAtOnce { get; private set; }
         public int MostBusy { get; private set; }
@@ -289,6 +324,19 @@ public sealed class AutoSyncQueueTests : IDisposable
                 lock (_lock)
                 {
                     StatusReads++;
+                    MostStatusAtOnce = Math.Max(MostStatusAtOnce, ++_statusRunning);
+                }
+
+                try
+                {
+                    await Task.Delay(StatusTime, cancellationToken);
+                }
+                finally
+                {
+                    lock (_lock)
+                    {
+                        _statusRunning--;
+                    }
                 }
             }
 

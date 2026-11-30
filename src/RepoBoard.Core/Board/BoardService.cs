@@ -115,11 +115,14 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
         {
             await SaveAsync(ct);
             Notify();
-            await Task.WhenAll(added.Select(async r =>
+            // No more status reads at once than the tick makes: a scan that adds 40 repositories started 80 git processes
+            // (review 0.5.0, A17).
+            await EachAsync(added, MaxParallelReads, async (r, c) =>
             {
-                await RefreshAsync(r, ct);
-                await RefreshWorktreesAsync(r, ct);
-            }));
+                await RefreshAsync(r, c);
+                await RefreshWorktreesAsync(r, c);
+                return true;
+            }, ct, readOnly: true);
         }
 
         return added.Count;
@@ -231,6 +234,7 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
         if (switchedOn)
         {
             repo.LastAutoSync = null; // due on the next tick, not after a whole interval
+            repo.LastAutoError = null; // the same failure days later is news again (review 0.5.0, A16)
         }
 
         if (!entry.AutoPull)
@@ -340,8 +344,12 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
         repo.StatusFailed || repo.StatusReadAt is not { } read || time.GetElapsedTime(read) >= (repo.Watched ? WatchedRefresh : UnwatchedRefresh);
 
     /// <summary>After a fetch or pull in a repository: its worktrees share the refs, their ahead and behind changed too.</summary>
+    /// <summary>
+    /// The worktrees' status after an operation of their repository – at most <see cref="MaxParallelReads"/> at once: 25
+    /// Claude worktrees started 25 git status per fetch (review 0.5.0, A17).
+    /// </summary>
     private Task RefreshWorktreesAsync(RepoState repo, CancellationToken ct, RepoState? except = null) =>
-        Task.WhenAll(repo.Worktrees.Where(w => w != except).Select(w => RefreshAsync(w, ct)));
+        EachAsync(repo.Worktrees.Where(w => w != except), MaxParallelReads, RefreshAsync, ct, readOnly: true);
 
     /// <summary>
     /// Reads the status again; skipped while an operation runs on the repository (it refreshes when done). False when

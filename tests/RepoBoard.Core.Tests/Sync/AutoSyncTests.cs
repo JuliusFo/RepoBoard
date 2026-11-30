@@ -221,6 +221,22 @@ public sealed class AutoSyncTests : IDisposable
         Assert.Single(_board.Activity.Entries, e => e.Kind == ActivityKind.Error);
     }
 
+    /// <summary>Review 0.5.0, A16: switched off and on again days later, the same failure is news again – an entry, a notification.</summary>
+    [Fact]
+    public async Task The_same_failure_after_switching_auto_sync_off_and_on_is_logged_again()
+    {
+        var repo = await AddMineAsync(autoPull: false);
+        await _board.SetAutoFetchAsync(repo, true, Ct);
+        GitSandbox.Git(_git.Mine, "remote", "set-url", "origin", Path.Combine(_git.Root, "gone.git"));
+        await _board.AutoSyncAsync(repo, Ct);
+
+        await _board.SetAutoFetchAsync(repo, false, Ct);
+        await _board.SetAutoFetchAsync(repo, true, Ct);
+        await _board.AutoSyncAsync(repo, Ct);
+
+        Assert.Equal(2, _board.Activity.Entries.Count(e => e.Kind == ActivityKind.Error));
+    }
+
     /// <summary>
     /// A stopped revert: git itself fast-forwards past REVERT_HEAD, so <see cref="PullCheck"/> is the only thing that keeps
     /// auto-pull out (ADR 0003, review 0.4.0, C1 – reproduced with git 2.41).
