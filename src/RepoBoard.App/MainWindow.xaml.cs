@@ -27,7 +27,7 @@ public partial class MainWindow : Window
         {
             theme.AttachWebView(e.WebView.CoreWebView2);
             HoldMouseWhileDragging(e.WebView);
-            capture.Attach(e.WebView); // each frame shown once it is really there (ADR 0009)
+            capture.Attach(e.WebView); // each frame shown once it is really there (ADR 0009), restarted below (ADR 0019)
             // The page's language is the UI's, so a screen reader reads German as German (review 0.4.0, A30). From the host:
             // the page's CSP allows no inline script.
             var language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
@@ -44,6 +44,27 @@ public partial class MainWindow : Window
                         _logger.LogWarning(ex, "Setting the page's language failed");
                     }
                 };
+            }
+        };
+
+        // Back from minimized or from the notification area, the picture is captured anew: the way out should it stand, or
+        // stand in the old size after maximizing (FerretSharp 2026-10-30/11-06, ADR 0019). Not at the first show: the
+        // capture is attached only once the WebView has started.
+        var minimized = false;
+        StateChanged += (_, _) =>
+        {
+            if (minimized && WindowState != WindowState.Minimized)
+            {
+                capture.Restart("back from minimized");
+            }
+
+            minimized = WindowState == WindowState.Minimized;
+        };
+        IsVisibleChanged += (_, e) =>
+        {
+            if (e.NewValue is true && WindowState != WindowState.Minimized)
+            {
+                capture.Restart("shown from the notification area");
             }
         };
 

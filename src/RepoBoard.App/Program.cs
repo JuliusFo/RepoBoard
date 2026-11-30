@@ -68,6 +68,14 @@ internal static class Program
 
         using (instance)
         {
+            // ADR 0019 (FerretSharp ADR 0043): WPF renders in software in a remote session on its own, and the WebView's every
+            // frame is then read back from the GPU – the picture lags over RDP. Read once when WPF's media system starts, so
+            // before the app exists.
+            if (CommandLine.GpuInRemoteSession(args))
+            {
+                AppContext.SetSwitch(DisplayWatch.HardwareAccelerationInRdp, true);
+            }
+
             var app = new App(paths, args);
             app.InitializeComponent();
             return app.Run();

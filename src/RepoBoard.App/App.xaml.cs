@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Win32;
 using RepoBoard.App.Services;
 using RepoBoard.Core;
 using RepoBoard.Core.Board;
@@ -32,6 +33,8 @@ public partial class App : Application
     private AppExit? _appExit;
     private bool _exiting;
     private bool _shutdownRequested;
+    private PowerModeChangedEventHandler? _powerModeChanged;
+    private SessionSwitchEventHandler? _sessionSwitch;
 
     /// <summary>Started by <see cref="Program.Main"/>, which holds the data folder's instance lock.</summary>
     internal App(AppPaths paths, string[] args)
@@ -88,6 +91,7 @@ public partial class App : Application
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton(theme);
         builder.Services.AddSingleton<WebViewCapture>();
+        builder.Services.AddSingleton<DisplayWatch>();
         builder.Services.AddSingleton(new GitRunner());
         builder.Services.AddSingleton<GitClient>();
         builder.Services.AddSingleton(services => new ConfigStore(_paths.ConfigFile, services.GetRequiredService<TimeProvider>()));
@@ -104,6 +108,9 @@ public partial class App : Application
         builder.Services.AddHostedService<AutoSyncService>();
         builder.Services.AddSingleton<MainWindow>();
         _host = builder.Build();
+        // Before the window: its line comes before the control's handler of a display change can hang (ADR 0019).
+        _host.Services.GetRequiredService<DisplayWatch>().Start();
+        WatchSleep(_host.Services.GetRequiredService<WebViewCapture>());
 
         var board = _host.Services.GetRequiredService<BoardService>();
         await board.LoadAsync(CancellationToken.None);
@@ -132,6 +139,31 @@ public partial class App : Application
 
         // Never throws: a failed check is a note in the settings.
         await updates.StartAsync();
+    }
+
+    /// <summary>
+    /// The WebView's picture could stay frozen after waking (<see cref="WebViewCapture"/>): its capture is restarted then –
+    /// also when the session comes back to a screen (from RDP to the console or back, unlocked). From FerretSharp (ADR 0019).
+    /// </summary>
+    private void WatchSleep(WebViewCapture capture)
+    {
+        _powerModeChanged = (_, args) =>
+        {
+            Log.Information("Power mode {Mode}", args.Mode);
+            if (args.Mode == PowerModes.Resume)
+            {
+                capture.RestartSoon("after sleep");
+            }
+        };
+        SystemEvents.PowerModeChanged += _powerModeChanged;
+        _sessionSwitch = (_, args) =>
+        {
+            if (args.Reason is SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect or SessionSwitchReason.SessionUnlock)
+            {
+                capture.RestartSoon($"session {args.Reason}"); // DisplayWatch logs the switch itself
+            }
+        };
+        SystemEvents.SessionSwitch += _sessionSwitch;
     }
 
     /// <summary>From the tray, a notification or a second start: the window comes back as it was, in front.</summary>
@@ -280,6 +312,16 @@ public partial class App : Application
         _tray?.Dispose();
         _signal?.Dispose();
         _notifier?.Dispose();
+        if (_powerModeChanged is not null)
+        {
+            SystemEvents.PowerModeChanged -= _powerModeChanged; // a static event: it would keep the app's objects alive
+        }
+
+        if (_sessionSwitch is not null)
+        {
+            SystemEvents.SessionSwitch -= _sessionSwitch;
+        }
+
         if (_host is { } host)
         {
             Task.Run(async () =>
