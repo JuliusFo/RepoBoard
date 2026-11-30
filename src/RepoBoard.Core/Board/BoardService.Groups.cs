@@ -180,8 +180,9 @@ public sealed partial class BoardService
         }
 
         var taken = cleaned;
-        return _groups.Any(g => RepoGroup.Names.Equals(g.Name, taken) && !RepoGroup.Names.Equals(g.Name, except))
-            ? TextFormat.Format(SyncText.Group_NameTaken, cleaned)
+        // The group's own spelling: "work" typed is refused as "Work", the name the board shows.
+        return _groups.FirstOrDefault(g => RepoGroup.Names.Equals(g.Name, taken) && !RepoGroup.Names.Equals(g.Name, except)) is { } other
+            ? TextFormat.Format(SyncText.Group_NameTaken, other.Name)
             : null;
     }
 

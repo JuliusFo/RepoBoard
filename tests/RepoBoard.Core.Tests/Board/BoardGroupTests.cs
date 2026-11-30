@@ -90,7 +90,7 @@ public sealed class BoardGroupTests : IDisposable
         var renamed = await board.RenameGroupAsync("Other", name, Ct);
 
         var expected = name == "taken"
-            ? TextFormat.Format(SyncText.Group_NameTaken, "taken")
+            ? TextFormat.Format(SyncText.Group_NameTaken, "Taken") // as the board shows it
             : TextFormat.Format(SyncText.Group_NameInvalid, RepoGroup.MaxNameLength);
         Assert.Equal(expected, added);
         Assert.Equal(expected, renamed);

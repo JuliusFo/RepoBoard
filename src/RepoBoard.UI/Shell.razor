@@ -21,31 +21,34 @@
                 </button>
             }
         </nav>
-        <div class="spacer"></div>
-        <UpdateIndicator />
-        @if (Board.AutoSyncPaused)
-        {
-            <span class="paused" title="@BoardText.Paused_Hint">
-                @BoardText.Paused
-                <button class="btn small" @onclick="() => Guard(() => Board.SetAutoSyncPaused(false))">@Icons.Resume @BoardText.Resume</button>
-            </span>
-        }
-        <label class="interval" title="@BoardText.Interval_Hint">
-            @BoardText.Interval_Label
-            <select value="@Board.AutoSyncMinutes" @onchange="e => GuardAsync(() => Board.SetAutoSyncMinutesAsync(int.Parse((string)e.Value!, System.Globalization.CultureInfo.InvariantCulture), default))">
-                @foreach (var minutes in BoardConfig.Intervals)
-                {
-                    <option value="@minutes">@TextFormat.Format(BoardText.Interval_Minutes, minutes)</option>
-                }
-            </select>
-        </label>
-        <button class="btn icon-only" title="@BoardText.Refresh_Hint" @onclick="() => GuardAsync(() => Board.RefreshAllAsync(default))">@Icons.Refresh</button>
-        <button class="btn" title="@BoardText.FetchAll_Hint" @onclick="FetchAll">@Icons.Fetch @BoardText.FetchAll</button>
-        <button class="btn" title="@BoardText.UpdateAll_Hint" disabled="@(Board.Repos.Count == 0)"
-                @onclick="() => _update = new(BoardText.UpdateAll_Title, Board.Repos)">@Icons.Pull @BoardText.UpdateAll</button>
-        <button class="btn" title="@BoardText.Scan_Hint" @onclick="Scan">@BoardText.Scan</button>
-        <button class="btn primary" title="@BoardText.Add_Hint" @onclick="Add">@Icons.Plus @BoardText.Add</button>
-        <SettingsMenu Settings="Board.Settings" Paused="Board.AutoSyncPaused" OnCleanUpBranches="() => _branchCleanup = true" />
+        @* Moves to a second line as a whole when the window is too narrow for one (WP-11: "Update all" made the line ~180 px
+           wider than 1440 px; the add button and the settings were cut off). *@
+        <div class="tools">
+            <UpdateIndicator />
+            @if (Board.AutoSyncPaused)
+            {
+                <span class="paused" title="@BoardText.Paused_Hint">
+                    @BoardText.Paused
+                    <button class="btn small" @onclick="() => Guard(() => Board.SetAutoSyncPaused(false))">@Icons.Resume @BoardText.Resume</button>
+                </span>
+            }
+            <label class="interval" title="@BoardText.Interval_Hint">
+                @BoardText.Interval_Label
+                <select value="@Board.AutoSyncMinutes" @onchange="e => GuardAsync(() => Board.SetAutoSyncMinutesAsync(int.Parse((string)e.Value!, System.Globalization.CultureInfo.InvariantCulture), default))">
+                    @foreach (var minutes in BoardConfig.Intervals)
+                    {
+                        <option value="@minutes">@TextFormat.Format(BoardText.Interval_Minutes, minutes)</option>
+                    }
+                </select>
+            </label>
+            <button class="btn icon-only" title="@BoardText.Refresh_Hint" @onclick="() => GuardAsync(() => Board.RefreshAllAsync(default))">@Icons.Refresh</button>
+            <button class="btn" title="@BoardText.FetchAll_Hint" @onclick="FetchAll">@Icons.Fetch @BoardText.FetchAll</button>
+            <button class="btn" title="@BoardText.UpdateAll_Hint" disabled="@(Board.Repos.Count == 0)"
+                    @onclick="() => _update = new(BoardText.UpdateAll_Title, Board.Repos)">@Icons.Pull @BoardText.UpdateAll</button>
+            <button class="btn" title="@BoardText.Scan_Hint" @onclick="Scan">@BoardText.Scan</button>
+            <button class="btn primary" title="@BoardText.Add_Hint" @onclick="Add">@Icons.Plus @BoardText.Add</button>
+            <SettingsMenu Settings="Board.Settings" Paused="Board.AutoSyncPaused" OnCleanUpBranches="() => _branchCleanup = true" />
+        </div>
     </header>
 
     <main class="board">

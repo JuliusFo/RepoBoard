@@ -86,10 +86,12 @@ code { font-family: var(--mono); font-size: 12px; }
 .app { display: flex; flex-direction: column; height: 100vh; }
 
 .topbar {
-  display: flex; align-items: center; gap: 12px; flex: none;
-  height: 50px; padding: 0 14px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex: none;
+  min-height: 50px; padding: 10px 14px;
   background: var(--surface); border-bottom: 1px solid var(--border);
 }
+/* The buttons on the right; too narrow for one line, they go to a second one as a whole, still on the right (WP-11). */
+.tools { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 .brand { font-weight: 600; font-size: 15px; white-space: nowrap; }
 .brand span { color: var(--accent); }
 .spacer { flex: 1; }
