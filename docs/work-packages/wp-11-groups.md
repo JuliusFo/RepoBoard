@@ -1,6 +1,6 @@
 # WP-11 Gruppen und „Alles aktualisieren“
 
-Branch `wp/11-groups`, 2026-11-30, noch nicht released.
+Branch `wp/11-groups`, 2026-11-30, Release 1.1.0.
 
 ## Planung (aus `docs/roadmap.md`)
 - Repos in Gruppen (z. B. Arbeit, Privat, FerretSharp-Umfeld), zuklappbar, Reihenfolge per Ziehen; Fetch/Pull/Auto-Sync je Gruppe.
