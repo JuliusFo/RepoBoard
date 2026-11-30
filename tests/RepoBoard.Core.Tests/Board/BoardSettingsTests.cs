@@ -54,14 +54,19 @@ public sealed class BoardSettingsTests : IDisposable
             return s with { UpdateNotified = "0.2.0" };
         }, Ct), Ct);
         Assert.True(firstReading.Wait(TimeSpan.FromSeconds(10), Ct));
-        var second = Task.Run(() => board.UpdateSettingsAsync(s => s with { CloseToTray = false }, Ct), Ct);
-        // The second change waits for the first: without the lock it ran past it and was done at once. A slow machine can
-        // only make this wait longer, never green without the lock (review 0.4.0, C6: a fixed 100 ms could pass unlocked).
+        string? seen = "not run";
+        var second = Task.Run(() => board.UpdateSettingsAsync(s =>
+        {
+            seen = s.UpdateNotified;
+            return s with { CloseToTray = false };
+        }, Ct), Ct);
+        // The second change reads what the first wrote: without the lock it read the settings before it (review 0.5.0, C9 –
+        // "not done yet after a second" could also pass unlocked on a slow machine).
         await Task.WhenAny(second, Task.Delay(TimeSpan.FromSeconds(1), Ct));
-        Assert.False(second.IsCompleted, "the second change did not wait for the first");
         firstMayFinish.Set();
         await Task.WhenAll(first, second);
 
+        Assert.Equal("0.2.0", seen);
         Assert.Equal(("0.2.0", false), (board.Settings.UpdateNotified, board.Settings.CloseToTray));
     }
 }

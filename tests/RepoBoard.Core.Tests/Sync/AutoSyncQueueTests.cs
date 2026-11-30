@@ -16,7 +16,7 @@ namespace RepoBoard.Core.Tests.Sync;
 public sealed class AutoSyncQueueTests : IDisposable
 {
     private readonly TestFolder _folder = new();
-    private readonly FakeTimeProvider _time = new();
+    private readonly FlakyTime _time = new();
     private readonly ErrorLog _log = new();
 
     private CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -31,6 +31,64 @@ public sealed class AutoSyncQueueTests : IDisposable
         Assert.Equal(7, git.Fetches);
         Assert.Equal(BoardService.MaxParallelNetwork - 1, git.MostAtOnce);
         Assert.True(git.MostBusy <= BoardService.MaxParallelNetwork - 1, $"{git.MostBusy} repositories were busy at once");
+    }
+
+    /// <summary>
+    /// Review 0.5.0, A9 (reproduced): a run offline takes minutes, and the repositories still waiting in it were fetched and
+    /// fast-forwarded after the user paused auto-sync, switched it off for them or removed them from the board.
+    /// </summary>
+    [Theory]
+    [InlineData("pause")]
+    [InlineData("off")]
+    [InlineData("remove")]
+    public async Task What_the_user_stops_during_a_run_is_left_alone(string stop)
+    {
+        var (board, git) = await BoardAsync(repos: 5);
+        git.FetchTime = TimeSpan.FromSeconds(1);
+        var run = board.AutoSyncDueAsync(Ct);
+        await Wait.UntilAsync(() => git.Fetches == BoardService.MaxParallelNetwork - 1, "the first fetches");
+
+        foreach (var repo in board.Repos.Skip(3).ToList())
+        {
+            switch (stop)
+            {
+                case "pause":
+                    board.SetAutoSyncPaused(true);
+                    break;
+                case "off":
+                    await board.SetAutoFetchAsync(repo, false, Ct);
+                    break;
+                default:
+                    await board.RemoveAsync(repo, Ct);
+                    break;
+            }
+        }
+
+        await run;
+
+        Assert.Equal(BoardService.MaxParallelNetwork - 1, git.Fetches);
+    }
+
+    /// <summary>
+    /// Review 0.5.0, A5: at exit auto-sync starts nothing more, and the host waits for what runs – at most its limit – instead
+    /// of ending git midway.
+    /// </summary>
+    [Fact]
+    public async Task At_exit_auto_sync_starts_nothing_more_and_the_host_can_wait_for_what_runs()
+    {
+        var (board, git) = await BoardAsync(repos: 5);
+        git.FetchTime = TimeSpan.FromSeconds(1);
+        var run = board.AutoSyncDueAsync(Ct);
+        await Wait.UntilAsync(() => git.Fetches == BoardService.MaxParallelNetwork - 1, "the first fetches");
+
+        board.BeginClosing();
+
+        Assert.NotNull(board.Working);
+        Assert.False(await board.WaitUntilIdleAsync(TimeSpan.Zero, Ct));
+        Assert.True(await board.WaitUntilIdleAsync(TimeSpan.FromSeconds(30), Ct));
+        await run;
+        await board.AutoSyncDueAsync(Ct);
+        Assert.Equal(BoardService.MaxParallelNetwork - 1, git.Fetches);
     }
 
     [Fact]
@@ -65,6 +123,84 @@ public sealed class AutoSyncQueueTests : IDisposable
 
         Assert.Equal(3, git.Fetches);
         Assert.Equal(1, git.MostAtOnce);
+    }
+
+    /// <summary>
+    /// Review 0.5.0, A15 (reproduced): auto-sync waited for the network of its family with its gate held – a push of a
+    /// worktree waiting for a sign-in kept the repository "Auto-fetch" for minutes, commit locked, no status. It leaves it to
+    /// the next tick instead.
+    /// </summary>
+    [Fact]
+    public async Task Auto_sync_leaves_a_repository_whose_family_is_on_the_network_to_the_next_tick()
+    {
+        var (board, git) = await BoardAsync(repos: 1);
+        var repo = board.Repos[0];
+        var worktreePath = _folder.Combine("worktree");
+        Directory.CreateDirectory(worktreePath);
+        File.WriteAllText(Path.Combine(worktreePath, ".git"), "gitdir: elsewhere");
+        git.Worktrees = $"worktree {repo.Path}\0HEAD {new string('a', 40)}\0branch refs/heads/main\0\0"
+            + $"worktree {worktreePath}\0HEAD {new string('b', 40)}\0branch refs/heads/side\0\0";
+        await board.RefreshAsync(repo, Ct);
+        git.FetchTime = TimeSpan.FromSeconds(5);
+        var click = board.FetchAsync(Assert.Single(repo.Worktrees), Ct); // the worktree's click holds the family's network
+        await Wait.UntilAsync(() => git.Fetches == 1, "the click's fetch");
+
+        await board.AutoSyncAsync(repo, Ct);
+
+        Assert.False(click.IsCompleted); // auto-sync did not wait for it
+        Assert.Equal(1, git.Fetches);
+        Assert.Null(repo.LastAutoSync); // due again on the next tick
+        await click;
+    }
+
+    /// <summary>
+    /// A click cancelled while it waits for a network slot holds its family already: without the release in that path every
+    /// network operation of the repository and its worktrees hung for good (review 0.5.0, C6 – the path had no test).
+    /// </summary>
+    [Fact]
+    public async Task A_click_cancelled_while_it_waits_for_the_network_leaves_its_family_free()
+    {
+        var (board, git) = await BoardAsync(repos: BoardService.MaxParallelNetwork + 1);
+        git.FetchTime = TimeSpan.FromSeconds(1);
+        var busy = board.Repos.Skip(1).Select(r => board.FetchAsync(r, Ct)).ToList(); // every slot taken
+        await Wait.UntilAsync(() => git.Fetches == BoardService.MaxParallelNetwork, "the slots taken");
+        using var cancel = new CancellationTokenSource();
+        var waiting = board.FetchAsync(board.Repos[0], cancel.Token);
+        await Wait.UntilAsync(() => board.Repos[0].Busy is not null, "the click waiting for a slot");
+
+        await cancel.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+        await Task.WhenAll(busy);
+
+        Assert.True(await board.FetchAsync(board.Repos[0], Ct).WaitAsync(TimeSpan.FromSeconds(10), Ct));
+    }
+
+    /// <summary>
+    /// Review 0.5.0, A17: after a fetch every worktree's status was read at once – 25 Claude worktrees, 25 git processes per
+    /// fetch. No more than the tick reads at once.
+    /// </summary>
+    [Fact]
+    public async Task The_worktrees_status_is_read_no_more_at_once_than_the_tick_reads()
+    {
+        var (board, git) = await BoardAsync(repos: 1);
+        var repo = board.Repos[0];
+        var list = $"worktree {repo.Path}\0HEAD {new string('a', 40)}\0branch refs/heads/main\0\0";
+        for (var i = 0; i < 20; i++)
+        {
+            var path = _folder.Combine($"wt{i}");
+            Directory.CreateDirectory(path);
+            File.WriteAllText(Path.Combine(path, ".git"), "gitdir: elsewhere");
+            list += $"worktree {path}\0HEAD {new string('b', 40)}\0branch refs/heads/w{i}\0\0";
+        }
+
+        git.Worktrees = list;
+        await board.RefreshAsync(repo, Ct);
+        Assert.Equal(20, repo.Worktrees.Count);
+        git.StatusTime = TimeSpan.FromMilliseconds(50);
+
+        await board.FetchAsync(repo, Ct);
+
+        Assert.InRange(git.MostStatusAtOnce, 2, BoardService.MaxParallelReads);
     }
 
     /// <summary>
@@ -146,6 +282,75 @@ public sealed class AutoSyncQueueTests : IDisposable
         Assert.True(service.ExecuteTask!.IsCompletedSuccessfully);
     }
 
+    /// <summary>
+    /// Review 0.5.0, C2: the test above throws inside one repository, where the board catches – neither catch of the service
+    /// ran, and without one the loop ends for good. Here the clock throws once: in the status tick (it reads how old a status
+    /// is) and in the run (it reads which repositories are due). Logged, and the next tick syncs.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_tick_or_a_run_that_throws_is_logged_and_the_next_one_syncs(bool inTheTick)
+    {
+        var (board, git) = await BoardAsync(repos: 1);
+        await board.RefreshAsync(board.Repos[0], Ct); // a status read, so the tick asks how old it is
+        var log = new ErrorLog<AutoSyncService>();
+        var service = new AutoSyncService(board, _time, log);
+        _time.ThrowOnce = inTheTick ? nameof(TimeProvider.GetTimestamp) : nameof(TimeProvider.GetUtcNow);
+
+        await service.StartAsync(Ct);
+        await Wait.UntilAsync(() => log.Errors.Count == 1, "the failure logged");
+        await Wait.UntilAsync(() =>
+        {
+            _time.Advance(AutoSyncService.Tick);
+            return git.Fetches == 1;
+        }, "a sync on a later tick");
+        await service.StopAsync(Ct);
+
+        Assert.True(service.ExecuteTask!.IsCompletedSuccessfully);
+        Assert.IsType<InvalidOperationException>(Assert.Single(log.Errors));
+    }
+
+    /// <summary>A clock that throws once, on the next call of the named method (for the catches of the service).</summary>
+    private sealed class FlakyTime : FakeTimeProvider
+    {
+        public string? ThrowOnce { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => Take(nameof(GetUtcNow)) ? throw new InvalidOperationException("clock") : base.GetUtcNow();
+
+        public override long GetTimestamp() => Take(nameof(GetTimestamp)) ? throw new InvalidOperationException("clock") : base.GetTimestamp();
+
+        private bool Take(string method)
+        {
+            if (ThrowOnce != method)
+            {
+                return false;
+            }
+
+            ThrowOnce = null;
+            return true;
+        }
+    }
+
+    private sealed class ErrorLog<T> : ILogger<T>
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<Exception> _errors = new();
+
+        public IReadOnlyList<Exception> Errors => [.. _errors];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Error && exception is not null)
+            {
+                _errors.Enqueue(exception);
+            }
+        }
+    }
+
     private async Task<(BoardService Board, CountingGit Git)> BoardAsync(int repos)
     {
         var entries = Enumerable.Range(0, repos).Select(i =>
@@ -207,6 +412,13 @@ public sealed class AutoSyncQueueTests : IDisposable
         public TimeSpan FetchTime { get; set; } = TimeSpan.FromMilliseconds(300);
 
         public int StatusReads { get; private set; }
+
+        /// <summary>How long a status read takes – zero unless a test measures how many run at once.</summary>
+        public TimeSpan StatusTime { get; set; } = TimeSpan.Zero;
+
+        public int MostStatusAtOnce { get; private set; }
+
+        private int _statusRunning;
         public int Fetches { get; private set; }
         public int MostAtOnce { get; private set; }
         public int MostBusy { get; private set; }
@@ -226,11 +438,35 @@ public sealed class AutoSyncQueueTests : IDisposable
                 return new GitResult(0, Worktrees, "");
             }
 
+            // Pull asks for the upstream's remote first (code review R2).
+            if (args[0] == "symbolic-ref")
+            {
+                return new GitResult(0, "refs/heads/main\n", "");
+            }
+
+            if (args[0] == "config")
+            {
+                return new GitResult(0, "origin\n", "");
+            }
+
             if (args[0] == "status")
             {
                 lock (_lock)
                 {
                     StatusReads++;
+                    MostStatusAtOnce = Math.Max(MostStatusAtOnce, ++_statusRunning);
+                }
+
+                try
+                {
+                    await Task.Delay(StatusTime, cancellationToken);
+                }
+                finally
+                {
+                    lock (_lock)
+                    {
+                        _statusRunning--;
+                    }
                 }
             }
 

@@ -88,18 +88,16 @@ public sealed class OperationToolsTests
             OperationTools.AbortText(new OperationInfo(GitOperation.Merge, "k", null, null, null, null, null)));
     }
 
+    /// <summary>Review 0.5.0, A6: the abort of a sequence also takes the commits it already made – the question names them first.</summary>
     [Fact]
-    public void The_editor_gets_only_files_inside_the_repository()
+    public void The_abort_question_of_a_sequence_names_the_commits_that_go()
     {
-        var root = Path.GetPathRoot(Path.GetTempPath())!; // a repository at a drive's root (review WP-07)
-        var repo = Path.Combine(Path.GetTempPath(), "repo");
+        var info = new OperationInfo(GitOperation.CherryPick, "k", null, null, null, null, null, new string('a', 40));
 
-        Assert.Equal(Path.Combine(root, "a.txt"), EditorPath.FileIn(root, "a.txt"));
-        Assert.Equal(Path.Combine(repo, "src", "a.txt"), EditorPath.FileIn(repo, "src/a.txt"));
-        Assert.Equal(Path.Combine(repo, "..x"), EditorPath.FileIn(repo, "..x"));
-        Assert.Null(EditorPath.FileIn(repo, "../other/a.txt"));
-        Assert.Null(EditorPath.FileIn(repo, "."));
-        Assert.Null(EditorPath.FileIn(repo, Path.Combine(Path.GetTempPath(), "elsewhere.txt")));
+        Assert.Equal(TextFormat.Format(BoardText.Operation_AbortCommits, TextFormat.Plural(2, SyncText.CommitsOne, SyncText.CommitsOther), "two; one")
+            + " " + TextFormat.Format(BoardText.Operation_AbortText, SyncText.Operation_CherryPick),
+            OperationTools.AbortText(info, ["two", "one"]));
+        Assert.Equal(TextFormat.Format(BoardText.Operation_AbortText, SyncText.Operation_CherryPick), OperationTools.AbortText(info, []));
     }
 
     [Theory]

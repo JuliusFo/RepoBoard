@@ -43,5 +43,19 @@ public sealed class DesktopPathsTests : IDisposable
         Assert.Null(DesktopPaths.FindOnPath("code", null, null));
     }
 
+    /// <summary>
+    /// Review 0.5.0, A23: the PATH of RepoBoard's start missed VS Code installed later – with autostart until the next sign-in.
+    /// The system's and the user's PATH as Windows has them now, the process's only without them.
+    /// </summary>
+    [Fact]
+    public void A_program_gets_the_path_windows_has_now()
+    {
+        var s = Path.PathSeparator;
+
+        Assert.Equal($"C:/sys{s}C:/user/code", DesktopPaths.FreshPath("C:/sys", "C:/user/code", "C:/old"));
+        Assert.Equal("C:/sys", DesktopPaths.FreshPath("C:/sys", null, "C:/old"));
+        Assert.Equal("C:/old", DesktopPaths.FreshPath(null, "", "C:/old"));
+    }
+
     public void Dispose() => _folder.Dispose();
 }

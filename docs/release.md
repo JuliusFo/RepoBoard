@@ -5,7 +5,7 @@ Vor Änderungen an `.github/workflows/`, an der Version oder vor einem Release l
 ## Versionierung
 
 - SemVer, Version in `Directory.Build.props`, `CHANGELOG.md` pflegen (Abschnitt `## [X.Y.Z] - Datum`), Unterabschnitte in der Reihenfolge `Security`, `Added`, `Changed`, `Fixed`, `Internal`.
-- Mit dem CHANGELOG den Release-Stand der Pakete setzen: Spalte „Release“ im Index `docs/work-packages/README.md`, „noch ohne Release“ im Kopf jedes Protokolls.
+- Mit dem CHANGELOG den Release-Stand der Pakete setzen: Spalte „Release“ im Index `docs/work-packages/README.md`, „noch ohne Release“ im Kopf jedes Protokolls und in der Stand-Zeile eines `docs/review-*.md`, dessen R-Paket im Release ist (Review 0.5.0, D6).
 - Git-Tag `vX.Y.Z` je Release, erst wenn der CHANGELOG-Abschnitt steht. Nicht pushen und nicht taggen ohne Rückfrage beim Nutzer.
 
 ## CI (`.github/workflows/ci.yml`)

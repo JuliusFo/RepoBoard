@@ -21,5 +21,5 @@ public static class CommitTools
     public static string? PickBlocker(RepoState repo, CommitDetails commit, bool revert) =>
         commit.IsMerge ? SyncText.Pick_Merge
         : repo.Status is not { } status ? SyncText.Pick_Unknown
-        : PickCheck.Before(commit.IsMerge, status, repo.Operation) ?? PickCheck.Side(revert, commit.InHead, commit.Applied);
+        : PickCheck.Before(status, repo.Operation) ?? PickCheck.Side(revert, commit.InHead, commit.Applied);
 }

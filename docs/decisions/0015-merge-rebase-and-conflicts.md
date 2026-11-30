@@ -88,3 +88,9 @@ Hält git nach einem Start, Fortsetzen oder Überspringen wieder an (der nächst
   - `git mergetool`, „unsere/ihre Version“ und die Nachricht beim Fortsetzen bearbeiten.
   - Ein Diff der Konfliktdatei (combined diff).
   - Merge und Rebase in mehreren Repos auf einmal.
+
+## Nachtrag Review 0.5.0 (2026-11-30, Entscheidung des Nutzers)
+
+- **Folgen von Cherry-Pick und Revert** (`git cherry-pick A B` im Terminal): `--abort` geht auf `sequencer/head` zurück, also vor die ganze Folge – schon gemachte Commits der Folge samt Konfliktlösung verlassen den Branch (A6, nachgestellt). `OperationInfo.SequenceStart` liest `sequencer/head`, der Schlüssel enthält ihn; die Rückfrage nennt die Commits `sequencer/head..HEAD` (`AbortedCommitsAsync`), und das Aktivitätsprotokoll nennt, wo der Branch stand, mit `git branch <name> <id>`.
+- **Rebase und ignorierte Dateien:** die Prüfung nimmt die Pfade aller nachgespielten Commits (`onto..HEAD`) dazu, nicht nur die Differenz zum Ziel (A3, nachgestellt), und der Rebase geht auf den geprüften Commit statt auf den Namen.
+- Die Regeln für Start und Fortsetzen stehen in `OperationCheck` (Knöpfe und Tor, B3).

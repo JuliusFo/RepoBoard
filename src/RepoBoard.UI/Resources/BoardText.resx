@@ -203,6 +203,12 @@
   <data name="UnstageAll" xml:space="preserve">
     <value>Unstage all</value>
   </data>
+  <data name="StageAll_OnlyConflicts" xml:space="preserve">
+    <value>Only conflicted files are left – open each and mark it as resolved</value>
+  </data>
+  <data name="UnstageAll_Nothing" xml:space="preserve">
+    <value>Nothing is staged – conflicted files are staged by “Resolved”</value>
+  </data>
   <data name="NoChanges" xml:space="preserve">
     <value>No changes.</value>
   </data>
@@ -301,6 +307,13 @@ Log: {1}</value>
   </data>
   <data name="Tray_HintText" xml:space="preserve">
     <value>Auto-sync goes on in the notification area. Exit from the icon’s menu, or change what closing does in the settings.</value>
+  </data>
+  <data name="Tray_ExitWaitingTitle" xml:space="preserve">
+    <value>RepoBoard ends when git is done</value>
+  </data>
+  <data name="Tray_ExitWaitingText" xml:space="preserve">
+    <value>{0} is still running in {1}. RepoBoard waits for it, at most {2} seconds, so that git does not stop halfway.</value>
+    <comment>{0} = the operation (Auto-pull, Rebase …), {1} = repository name, {2} = number of seconds</comment>
   </data>
   <data name="Tray_ReposOne" xml:space="preserve">
     <value>{0} repository</value>
@@ -619,6 +632,10 @@ Log: {1}</value>
     <value>The repository goes back to the state before the {0}. What you resolved is lost, and these changed files may go back with it (git keeps a change of yours where it can); new files stay:</value>
     <comment>{0} = the operation (Operation_…)</comment>
   </data>
+  <data name="Operation_AbortCommits" xml:space="preserve">
+    <value>The branch also loses {0} of the sequence that are already committed: {1}</value>
+    <comment>{0} = number of commits with their word ("2 commits"), {1} = their subjects, separated by semicolons</comment>
+  </data>
   <data name="Operation_AbortConfirm" xml:space="preserve">
     <value>Abort {0}</value>
     <comment>{0} = the operation (Operation_…)</comment>
@@ -650,6 +667,9 @@ Log: {1}</value>
   </data>
   <data name="Conflict_Open_Hint" xml:space="preserve">
     <value>Open in VS Code – resolve the conflict there, also in its merge editor</value>
+  </data>
+  <data name="Conflict_Open_BothDeleted" xml:space="preserve">
+    <value>Both sides deleted this file – there is nothing to open; mark it as resolved</value>
   </data>
   <data name="Conflict_Resolved" xml:space="preserve">
     <value>Resolved</value>
@@ -796,6 +816,14 @@ Log: {1}</value>
   <data name="Editor_NotFound" xml:space="preserve">
     <value>VS Code was not found: the command “code” is not on the PATH.</value>
   </data>
+  <data name="Editor_NotInRepo" xml:space="preserve">
+    <value>{0} is not a file inside the repository – it is not passed to VS Code.</value>
+    <comment>{0} = path of the file as git names it</comment>
+  </data>
+  <data name="Editor_OddName" xml:space="preserve">
+    <value>{0} has a name Windows would change when opening it (a dot or space at the end) – it is not passed to VS Code; open it in a terminal.</value>
+    <comment>{0} = path of the file as git names it</comment>
+  </data>
   <data name="Error_Unexpected" xml:space="preserve">
     <value>Unexpected error.</value>
   </data>
@@ -808,15 +836,18 @@ Log: {1}</value>
   <data name="Scan_Runs_GitDirOnShare" xml:space="preserve">
     <value>its git folder lies on another computer’s share – not read before you tick it</value>
   </data>
+  <data name="Scan_Runs_GitDirElsewhere" xml:space="preserve">
+    <value>its .git points to the git folder of another repository outside the scanned folder – a commit here writes into that repository</value>
+  </data>
   <data name="Discard_Hint" xml:space="preserve">
-    <value>Discard the changes to this file…</value>
+    <value>Discard the changes to this file …</value>
   </data>
   <data name="Discard_All" xml:space="preserve">
     <value>Discard all</value>
     <comment>Button in the head of the unstaged files</comment>
   </data>
   <data name="Discard_All_Hint" xml:space="preserve">
-    <value>Discard every change that is not staged…</value>
+    <value>Discard every change that is not staged …</value>
   </data>
   <data name="Discard_TitleOne" xml:space="preserve">
     <value>Discard the changes to {0} file?</value>
@@ -875,7 +906,7 @@ Log: {1}</value>
     <value>Apply the changes and drop the entry – it stays if a conflict comes up</value>
   </data>
   <data name="Stash_Drop_Hint" xml:space="preserve">
-    <value>Drop this entry…</value>
+    <value>Drop this entry …</value>
   </data>
   <data name="Stash_Files_Hint" xml:space="preserve">
     <value>Show or hide the files of this entry</value>

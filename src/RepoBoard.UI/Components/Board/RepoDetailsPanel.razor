@@ -12,17 +12,19 @@
             @if (Status is { IsClean: false })
             {
                 var stageAll = StageAllPaths;
-                <button class="btn small ghost" disabled="@(stageAll is null)" @onclick="() => GuardAsync(() => Board.StageAsync(Repo, stageAll!, default))">@BoardText.StageAll</button>
+                @* A closed button says why (review 0.5.0, A28). *@
+                <button class="btn small ghost" disabled="@(stageAll is null)" title="@(stageAll is null ? BoardText.StageAll_OnlyConflicts : null)"
+                        @onclick="() => GuardAsync(() => Board.StageAsync(Repo, stageAll!, default))">@BoardText.StageAll</button>
                 var unstageAll = UnstageAllPaths;
                 <button class="btn small ghost" disabled="@(unstageAll is null)"
-                        title="@(Repo.Operation is { } blocking ? TextFormat.Format(SyncText.Pick_Operation, PullCheck.Name(blocking)) : null)"
+                        title="@(unstageAll is not null ? null : Repo.Operation is { } blocking ? OperationText.Running(blocking) : BoardText.UnstageAll_Nothing)"
                         @onclick="() => GuardAsync(() => Board.UnstageAsync(Repo, unstageAll!, default))">@BoardText.UnstageAll</button>
             }
         </header>
         @if (Repo.Unfinished is { } op)
         {
             var continueBlocker = OperationTools.ContinueBlocker(Repo);
-            var name = PullCheck.Name(op.Kind);
+            var name = OperationText.Name(op.Kind);
             <div class="operation-bar">
                 <div class="op-title">@Icons.Warning <span title="@VisibleText.Of(OperationTools.Title(op))">@VisibleText.Of(OperationTools.Title(op))</span></div>
                 <div class="op-line">
@@ -70,7 +72,8 @@
                         <div class="file conflict @(IsSelected(selected, file, false) ? "selected" : "")" @key="ConflictKey(file)">
                             <span class="letter l-U" title="@kind">U</span>
                             <button class="path" title="@($"{VisibleText.Of(file.Path)} – {kind}")" @onclick="() => Select(file, false)"><span>@VisibleText.Of(file.Path)</span></button>
-                            <button class="btn small ghost" title="@BoardText.Conflict_Open_Hint" disabled="@(file is { Index: 'D', WorkTree: 'D' })"
+                            <button class="btn small ghost" disabled="@(file is { Index: 'D', WorkTree: 'D' })"
+                                    title="@(file is { Index: 'D', WorkTree: 'D' } ? BoardText.Conflict_Open_BothDeleted : BoardText.Conflict_Open_Hint)"
                                     @onclick="() => Guard(() => Desktop.OpenInEditor(Repo.Path, file.Path))">@Icons.Code @BoardText.Conflict_Open</button>
                             <button class="btn small ghost" title="@BoardText.Conflict_Resolved_Hint" disabled="@(Repo.Busy is not null)"
                                     @onclick="() => MarkResolved(file)">@BoardText.Conflict_Resolved</button>
@@ -94,7 +97,9 @@
                 @if (unstaged.Count > 0)
                 {
                     var discardable = unstaged.Where(StashCheck.CanDiscard).ToList();
-                    var discardAllBlocker = StashTools.DiscardBlocker(Repo, discardable);
+                    var trackedBlocker = StashTools.DiscardBlocker(Repo, tracked: true);
+                    var newBlocker = StashTools.DiscardBlocker(Repo, tracked: false);
+                    var discardAllBlocker = discardable.Any(f => !f.Untracked) ? trackedBlocker : newBlocker;
                     <div class="files-head with-action">
                         <span>@TextFormat.Format(BoardText.Unstaged_Head, unstaged.Count)</span>
                         @if (discardable.Count > 0)
@@ -114,7 +119,7 @@
                             @if (StashCheck.CanDiscard(file))
                             {
                                 @* Shows on hover and focus, as merge and rebase in the branch list (WP-07). *@
-                                var discardBlocker = StashTools.DiscardBlocker(Repo, [file]);
+                                var discardBlocker = file.Untracked ? newBlocker : trackedBlocker;
                                 <button class="btn small ghost icon-only danger-hover f-discard" disabled="@(discardBlocker is not null)"
                                         title="@(discardBlocker ?? BoardText.Discard_Hint)" @onclick="() => AskDiscard([file])">@Icons.Undo</button>
                             }
@@ -139,7 +144,7 @@
             }
             @if (Repo.Operation is { } running)
             {
-                <p class="amend-note">@TextFormat.Format(BoardText.Operation_CommitNote, PullCheck.Name(running))</p>
+                <p class="amend-note">@TextFormat.Format(BoardText.Operation_CommitNote, OperationText.Name(running))</p>
             }
             <div class="commit-actions">
                 <button class="btn primary" disabled="@(!CanCommit)" @onclick="() => Commit(push: false)">
@@ -254,10 +259,10 @@
                                 @* Merge and rebase show on hover (WP-07): with every branch at once the list would be all buttons. *@
                                 <span class="b-actions">
                                     <button class="btn small ghost b-more" disabled="@(mergeBlocker is not null)"
-                                            title="@(mergeBlocker ?? TextFormat.Format(BoardText.Branch_Merge_Hint, branch.Name, current))"
+                                            title="@(mergeBlocker ?? TextFormat.Format(BoardText.Branch_Merge_Hint, VisibleText.Of(branch.Name), VisibleText.Of(current)))"
                                             @onclick="() => GuardAsync(() => Board.MergeAsync(Repo, branch, default))">@BoardText.Branch_Merge</button>
                                     <button class="btn small ghost b-more" disabled="@(mergeBlocker is not null)"
-                                            title="@(mergeBlocker ?? TextFormat.Format(BoardText.Branch_Rebase_Hint, branch.Name, current))"
+                                            title="@(mergeBlocker ?? TextFormat.Format(BoardText.Branch_Rebase_Hint, VisibleText.Of(branch.Name), VisibleText.Of(current)))"
                                             @onclick="() => GuardAsync(() => Board.RebaseAsync(Repo, branch, default))">@BoardText.Branch_Rebase</button>
                                     <button class="btn small ghost" title="@BoardText.Switch_Hint" @onclick="() => GuardAsync(() => Board.SwitchAsync(Repo, branch, default))">@BoardText.Switch</button>
                                     @* Deleting asks first, with what it would lose (WP-08, ADR 0017). *@
@@ -323,7 +328,7 @@
 
 @if (_question is { } question)
 {
-    <ConfirmDialog Title="@question.Title" Text="@question.Text" Files="question.Files" ConfirmLabel="@question.Confirm"
+    <ConfirmDialog @key="question" Title="@question.Title" Text="@question.Text" Files="question.Files" ConfirmLabel="@question.Confirm"
                    Danger="question.Kind != QuestionKind.Markers"
                    CancelLabel="@(question.Confirm.Length == 0 ? BoardText.Dialog_Close : question.Kind is QuestionKind.Abort or QuestionKind.Skip ? BoardText.Dialog_Back : null)"
                    OnConfirm="Confirm" OnCancel="() => _question = null" />
@@ -426,11 +431,13 @@
     private enum QuestionKind { Abort, Skip, Markers, Discard, DropStash, DeleteBranch, DeleteRemoteBranch }
 
     /// <summary>
-    /// An open question (WP-07, WP-06, WP-08) with what the board checks again when it is confirmed (ADR 0015, ADR 0016, ADR
-    /// 0017): the key of the operation, the files, the stash entry, the branch as it was read.
+    /// An open question (WP-07, WP-06, WP-08) and its action, which carries what the board checks again when it runs (ADR 0015,
+    /// ADR 0016, ADR 0017): the key of the operation, the files, the stash entry, the branch as it was read. The action
+    /// travels with the question: a switch over the kind ran "mark resolved" for any kind it did not list (review 0.5.0, B10).
+    /// Null for a question that only says why the action cannot go.
     /// </summary>
-    private sealed record Question(QuestionKind Kind, string Title, string Text, string Confirm, IReadOnlyList<string>? Files, string Key,
-        string? Path, StashEntry? Stash = null, BranchCandidate? Branch = null, RemoteBranchCandidate? Remote = null);
+    private sealed record Question(QuestionKind Kind, string Title, string Text, string Confirm, IReadOnlyList<string>? Files,
+        Func<Task>? Act);
 
     /// <summary>Open or closed sections, shared by every opened row; a change in another row draws this one again.</summary>
     [Inject] private PanelLayout Layout { get; set; } = null!;
@@ -452,17 +459,35 @@
 
     /// <summary>Discard: asks with every file and where its changes go (ADR 0016); the board acts only on files that still have them.</summary>
     private void AskDiscard(IReadOnlyList<FileChange> files) =>
-        _question = new Question(QuestionKind.Discard,
+        Open(Asking(), new Question(QuestionKind.Discard,
             TextFormat.Plural(files.Count, BoardText.Discard_TitleOne, BoardText.Discard_TitleOther), StashTools.DiscardText(files),
-            BoardText.Discard_Confirm, [.. files.Select(f => f.Path)], "", null);
+            BoardText.Discard_Confirm, [.. files.Select(f => f.Path)], () => Board.DiscardChangesAsync(Repo, [.. files.Select(f => f.Path)], default)));
+
+    private int _asked;
+
+    /// <summary>
+    /// A ticket for a question that may read first (review 0.5.0, A8): only the click asked last opens its question, and never
+    /// over one that is open – a late answer replaced the open question in place, and the next click confirmed what the user
+    /// had not read. Negative while a question is open.
+    /// </summary>
+    private int Asking() => _question is null ? ++_asked : -1;
+
+    private void Open(int ticket, Question question)
+    {
+        if (ticket >= 0 && ticket == _asked && _question is null)
+        {
+            _question = question;
+        }
+    }
 
     /// <summary>Drop: asks with the entry's files; the board drops the entry by its commit, wherever it is in the list by then.</summary>
     private Task AskDrop(StashEntry entry) => GuardAsync(async () =>
     {
+        var ticket = Asking();
         var files = await Board.StashFilesAsync(Repo, entry, default);
         // Without its files the question says so instead of "these files" over an empty list (code review WP-06).
         var text = TextFormat.Format(files is null ? BoardText.Stash_DropTextNoFiles : BoardText.Stash_DropText, entry.Message);
-        _question = new Question(QuestionKind.DropStash, BoardText.Stash_DropTitle, text, BoardText.Stash_DropConfirm, files, entry.Id, null, entry);
+        Open(ticket, new Question(QuestionKind.DropStash, BoardText.Stash_DropTitle, text, BoardText.Stash_DropConfirm, files, () => Board.DropStashAsync(Repo, entry, default)));
     });
 
     /// <summary>Branch clean-up of this repository is open (WP-08).</summary>
@@ -474,21 +499,22 @@
     /// </summary>
     private Task AskDeleteBranch(BranchInfo branch) => GuardAsync(async () =>
     {
+        var ticket = Asking();
         if (branch.IsRemote)
         {
             // Read when the question opens: the board deletes only this commit (code review WP-08).
             var (remote, problem) = await Board.InspectRemoteBranchAsync(Repo, branch, default);
             var (remoteText, remoteConfirm) = remote is null ? (problem!, "") : BranchTools.DeleteRemoteQuestion(remote);
-            _question = new Question(QuestionKind.DeleteRemoteBranch, TextFormat.Format(BoardText.Branch_DeleteRemoteTitle, branch.Name),
-                remoteText, remoteConfirm, null, "", null, Remote: remote);
+            Open(ticket, new Question(QuestionKind.DeleteRemoteBranch, TextFormat.Format(BoardText.Branch_DeleteRemoteTitle, branch.Name),
+                remoteText, remoteConfirm, null, remote is null ? null : () => Board.DeleteRemoteBranchAsync(remote, default)));
             return;
         }
 
         var found = await Board.InspectBranchAsync(Repo, branch, default);
         var candidate = found.Candidates[0];
         var (text, confirm) = BranchTools.DeleteQuestion(candidate, found.DefaultBranch);
-        _question = new Question(QuestionKind.DeleteBranch, TextFormat.Format(BoardText.Branch_DeleteTitle, branch.Name), text, confirm,
-            null, "", null, Branch: candidate);
+        Open(ticket, new Question(QuestionKind.DeleteBranch, TextFormat.Format(BoardText.Branch_DeleteTitle, branch.Name), text, confirm,
+            null, () => Board.DeleteBranchAsync(candidate, default)));
     });
 
     private Task StashChanges() => GuardAsync(async () =>
@@ -528,17 +554,21 @@
     /// </summary>
     private Task Ask(QuestionKind kind, OperationInfo op) => GuardAsync(async () =>
     {
-        if (await Board.DiscardedFilesAsync(Repo, default) is not { } files)
+        var ticket = Asking();
+        if (await Board.DiscardedFilesAsync(Repo, default) is not { } files
+            || (kind == QuestionKind.Abort ? await Board.AbortedCommitsAsync(Repo, default) : []) is not { } lost)
         {
+            // Not silently: the click on Abort or Skip did nothing at all (code review R2).
+            Board.ReportError(Repo.Name, SyncText.Pick_Unknown);
             return;
         }
 
-        var name = PullCheck.Name(op.Kind);
-        _question = kind == QuestionKind.Abort
-            ? new Question(kind, TextFormat.Format(BoardText.Operation_AbortTitle, name), OperationTools.AbortText(op),
-                TextFormat.Format(BoardText.Operation_AbortConfirm, name), files, op.Key, null)
+        var name = OperationText.Name(op.Kind);
+        Open(ticket, kind == QuestionKind.Abort
+            ? new Question(kind, TextFormat.Format(BoardText.Operation_AbortTitle, name), OperationTools.AbortText(op, lost),
+                TextFormat.Format(BoardText.Operation_AbortConfirm, name), files, () => Board.AbortAsync(Repo, op.Key, files, default))
             : new Question(kind, BoardText.Operation_SkipTitle, TextFormat.Format(BoardText.Operation_SkipText, OperationTools.SkippedCommit(op)),
-                BoardText.Operation_SkipConfirm, files, op.Key, null);
+                BoardText.Operation_SkipConfirm, files, () => Board.SkipAsync(Repo, op.Key, files, default)));
     });
 
     /// <summary>
@@ -546,11 +576,12 @@
     /// </summary>
     private Task MarkResolved(FileChange file) => GuardAsync(async () =>
     {
+        var ticket = Asking();
         if (await Board.HasConflictMarkersAsync(Repo, file.Path, default) is var markers and not false)
         {
             var text = markers is true ? BoardText.Conflict_MarkersText : BoardText.Conflict_MarkersUnknownText;
-            _question = new Question(QuestionKind.Markers, BoardText.Conflict_MarkersTitle, TextFormat.Format(text, file.Path),
-                BoardText.Conflict_MarkersConfirm, null, "", file.Path);
+            Open(ticket, new Question(QuestionKind.Markers, BoardText.Conflict_MarkersTitle, TextFormat.Format(text, file.Path),
+                BoardText.Conflict_MarkersConfirm, null, () => Board.MarkResolvedAsync(Repo, file.Path, default)));
             return;
         }
 
@@ -565,16 +596,10 @@
         }
 
         _question = null;
-        await (question.Kind switch
+        if (question.Act is { } act)
         {
-            QuestionKind.Abort => Board.AbortAsync(Repo, question.Key, question.Files!, default),
-            QuestionKind.Skip => Board.SkipAsync(Repo, question.Key, question.Files!, default),
-            QuestionKind.Discard => Board.DiscardChangesAsync(Repo, question.Files!, default),
-            QuestionKind.DropStash => Board.DropStashAsync(Repo, question.Stash!, default),
-            QuestionKind.DeleteBranch => Board.DeleteBranchAsync(question.Branch!, default),
-            QuestionKind.DeleteRemoteBranch => Board.DeleteRemoteBranchAsync(question.Remote!, default),
-            _ => Board.MarkResolvedAsync(Repo, question.Path!, default),
-        });
+            await act();
+        }
     });
 
     private static bool IsSelected((FileChange Change, bool Staged)? selected, FileChange file, bool staged) =>

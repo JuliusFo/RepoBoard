@@ -136,6 +136,22 @@ public sealed class ConfigStoreTests : IDisposable
         Assert.Single(Directory.GetFiles(_folder.Path, "config.json.bad-*"));
     }
 
+    /// <summary>
+    /// A broken file whose copy cannot be written is not saved over: without its copy it would be gone (review 0.5.0, C6 – the
+    /// path had no test). Here a folder stands where the copy would go.
+    /// </summary>
+    [Fact]
+    public async Task A_broken_file_whose_copy_fails_is_never_saved_over()
+    {
+        await File.WriteAllTextAsync(_store.File, "{ broken", Ct);
+        Directory.CreateDirectory($"{_store.File}.bad-{_time.GetLocalNow():yyyyMMdd-HHmmss}");
+
+        var load = await _store.LoadAsync(Ct);
+
+        Assert.False(load.CanSave);
+        Assert.NotNull(load.Problem);
+    }
+
     /// <summary>A file another program holds (a backup, a virus scanner) is not read and not saved over (Windows only: elsewhere locks are advisory).</summary>
     [Fact]
     public async Task A_file_held_by_another_program_is_not_saved_over()

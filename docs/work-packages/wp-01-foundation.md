@@ -10,11 +10,11 @@ Repo-Ordner, 2026-11-20, Release 0.1.0.
 ## Entscheidungen des Nutzers
 - Stack und Aufbau wie FerretSharp (ADR 0001).
 - Auto-Fetch und Auto-Pull je Repo, ein- und ausschaltbar; alles auf einer Seite.
+- Bestätigt mit Review 0.4.0 (2026-11-22): Git über die CLI (ADR 0002); Auto-Pull nur als Fast-Forward mit den Regeln aus ADR 0003; ein Intervall für alle (Standard 5 min), Takt 20 s; Englisch und Deutsch, die Sprache folgt Windows (ADR 0005).
+- Versionen ab 0.1.0 (ADR 0004, akzeptiert).
 
 ## Vorschläge (nicht bestätigt)
 - Name **RepoBoard** (aus dem Spike).
-- Bestätigt mit Review 0.4.0 (2026-11-22): Git über die CLI (ADR 0002); Auto-Pull nur als Fast-Forward mit den Regeln aus ADR 0003; ein Intervall für alle (Standard 5 min), Takt 20 s; Englisch und Deutsch, die Sprache folgt Windows (ADR 0005).
-- Versionen ab 0.1.0 (ADR 0004).
 
 ## Gebaut
 - **Aus FerretSharp übernommen:** `.editorconfig`, `global.json`, `nuget.config` (Source Mapping wegen einer weiteren globalen Paketquelle), `Directory.Build.props/.targets` (typisierte resx), Central Package Management mit denselben Versionen, `.gitattributes`, `.gitignore`; `Core/IO` (`SafeDelete`, `AtomicFile`, `AtomicJsonFile`, `VersionedJsonFile`, `JsonFiles`, `InstanceLock`), `TextFormat`, `RunningInstance`, `WindowTheme` (ohne Einstellung); Test-Helfer, `SafeDeleteTests`, `ResourceChecks`; `tools/linux`, `tools/e2e`; Skills und Regeln, angepasst.

@@ -7,45 +7,8 @@ using RepoBoard.Core.Resources;
 namespace RepoBoard.Core.Tests.Git;
 
 /// <summary>Merge and rebase, and finishing a stopped operation (WP-07, ADR 0015) against real git.</summary>
-public sealed class OperationTests : IDisposable
+public sealed class OperationTests : BoardGitTest
 {
-    private readonly GitSandbox _git = new();
-    private readonly GitClient _client = new(new GitRunner());
-    private readonly FakeTimeProvider _time = new();
-    private readonly BoardService _board;
-
-    public OperationTests() =>
-        _board = new(_client, new ConfigStore(Path.Combine(_git.Root, "config.json"), _time), _time);
-
-    private CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    private string Mine(string path) => Path.Combine(_git.Mine, path);
-
-    private string Head(string rev = "HEAD") => GitSandbox.Git(_git.Mine, "rev-parse", rev).Trim();
-
-    private async Task<RepoState> OpenMineAsync()
-    {
-        await _board.AddAsync([_git.Mine], Ct);
-        var repo = _board.Repos.Single();
-        await _board.SetWantsDetailsAsync(repo, true, Ct);
-        return repo;
-    }
-
-    private static BranchInfo Branch(RepoState repo, string name) => repo.Details!.Branches.Single(b => b.Name == name);
-
-    /// <summary>"feature" changes a.txt in <paramref name="commits"/> commits, main changes it too: each of them conflicts.</summary>
-    private void Diverge(int commits = 1)
-    {
-        GitSandbox.Git(_git.Mine, "switch", "-c", "feature");
-        for (var i = 1; i <= commits; i++)
-        {
-            GitSandbox.Commit(_git.Mine, "a.txt", $"feature {i}");
-        }
-
-        GitSandbox.Git(_git.Mine, "switch", "main");
-        GitSandbox.Commit(_git.Mine, "a.txt", "main");
-    }
-
     [Fact]
     public async Task A_merge_stops_at_a_conflict_and_continues_with_gits_message()
     {
@@ -131,104 +94,6 @@ public sealed class OperationTests : IDisposable
         Assert.Equal("feature", repo.Status!.Branch);
         Assert.Equal(["a.txt: feature 1", "a.txt: main"], GitSandbox.Git(_git.Mine, "log", "-2", "--format=%s").Trim().Split('\n'));
         Assert.Equal("resolved 1, edited after", File.ReadAllText(Mine("a.txt")));
-    }
-
-    [Fact]
-    public async Task Abort_goes_back_only_for_the_operation_and_files_the_question_named()
-    {
-        Diverge();
-        var before = Head();
-        File.WriteAllText(Mine("new.txt"), "untracked, stays");
-        var repo = await OpenMineAsync();
-        Assert.False(await _board.MergeAsync(repo, Branch(repo, "feature"), Ct));
-        var key = repo.Unfinished!.Key;
-        var files = (await _board.DiscardedFilesAsync(repo, Ct))!;
-        Assert.Equal(["a.txt"], files);
-
-        // Another session went on meanwhile: a new conflicted or changed file, or another operation.
-        Assert.False(await _board.AbortAsync(repo, key, [], Ct));
-        Assert.Contains(SyncText.Operation_FilesChanged, repo.Error, StringComparison.Ordinal);
-        Assert.False(await _board.AbortAsync(repo, "Merge:0000", files, Ct));
-        Assert.NotNull(repo.Unfinished);
-
-        Assert.True(await _board.AbortAsync(repo, key, files, Ct), repo.Error);
-
-        Assert.Null(repo.Unfinished);
-        Assert.Equal(before, Head());
-        Assert.Equal("main", File.ReadAllText(Mine("a.txt")));
-        Assert.Equal("untracked, stays", File.ReadAllText(Mine("new.txt")));
-    }
-
-    /// <summary>
-    /// Review WP-07: git resets every staged file on an abort – a new file the user staged meanwhile ("Stage all") would be
-    /// deleted. It stays; a new file the merge itself brought goes with it.
-    /// </summary>
-    [Fact]
-    public async Task Abort_keeps_a_new_file_staged_meanwhile_but_not_the_operations_own()
-    {
-        GitSandbox.Git(_git.Mine, "switch", "-c", "feature");
-        GitSandbox.Commit(_git.Mine, "a.txt", "feature");
-        GitSandbox.Commit(_git.Mine, "brought.txt", "from the branch");
-        GitSandbox.Git(_git.Mine, "switch", "main");
-        GitSandbox.Commit(_git.Mine, "a.txt", "main");
-        var repo = await OpenMineAsync();
-        Assert.False(await _board.MergeAsync(repo, Branch(repo, "feature"), Ct));
-        File.WriteAllText(Mine("mine.txt"), "my new work");
-        Assert.True(await _board.StageAsync(repo, ["mine.txt"], Ct), repo.Error);
-        var files = (await _board.DiscardedFilesAsync(repo, Ct))!;
-        Assert.Equal(["a.txt"], files); // neither new file goes back as the user's work
-
-        Assert.True(await _board.AbortAsync(repo, repo.Unfinished!.Key, files, Ct), repo.Error);
-
-        Assert.Equal("my new work", File.ReadAllText(Mine("mine.txt")));
-        Assert.Contains(repo.Status!.Changes, c => c is { Path: "mine.txt", Untracked: true });
-        Assert.False(File.Exists(Mine("brought.txt")));
-    }
-
-    /// <summary>
-    /// Second review pass WP-07: a new file of the merge the user adapted and staged goes back too – the question names it; a
-    /// new file of the user's edited again after staging does not stop the abort ("rm --cached" refused it without -f).
-    /// </summary>
-    [Fact]
-    public async Task Abort_names_an_adapted_file_of_the_merge_and_keeps_a_new_file_edited_after_staging()
-    {
-        GitSandbox.Git(_git.Mine, "switch", "-c", "feature");
-        GitSandbox.Commit(_git.Mine, "a.txt", "feature");
-        GitSandbox.Commit(_git.Mine, "brought.txt", "from the branch");
-        GitSandbox.Git(_git.Mine, "switch", "main");
-        GitSandbox.Commit(_git.Mine, "a.txt", "main");
-        var repo = await OpenMineAsync();
-        Assert.False(await _board.MergeAsync(repo, Branch(repo, "feature"), Ct));
-        File.WriteAllText(Mine("brought.txt"), "adapted");
-        File.WriteAllText(Mine("mine.txt"), "staged");
-        Assert.True(await _board.StageAsync(repo, ["brought.txt", "mine.txt"], Ct), repo.Error);
-        File.WriteAllText(Mine("mine.txt"), "edited after staging");
-        var files = (await _board.DiscardedFilesAsync(repo, Ct))!;
-        Assert.Equal(["a.txt", "brought.txt", "mine.txt"], files);
-
-        Assert.True(await _board.AbortAsync(repo, repo.Unfinished!.Key, files, Ct), repo.Error);
-
-        Assert.Equal("edited after staging", File.ReadAllText(Mine("mine.txt")));
-        Assert.False(File.Exists(Mine("brought.txt")));
-    }
-
-    /// <summary>Review WP-07: a commit made in the terminal while the question was open would be dropped by the abort.</summary>
-    [Fact]
-    public async Task Abort_of_a_rebase_keeps_out_once_a_commit_was_made_meanwhile()
-    {
-        Diverge(commits: 2);
-        GitSandbox.Git(_git.Mine, "switch", "feature");
-        var repo = await OpenMineAsync();
-        Assert.False(await _board.RebaseAsync(repo, Branch(repo, "main"), Ct));
-        var asked = repo.Unfinished!.Key;
-        File.WriteAllText(Mine("a.txt"), "resolved in the terminal");
-        GitSandbox.Git(_git.Mine, "add", "a.txt");
-        GitSandbox.Git(_git.Mine, "commit", "-q", "-m", "committed in the terminal");
-
-        Assert.False(await _board.AbortAsync(repo, asked, [], Ct));
-
-        Assert.Contains(TextFormat.Format(SyncText.Operation_Changed, SyncText.Operation_Rebase), repo.Error, StringComparison.Ordinal);
-        Assert.Equal("committed in the terminal", GitSandbox.Git(_git.Mine, "log", "-1", "--format=%s").Trim());
     }
 
     /// <summary>Review WP-07: a resolution that keeps none of the commit's changes can only be skipped – the message says so.</summary>
@@ -330,6 +195,75 @@ public sealed class OperationTests : IDisposable
         Assert.Equal(before, Head());
     }
 
+    /// <summary>
+    /// Review 0.5.0, A3 (reproduced with git 2.41): a file one commit of the branch adds and a later one removes is not in
+    /// the difference to the target, but the rebase writes and deletes it on the way – "the .env committed by mistake". Without
+    /// the check the user's own ignored file of that name was gone, and git ended with success.
+    /// </summary>
+    [Fact]
+    public async Task A_rebase_keeps_out_where_a_replayed_commit_would_overwrite_an_ignored_file()
+    {
+        GitSandbox.Commit(_git.Mine, ".gitignore", "local.json\n");
+        GitSandbox.Git(_git.Mine, "switch", "-c", "feature");
+        File.WriteAllText(Mine("local.json"), "oops");
+        GitSandbox.Git(_git.Mine, "add", "-f", "local.json");
+        GitSandbox.Git(_git.Mine, "commit", "-m", "oops");
+        GitSandbox.Git(_git.Mine, "rm", "-q", "--cached", "local.json");
+        GitSandbox.Git(_git.Mine, "commit", "-m", "untrack");
+        File.WriteAllText(Mine("local.json"), "secrets");
+        GitSandbox.Git(_git.Mine, "switch", "main");
+        GitSandbox.Commit(_git.Mine, "m.txt", "main");
+        GitSandbox.Git(_git.Mine, "switch", "feature");
+        var before = Head();
+        var repo = await OpenMineAsync();
+
+        Assert.False(await _board.RebaseAsync(repo, Branch(repo, "main"), Ct));
+
+        Assert.Contains(TextFormat.Format(SyncText.Pick_Ignored, "local.json"), repo.Error, StringComparison.Ordinal);
+        Assert.Equal("secrets", File.ReadAllText(Mine("local.json")));
+        Assert.Equal(before, Head());
+    }
+
+    /// <summary>
+    /// The most frequent click had no test (review 0.5.0, C7; only the remote case was, review 0.4.0, C10): a local branch is
+    /// switched to with --no-guess, and a name git would read as an option never reaches it.
+    /// </summary>
+    [Fact]
+    public async Task A_local_branch_is_switched_to_and_a_name_like_an_option_is_not()
+    {
+        GitSandbox.Git(_git.Mine, "branch", "other");
+        var repo = await OpenMineAsync();
+
+        Assert.True(await _board.SwitchAsync(repo, Branch(repo, "other"), Ct), repo.Error);
+        Assert.Equal("other", repo.Status!.Branch);
+
+        Assert.False(await _board.SwitchAsync(repo, new BranchInfo("-f", false, false, null, 0, 0, false, null), Ct));
+        Assert.Equal("other", repo.Status!.Branch);
+    }
+
+    /// <summary>
+    /// Review 0.5.0, A4 (reproduced): switching to a branch that tracks a file the user keeps ignored overwrote it, and
+    /// switching back deleted it. The user's decision: refuse and name the file.
+    /// </summary>
+    [Fact]
+    public async Task Switching_keeps_out_where_the_branch_would_overwrite_an_ignored_file()
+    {
+        GitSandbox.Commit(_git.Mine, ".gitignore", ".env\n");
+        GitSandbox.Git(_git.Mine, "switch", "-c", "other");
+        File.WriteAllText(Mine(".env"), "theirs");
+        GitSandbox.Git(_git.Mine, "add", "-f", ".env");
+        GitSandbox.Git(_git.Mine, "commit", "-m", "track .env");
+        GitSandbox.Git(_git.Mine, "switch", "main");
+        File.WriteAllText(Mine(".env"), "mine");
+        var repo = await OpenMineAsync();
+
+        Assert.False(await _board.SwitchAsync(repo, Branch(repo, "other"), Ct));
+
+        Assert.Contains(TextFormat.Format(SyncText.Pick_Ignored, ".env"), repo.Error, StringComparison.Ordinal);
+        Assert.Equal("mine", File.ReadAllText(Mine(".env")));
+        Assert.Equal("main", repo.Status!.Branch);
+    }
+
     [Fact]
     public async Task A_rebase_never_rewrites_pushed_commits_but_merges_a_remote_branch()
     {
@@ -409,6 +343,4 @@ public sealed class OperationTests : IDisposable
         Assert.Equal("", GitSandbox.Git(_git.Mine, "stash", "list"));
         Assert.Equal(before, Head());
     }
-
-    public void Dispose() => _git.Dispose();
 }

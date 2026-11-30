@@ -8,7 +8,7 @@ disable-model-invocation: true
 2. Bump the version in `Directory.Build.props` and update CHANGELOG.md, keeping its line endings (no BOM). Group the new
    version's entries in the sections and order `docs/release.md` gives (Security, Added, Changed, Fixed, Internal). Leave
    out empty sections. In `docs/work-packages/README.md` set the release column of every package in it; in each of their
-   protocols replace "noch ohne Release" in the head. Run `git diff --stat` to verify.
+   protocols replace "noch ohne Release" in the head, and so does the "Stand" line of a `docs/review-*.md` whose R package is in the release. Run `git diff --stat` to verify.
 3. Build with `-warnaserror` and run the full test suite.
 4. Create the PR using --body-file. Run `gh pr checks --watch` until green. Do NOT use --auto.
 5. Merge, pull main, tag vX.Y.Z and push the tag. The tag starts `release.yml`: watch it (`gh run watch`) and check that

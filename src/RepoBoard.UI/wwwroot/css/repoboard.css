@@ -46,7 +46,7 @@
     --border-strong: #3a3b44;
     --text: #e6e6ea;
     --muted: #9a9aa6;
-    --faint: #5f606b;
+    --faint: #7c7d88; /* 4.1:1 on --surface, as the light one (review 0.5.0, A27: was 2.7:1) */
     --accent: #7aa2ff;
     --accent-text: #0e1220;
     --danger: #ff6b6b;
@@ -204,8 +204,8 @@ code { font-family: var(--mono); font-size: 12px; }
 .wt-name { display: flex; align-items: center; gap: 8px; }
 .pick-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
 .pick-warn { display: inline-flex; align-items: center; gap: 5px; color: var(--warn); }
-.wt-ignored { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; max-height: 120px; overflow-y: auto; }
-.wt-ignored code { padding: 0 5px; border-radius: 4px; background: var(--hover); color: var(--text); }
+.path-list { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; max-height: 120px; overflow-y: auto; }
+.path-list code { padding: 0 5px; border-radius: 4px; background: var(--hover); color: var(--text); }
 
 .chev { color: var(--faint); display: flex; }
 .name { display: flex; flex-direction: column; min-width: 0; }
@@ -321,7 +321,9 @@ code { font-family: var(--mono); font-size: 12px; }
 .op-state.done { color: var(--green); }
 .files-head.conflicts-head { color: var(--danger); }
 .file.conflict .btn.small { height: 22px; flex: none; }
-.confirm-files { max-height: 200px; margin-bottom: 4px; }
+.question-files { max-height: 200px; margin-bottom: 4px; }
+/* ModalFrame: Tab reaches these before and after the dialog and is sent back into it (review 0.5.0, A25). */
+.focus-guard { position: fixed; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
 
 /* Discard (WP-06): in the head of the unstaged files, and per file on hover and focus as merge and rebase in the branch list. */
 .files-head.with-action { display: flex; align-items: center; gap: 6px; }
@@ -424,6 +426,9 @@ code { font-family: var(--mono); font-size: 12px; }
 /* Merge and rebase only on the branch under the mouse or in focus (WP-07); "Switch" always. */
 .branch-item .b-more { display: none; }
 .branch-item:hover .b-more, .branch-item:focus-within .b-more { display: inline-flex; }
+/* Their buttons need the room: in German at 1440 px the name shrank to nothing (review 0.5.0, A26). */
+.branch-item:hover .b-track, .branch-item:hover .b-when,
+.branch-item:focus-within .b-track, .branch-item:focus-within .b-when { display: none; }
 
 .log { overflow: auto; flex: 1; }
 /* A row of the history (WP-09): no border or padding above and below, so the graph's lines meet the next row's. */

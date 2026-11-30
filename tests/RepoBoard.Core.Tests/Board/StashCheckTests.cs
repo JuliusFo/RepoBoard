@@ -43,7 +43,7 @@ public sealed class StashCheckTests
         { Status(false, New), null, false, SyncText.Stash_OnlyNew },
         { Status(false), null, true, SyncText.Stash_Nothing },
         { Status(true, New), null, true, SyncText.Pick_Initial },
-        { Status(false, Changed), GitOperation.Rebase, false, TextFormat.Format(SyncText.Pick_Operation, PullCheck.Name(GitOperation.Rebase)) },
+        { Status(false, Changed), GitOperation.Rebase, false, OperationText.Running(GitOperation.Rebase) },
         { Status(false, Changed, Conflicted), null, false, SyncText.Stash_Conflicts },
         { Status(false, Changed, IntentToAdd), null, false, TextFormat.Format(SyncText.Stash_IntentToAdd, "i.txt") },
         // git would succeed and save nothing: a repository of its own is no new file, a submodule's files are not kept.

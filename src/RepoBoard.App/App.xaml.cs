@@ -128,6 +128,7 @@ public partial class App : Application
 
         await _host.StartAsync();
         Log.Information("RepoBoard {Version} started on {DataFolder}", AppVersion.Current, _paths.Root);
+        await board.CheckGitAsync(CancellationToken.None); // after the window: one git process start (review 0.5.0, D1)
 
         // Never throws: a failed check is a note in the settings.
         await updates.StartAsync();
@@ -193,7 +194,8 @@ public partial class App : Application
         }
 
         var navigation = _host!.Services.GetRequiredService<BoardNavigation>();
-        _tray?.Notify(notification.Title, notification.Text, notification.Worst, notification.RepoPath is { } repo ? () => navigation.Open(repo) : null);
+        // Repository and branch names inside: shown as git has them, not reordered (review 0.5.0, A30).
+        _tray?.Notify(VisibleText.Of(notification.Title), VisibleText.Of(notification.Text), notification.Worst, notification.RepoPath is { } repo ? () => navigation.Open(repo) : null);
     }
 
     /// <summary>
@@ -212,14 +214,48 @@ public partial class App : Application
         _tray?.Notify(TextFormat.Format(UpdateText.Notify_Title, update.Version), UpdateText.Notify_Text, ActivityKind.Info, () => _updates?.ShowDetails());
     }
 
-    private void ExitApp()
+    /// <summary>The longest an exit waits for a running git operation (review 0.5.0, A5, the user's decision).</summary>
+    private static readonly TimeSpan ExitWait = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Ends the app – after the git operation that runs, at most <see cref="ExitWait"/>: stopping the host ended an auto-pull
+    /// mid-checkout (half-updated worktree, index.lock left behind), and the other operations went on as orphans (review
+    /// 0.5.0, A5). Auto-sync starts nothing more meanwhile; a notification says why RepoBoard has not ended yet.
+    /// </summary>
+    private async void ExitApp()
     {
         _exiting = true;
-        if (!_shutdownRequested)
+        if (_shutdownRequested)
         {
-            _shutdownRequested = true;
-            Shutdown();
+            return;
         }
+
+        _shutdownRequested = true;
+        try
+        {
+            if (_host?.Services.GetRequiredService<BoardService>() is { } board)
+            {
+                board.BeginClosing();
+                if (board.Working is { } busy)
+                {
+                    // Out of reach meanwhile: an operation clicked now would be cut off after the wait (code review R2).
+                    _window?.Hide();
+                    Log.Information("Exit waits for {Operation} in {Repo}", busy.Busy, busy.Path);
+                    _tray?.Notify(BoardText.Tray_ExitWaitingTitle,
+                        TextFormat.Format(BoardText.Tray_ExitWaitingText, busy.Busy, VisibleText.Of(busy.Name), (int)ExitWait.TotalSeconds), ActivityKind.Info, null);
+                    if (!await board.WaitUntilIdleAsync(ExitWait, CancellationToken.None))
+                    {
+                        Log.Warning("Exit after {Seconds} s with an operation still running", (int)ExitWait.TotalSeconds);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Waiting for the board at exit failed");
+        }
+
+        Shutdown();
     }
 
     private void RegisterGlobalExceptionHandlers()

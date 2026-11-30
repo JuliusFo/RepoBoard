@@ -1,6 +1,6 @@
 # ADR 0003: Auto-Fetch und Auto-Pull – nur was keine Arbeit kosten kann
 
-- Status: akzeptiert. **Entscheidung des Nutzers (2026-11-22, Review 0.4.0):** die Sicherheitsregeln unten, das gemeinsame Intervall und der Takt von 20 s sind bestätigt. Vorher teilweise entschieden: **Entscheidung des Nutzers (2026-11-20):** Auto-Fetch und Auto-Pull je Repo, ein- und ausschaltbar, „damit die auf jeden Fall immer auf dem aktuellen Stand sind“. **Vorschlag (nicht bestätigt):** die Sicherheitsregeln unten, ein gemeinsames Intervall, der Takt von 20 s.
+- Status: akzeptiert. **Entscheidung des Nutzers (2026-11-22, Review 0.4.0):** die Sicherheitsregeln unten, das gemeinsame Intervall und der Takt von 20 s sind bestätigt. Davor (2026-11-20 bis 2026-11-22) waren nur Auto-Fetch und Auto-Pull je Repo, ein- und ausschaltbar, entschieden („damit die auf jeden Fall immer auf dem aktuellen Stand sind“), die Regeln ein Vorschlag (Review 0.5.0, D8).
 - Datum: 2026-11-20
 
 ## Kontext
@@ -28,3 +28,10 @@ Ein Pull, den niemand ansieht, darf nichts kaputt machen: keine Merge-Commits, k
 - „Derselbe Fehler nur einmal“ vergleicht mit dem zuletzt von Auto-Sync gemeldeten Fehler (`RepoState.LastAutoError`), nicht mit dem der Zeile – der erfolgreiche Fetch davor leerte ihn, und ein scheiternder Fast-Forward kam bei jedem Intervall neu.
 - Auto-Sync startet höchstens so viele Repos gleichzeitig, wie Netzwerkplätze frei sind, einen weniger (einer bleibt für Klicks); jedes setzt seine Zeit beim Start, die Intervalle verteilen sich so von selbst. Netzwerkoperationen eines Repos und seiner Worktrees laufen nacheinander (gemeinsame Remote-Refs).
 - Bei einem gestoppten Revert spult git selbst vor (`REVERT_HEAD` hält ihn nicht auf): dort ist `PullCheck` der einzige Schutz – ein Test hält es fest.
+
+## Nachtrag Review 0.5.0 (2026-11-30, Entscheidungen des Nutzers)
+
+- **Ignorierte Dateien:** git überschreibt beim Fast-Forward eine ignorierte Datei, die der Upstream bringt, mit Exit 0 und löscht sie, sobald der Upstream sie wieder herausnimmt (A4, nachgestellt). Vor dem Fast-Forward prüft das Board die Pfade von HEAD zum Upstream (`GitClient.PathsToAsync`, `IgnoredInTheWayAsync`); ein Treffer ist für Auto-Pull ein Grund „übersprungen“, Pull per Klick und Branchwechsel lehnen ab und nennen die Datei (Entscheidung: keine Rückfrage zum Überschreiben).
+- **Pull per Klick** ist seitdem Fetch plus derselbe geprüfte Fast-Forward, nicht mehr `git pull`. Der Fast-Forward geht auf den geprüften Commit von `@{u}`, nicht auf `@{u}`: ein Fetch woanders dazwischen brächte ungeprüfte Pfade.
+- **Beenden:** ein gestarteter Fast-Forward endet nur über sein Zeitlimit, nicht über den Stopp der App (sonst halber Checkout und `index.lock`, A5). Beim Beenden startet Auto-Sync nichts mehr, und die App wartet bis zu 30 s auf laufende Operationen, mit Hinweis im Infobereich; „Jetzt neu starten“ ist gesperrt, solange eine läuft (Entscheidung).
+- **Im Tor** prüft Auto-Sync erneut Pause, Schalter und ob das Repo noch auf dem Board ist (A9), und es wartet nicht mit gehaltenem Tor auf die Familie oder einen Netzwerkplatz, sondern lässt das Repo dem nächsten Takt (A15).

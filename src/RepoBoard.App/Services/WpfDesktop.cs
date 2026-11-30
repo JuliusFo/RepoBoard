@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using Microsoft.Win32;
+using RepoBoard.Core.IO;
 using RepoBoard.Core.Resources;
 using RepoBoard.UI.Resources;
 using RepoBoard.UI.State;
@@ -42,9 +43,18 @@ internal sealed class WpfDesktop : IDesktop
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            Process.Start(new ProcessStartInfo("powershell.exe") { WorkingDirectory = path, UseShellExecute = true })?.Dispose();
+            // With the PATH Windows gives a program now, not the one of RepoBoard's start (review 0.5.0, A23).
+            var shell = new ProcessStartInfo("powershell.exe") { WorkingDirectory = path, UseShellExecute = false };
+            shell.Environment["PATH"] = CurrentPath();
+            Process.Start(shell)?.Dispose();
         }
     }
+
+    /// <summary>The PATH as Windows has it now (<see cref="DesktopPaths.FreshPath"/>); the registry expands its variables.</summary>
+    private static string? CurrentPath() => DesktopPaths.FreshPath(
+        Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.Machine),
+        Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.User),
+        Environment.GetEnvironmentVariable("PATH"));
 
     /// <summary>
     /// VS Code through its command (<c>code.cmd</c>), without a console window: the folder, and a file of it (a conflicted file,
@@ -57,14 +67,19 @@ internal sealed class WpfDesktop : IDesktop
         var start = new ProcessStartInfo("cmd.exe") { ArgumentList = { "/c", "code", Checked(path) }, UseShellExecute = false, CreateNoWindow = true };
         if (file is not null)
         {
-            var full = EditorPath.FileIn(path, file) ?? throw new InvalidOperationException($"The file is not inside the repository: {file}");
+            var full = Paths.FileIn(path, file)
+                ?? throw new InvalidOperationException(TextFormat.Format(
+                    Paths.IsUnder(Paths.Full(Path.Combine(path, file)), Paths.Full(path)) ? BoardText.Editor_OddName : BoardText.Editor_NotInRepo, file));
             start.ArgumentList.Add(Checked(full));
         }
 
-        if (DesktopPaths.FindOnPath("code", Environment.GetEnvironmentVariable("PATH"), Environment.GetEnvironmentVariable("PATHEXT")) is null)
+        var currentPath = CurrentPath();
+        if (DesktopPaths.FindOnPath("code", currentPath, Environment.GetEnvironmentVariable("PATHEXT")) is null)
         {
             throw new InvalidOperationException(BoardText.Editor_NotFound);
         }
+
+        start.Environment["PATH"] = currentPath; // cmd looks code up in this one
 
         Process.Start(start)?.Dispose();
 

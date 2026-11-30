@@ -12,9 +12,13 @@ namespace RepoBoard.UI.State;
 /// </summary>
 public static class StashTools
 {
-    /// <summary>Why discarding <paramref name="files"/> keeps out; null if it can go.</summary>
-    public static string? DiscardBlocker(RepoState repo, IEnumerable<FileChange> files) =>
-        repo.Status is not { } status ? SyncText.Pick_Unknown : StashCheck.Discard(status, files.Select(f => f.Path));
+    /// <summary>
+    /// Why discarding keeps out – for files with a tracked one among them (<paramref name="tracked"/>) or new files only; null
+    /// if it can go. Only this bit of the files matters, so the row asks twice per render, not once per file: per file it
+    /// looked each path up in the whole status, quadratic in the number of files (review 0.5.0, A14).
+    /// </summary>
+    public static string? DiscardBlocker(RepoState repo, bool tracked) =>
+        repo.Status is not { } status ? SyncText.Pick_Unknown : tracked ? StashCheck.DiscardTracked(status) : null;
 
     /// <summary>The question's text: where the changes go – the stash list, the recycle bin or both.</summary>
     public static string DiscardText(IReadOnlyCollection<FileChange> files) =>

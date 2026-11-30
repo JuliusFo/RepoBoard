@@ -2,6 +2,7 @@ using Microsoft.Extensions.Time.Testing;
 using RepoBoard.Core.Board;
 using RepoBoard.Core.Git;
 using RepoBoard.Core.Repos;
+using RepoBoard.Core.Resources;
 using RepoBoard.Core.Sync;
 
 namespace RepoBoard.Core.Tests.Sync;
@@ -35,6 +36,52 @@ public sealed class AutoSyncTests : IDisposable
         Assert.Contains(_board.Activity.Entries, e => e is { Text: "2 Commits gepullt (main)", Kind: ActivityKind.Pulled, IsAuto: true } && e.RepoPath == repo.Path);
     }
 
+    /// <summary>
+    /// Review 0.5.0, A5: the exit cancelled a started fast-forward at once – git ended mid-checkout and left a half-updated
+    /// worktree and index.lock. Once git runs, only its own time limit ends it.
+    /// </summary>
+    [Fact]
+    public async Task The_exit_never_cancels_a_started_fast_forward()
+    {
+        var runner = new StopAtMerge();
+        var board = new BoardService(new GitClient(runner), new ConfigStore(Path.Combine(_git.Root, "stop.json"), _time), _time);
+        await board.AddAsync([_git.Mine], Ct);
+        var repo = Assert.Single(board.Repos);
+        await board.SetAutoPullAsync(repo, true, Ct);
+        GitSandbox.Commit(_git.Theirs, "b.txt", "two");
+        GitSandbox.Git(_git.Theirs, "push");
+        using var exit = new CancellationTokenSource();
+        runner.OnMerge = exit.Cancel; // the exit comes while git checks out
+
+        try
+        {
+            await board.AutoSyncAsync(repo, exit.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // what comes after the fast-forward may stop; the fast-forward itself must not
+        }
+
+        Assert.True(File.Exists(Path.Combine(_git.Mine, "b.txt")));
+        Assert.Equal(GitSandbox.Git(_git.Mine, "rev-parse", "origin/main"), GitSandbox.Git(_git.Mine, "rev-parse", "HEAD"));
+    }
+
+    private sealed class StopAtMerge : GitRunner
+    {
+        public Action? OnMerge { get; set; }
+
+        public override Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> args, GitCallMode mode, TimeSpan timeout,
+            string? input, CancellationToken cancellationToken)
+        {
+            if (args[0] == "merge")
+            {
+                OnMerge?.Invoke();
+            }
+
+            return base.RunAsync(workingDirectory, args, mode, timeout, input, cancellationToken);
+        }
+    }
+
     [Fact]
     public async Task Auto_fetch_alone_only_reports_how_far_behind()
     {
@@ -50,6 +97,10 @@ public sealed class AutoSyncTests : IDisposable
         Assert.Contains(_board.Activity.Entries, e => e is { Text: "1 Commit neu auf origin/main", Kind: ActivityKind.NewCommits });
     }
 
+    /// <summary>
+    /// Diverged: said once – also across a fetch that fails in between, which must leave the reason standing (review 0.4.0,
+    /// A2; the failed fetch had no test, review 0.5.0, C8).
+    /// </summary>
     [Fact]
     public async Task Auto_pull_leaves_a_diverged_branch_alone_and_says_so_once()
     {
@@ -59,6 +110,10 @@ public sealed class AutoSyncTests : IDisposable
         GitSandbox.Commit(_git.Mine, "local.txt", "mine");
 
         await _board.AutoSyncAsync(repo, Ct);
+        var url = GitSandbox.Git(_git.Mine, "remote", "get-url", "origin").Trim();
+        GitSandbox.Git(_git.Mine, "remote", "set-url", "origin", Path.Combine(_git.Root, "gone.git"));
+        await _board.AutoSyncAsync(repo, Ct); // the fetch fails: the reason stays
+        GitSandbox.Git(_git.Mine, "remote", "set-url", "origin", url);
         await _board.AutoSyncAsync(repo, Ct);
 
         Assert.Equal((1, 1), (repo.Status!.Ahead, repo.Status.Behind));
@@ -67,18 +122,40 @@ public sealed class AutoSyncTests : IDisposable
         Assert.Single(_board.Activity.Entries, e => e.Text.StartsWith("Auto-Pull übersprungen", StringComparison.Ordinal) && e.Kind == ActivityKind.Skipped);
     }
 
-    [Fact]
-    public async Task Auto_pull_keeps_local_changes_it_would_overwrite()
+    /// <summary>
+    /// Review 0.5.0, A4 (reproduced with git 2.41): a colleague force-adds the file the user keeps ignored (.env). The fast-forward
+    /// overwrote it with exit 0, and once the colleague took it out again the next one deleted it – unattended. Auto-pull
+    /// skips with the file as reason, once; a click on Pull refuses and names it (the user's decision).
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_ignored_file_the_upstream_brings_is_never_overwritten(bool auto)
     {
-        var repo = await AddMineAsync(autoPull: true);
-        GitSandbox.Commit(_git.Theirs, "a.txt", "theirs");
+        var repo = await AddMineAsync(autoPull: auto);
+        File.AppendAllText(Path.Combine(_git.Mine, ".git", "info", "exclude"), ".env\n");
+        File.WriteAllText(Path.Combine(_git.Mine, ".env"), "mine");
+        GitSandbox.Commit(_git.Theirs, ".env", "theirs");
         GitSandbox.Git(_git.Theirs, "push");
-        File.WriteAllText(Path.Combine(_git.Mine, "a.txt"), "my unsaved work");
+        var expected = TextFormat.Format(SyncText.Pick_Ignored, ".env");
 
-        await _board.AutoSyncAsync(repo, Ct);
+        if (auto)
+        {
+            await _board.AutoSyncAsync(repo, Ct);
+            await _board.AutoSyncAsync(repo, Ct);
 
-        Assert.NotNull(repo.Error);
-        Assert.Equal("my unsaved work", File.ReadAllText(Path.Combine(_git.Mine, "a.txt")));
+            Assert.Equal(expected, repo.AutoPullBlocked);
+            Assert.Null(repo.Error);
+            Assert.Single(_board.Activity.Entries, e => e.Kind == ActivityKind.Skipped);
+        }
+        else
+        {
+            Assert.False(await _board.PullAsync(repo, Ct));
+            Assert.Contains(expected, repo.Error, StringComparison.Ordinal);
+        }
+
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(_git.Mine, ".env")));
+        Assert.Equal(1, repo.Status!.Behind);
     }
 
     /// <summary>
@@ -133,6 +210,8 @@ public sealed class AutoSyncTests : IDisposable
 
         Assert.NotNull(repo.Error);
         Assert.Single(_board.Activity.Entries, e => e.Kind == ActivityKind.Error);
+        // From the former Auto_pull_keeps_local_changes_it_would_overwrite (review 0.5.0, C14): the work stays.
+        Assert.Equal("my unsaved work", File.ReadAllText(Path.Combine(_git.Mine, "a.txt")));
     }
 
     /// <summary>Offline or signed out, every interval fails the same way: one entry, not one per interval (ADR 0003, review 0.4.0, C1).</summary>
@@ -148,6 +227,22 @@ public sealed class AutoSyncTests : IDisposable
 
         Assert.NotNull(repo.Error);
         Assert.Single(_board.Activity.Entries, e => e.Kind == ActivityKind.Error);
+    }
+
+    /// <summary>Review 0.5.0, A16: switched off and on again days later, the same failure is news again – an entry, a notification.</summary>
+    [Fact]
+    public async Task The_same_failure_after_switching_auto_sync_off_and_on_is_logged_again()
+    {
+        var repo = await AddMineAsync(autoPull: false);
+        await _board.SetAutoFetchAsync(repo, true, Ct);
+        GitSandbox.Git(_git.Mine, "remote", "set-url", "origin", Path.Combine(_git.Root, "gone.git"));
+        await _board.AutoSyncAsync(repo, Ct);
+
+        await _board.SetAutoFetchAsync(repo, false, Ct);
+        await _board.SetAutoFetchAsync(repo, true, Ct);
+        await _board.AutoSyncAsync(repo, Ct);
+
+        Assert.Equal(2, _board.Activity.Entries.Count(e => e.Kind == ActivityKind.Error));
     }
 
     /// <summary>
@@ -211,6 +306,43 @@ public sealed class AutoSyncTests : IDisposable
         Assert.Null(repo.Error);
         Assert.True(File.Exists(Path.Combine(mine, "first.txt")));
         Assert.False(repo.Status!.IsInitial);
+    }
+
+    /// <summary>
+    /// Pull fetches only the upstream's remote, as git pull did (code review R2): with "fetch --all" a second remote that is
+    /// offline failed every Pull.
+    /// </summary>
+    [Fact]
+    public async Task Pull_needs_only_the_remote_of_the_upstream()
+    {
+        var repo = await AddMineAsync(autoPull: false);
+        GitSandbox.Git(_git.Mine, "remote", "add", "offline", Path.Combine(_git.Root, "gone.git"));
+        GitSandbox.Commit(_git.Theirs, "b.txt", "two");
+        GitSandbox.Git(_git.Theirs, "push");
+
+        Assert.True(await _board.PullAsync(repo, Ct), repo.Error);
+
+        Assert.True(File.Exists(Path.Combine(_git.Mine, "b.txt")));
+    }
+
+    /// <summary>
+    /// A branch with a commit of its own that stopped tracking a file now ignored: no fast-forward to make, and the file is no
+    /// obstacle – Pull named it "in the way" because the paths from HEAD included the own commit's (code review R2).
+    /// </summary>
+    [Fact]
+    public async Task Pull_of_a_branch_ahead_does_not_name_its_own_ignored_file()
+    {
+        GitSandbox.Commit(_git.Mine, "local.json", "tracked");
+        GitSandbox.Git(_git.Mine, "push");
+        GitSandbox.Git(_git.Mine, "rm", "-q", "--cached", "local.json");
+        File.AppendAllText(Path.Combine(_git.Mine, ".git", "info", "exclude"), "local.json\n");
+        GitSandbox.Git(_git.Mine, "commit", "-m", "stop tracking local.json");
+        var repo = await AddMineAsync(autoPull: false);
+
+        Assert.True(await _board.PullAsync(repo, Ct), repo.Error);
+
+        Assert.Equal("tracked", File.ReadAllText(Path.Combine(_git.Mine, "local.json")));
+        Assert.Equal(1, repo.Status!.Ahead);
     }
 
     /// <summary>The fast-forward a click on Pull makes with the user's <c>pull.rebase</c>: unrelated local changes stay (review 0.4.0, A1).</summary>

@@ -183,6 +183,9 @@
   <data name="AutoSync_Paused" xml:space="preserve">
     <value>Auto-Sync pausiert, bis du ihn fortsetzt oder RepoBoard neu startet.</value>
   </data>
+  <data name="Git_TooOld" xml:space="preserve">
+    <value>git {0} ist älter als {1}: RepoBoard erkennt keinen Branch, dessen Änderungen per Squash-Merge kamen, und manche Commit-Details können scheitern. Git for Windows aktualisieren.</value>
+  </data>
   <data name="AutoSync_Resumed" xml:space="preserve">
     <value>Auto-Sync läuft wieder.</value>
   </data>
@@ -326,6 +329,9 @@
   </data>
   <data name="Aborted" xml:space="preserve">
     <value>{0} abgebrochen – zurück auf dem Stand davor</value>
+  </data>
+  <data name="Aborted_Commits" xml:space="preserve">
+    <value>{0} abgebrochen – der Branch verliert {1} der Folge (er stand auf {2}). Zurückholen: git branch &lt;name&gt; {3}</value>
   </data>
   <data name="Skipped" xml:space="preserve">
     <value>Commit „{0}“ übersprungen</value>

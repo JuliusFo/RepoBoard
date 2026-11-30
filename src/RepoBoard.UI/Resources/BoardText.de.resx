@@ -198,6 +198,12 @@
   <data name="UnstageAll" xml:space="preserve">
     <value>Alle unstagen</value>
   </data>
+  <data name="StageAll_OnlyConflicts" xml:space="preserve">
+    <value>Nur noch Dateien mit Konflikt – jede öffnen und als gelöst markieren</value>
+  </data>
+  <data name="UnstageAll_Nothing" xml:space="preserve">
+    <value>Nichts ist gestagt – Dateien mit Konflikt stagt „Gelöst“</value>
+  </data>
   <data name="NoChanges" xml:space="preserve">
     <value>Keine Änderungen.</value>
   </data>
@@ -284,6 +290,12 @@ Log: {1}</value>
   </data>
   <data name="Tray_HintText" xml:space="preserve">
     <value>Auto-Sync läuft im Infobereich weiter. Beenden kannst du über das Menü des Symbols; was Schließen tut, stellst du in den Einstellungen um.</value>
+  </data>
+  <data name="Tray_ExitWaitingTitle" xml:space="preserve">
+    <value>RepoBoard endet, wenn git fertig ist</value>
+  </data>
+  <data name="Tray_ExitWaitingText" xml:space="preserve">
+    <value>In {1} läuft noch {0}. RepoBoard wartet darauf, höchstens {2} Sekunden, damit git nicht mittendrin aufhört.</value>
   </data>
   <data name="Tray_ReposOne" xml:space="preserve">
     <value>{0} Repository</value>
@@ -561,6 +573,9 @@ Log: {1}</value>
   <data name="Operation_AbortText" xml:space="preserve">
     <value>Das Repository geht auf den Stand vor dem {0} zurück. Was du gelöst hast, geht verloren, und diese geänderten Dateien können mit zurückgehen (eine eigene Änderung behält git, wo es kann); neue Dateien bleiben:</value>
   </data>
+  <data name="Operation_AbortCommits" xml:space="preserve">
+    <value>Der Branch verliert außerdem {0} der Folge, die schon committet sind: {1}</value>
+  </data>
   <data name="Operation_AbortConfirm" xml:space="preserve">
     <value>{0} abbrechen</value>
   </data>
@@ -587,6 +602,9 @@ Log: {1}</value>
   </data>
   <data name="Conflict_Open_Hint" xml:space="preserve">
     <value>In VS Code öffnen – den Konflikt dort lösen, auch im Merge-Editor</value>
+  </data>
+  <data name="Conflict_Open_BothDeleted" xml:space="preserve">
+    <value>Beide Seiten haben die Datei gelöscht – es gibt nichts zu öffnen; als gelöst markieren</value>
   </data>
   <data name="Conflict_Resolved" xml:space="preserve">
     <value>Gelöst</value>
@@ -705,6 +723,12 @@ Log: {1}</value>
   <data name="Editor_NotFound" xml:space="preserve">
     <value>VS Code wurde nicht gefunden: der Befehl „code“ steht nicht im PATH.</value>
   </data>
+  <data name="Editor_NotInRepo" xml:space="preserve">
+    <value>{0} ist keine Datei im Repository – sie geht nicht an VS Code.</value>
+  </data>
+  <data name="Editor_OddName" xml:space="preserve">
+    <value>{0} hat einen Namen, den Windows beim Öffnen ändern würde (Punkt oder Leerzeichen am Ende) – er geht nicht an VS Code; im Terminal öffnen.</value>
+  </data>
   <data name="Error_Unexpected" xml:space="preserve">
     <value>Unerwarteter Fehler.</value>
   </data>
@@ -716,6 +740,9 @@ Log: {1}</value>
   </data>
   <data name="Scan_Runs_GitDirOnShare" xml:space="preserve">
     <value>sein Git-Ordner liegt auf der Freigabe eines anderen Rechners – erst nach dem Anhaken gelesen</value>
+  </data>
+  <data name="Scan_Runs_GitDirElsewhere" xml:space="preserve">
+    <value>sein .git zeigt auf den Git-Ordner eines anderen Repos außerhalb des gescannten Ordners – ein Commit hier schreibt in jenes Repo</value>
   </data>
   <data name="Discard_Hint" xml:space="preserve">
     <value>Änderungen an dieser Datei verwerfen …</value>

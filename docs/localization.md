@@ -9,7 +9,7 @@ Die Oberfläche gibt es auf Englisch (Standard) und Deutsch (ADR 0005). Diese Da
 - Neuer Text = Schlüssel in **beiden** Dateien; `<comment>` in der englischen Datei für jeden Platzhalter. `ResourceTests` (Core, UI) prüfen Schlüssel, leere Texte, Platzhalter und Kommentare.
 - Die App setzt beim Start nur `CultureInfo.CurrentUICulture` (`--lang=en|de`, sonst die Sprache von Windows); Zahlen und Daten formatieren wie in Windows.
 - Die Tests laufen mit deutscher UI-Kultur (`tests/Shared/UiCulture.cs`).
-- Die statische Seite `src/RepoBoard.App/wwwroot/index.html` (Fehlerleiste von Blazor) ist nur Englisch.
+- Die Fehlerleiste von Blazor steht in `Shell.razor` und ist übersetzt (`Error_Unexpected`, `Error_Reload`); `index.html` enthält keinen Text mehr (Review 0.4.0, A36).
 
 ## Bereiche
 

@@ -85,21 +85,41 @@ public sealed class GitClient(GitRunner runner)
         Network(repo, mode, ct, "fetch", "--all", "--prune");
 
     /// <summary>
-    /// Only fast-forward: never a merge commit, never a rebase, nothing to resolve (ADR 0003). The user's <c>pull.rebase</c>
-    /// and autostash settings are overridden: with autostash git would stash overlapping local changes, fast-forward and put
-    /// them back with conflict markers – and end with success (review 0.4.0, A1). Without it git refuses and the file stays.
+    /// Only <paramref name="remote"/> – what Pull needs, as <c>git pull</c> did: with <c>--all</c> a second remote that is
+    /// offline failed every Pull, and one with <c>skipFetchAll</c> was never fetched (code review R2).
     /// </summary>
-    public Task<GitResult> PullAsync(string repo, CancellationToken ct) =>
-        Network(repo, GitCallMode.Interactive, ct, "pull", "--ff-only", "--no-rebase", "--no-autostash");
+    public Task<GitResult> FetchRemoteAsync(string repo, string remote, GitCallMode mode, CancellationToken ct) =>
+        remote.Length > 0 && !remote.StartsWith('-')
+            ? Network(repo, mode, ct, "fetch", "--prune", "--", remote)
+            : Task.FromResult(GitResult.Failed(SyncText.Blocker_NoUpstream));
+
+    /// <summary>The remote of HEAD's upstream (<c>branch.&lt;name&gt;.remote</c>, may be a URL or "."); null without one.</summary>
+    public async Task<string?> UpstreamRemoteAsync(string repo, CancellationToken ct)
+    {
+        var head = await Local(repo, ct, "symbolic-ref", "-q", "HEAD");
+        var branch = head.Output.Trim();
+        if (!head.Success || !branch.StartsWith("refs/heads/", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var remote = await Local(repo, ct, "config", "--get", "branch." + branch["refs/heads/".Length..] + ".remote");
+        return remote.Success && remote.Output.Trim() is { Length: > 0 } name ? name : null;
+    }
 
     /// <summary>
-    /// After a fetch: fast-forward to the upstream without a second network round trip, never with the user's
-    /// <c>merge.autoStash</c> (see <see cref="PullAsync"/>). Checking out the new commits can be network work too – Git LFS,
+    /// After a fetch: fast-forward to the upstream without a second network round trip – Pull and auto-pull alike (ADR 0003:
+    /// never a merge commit, never a rebase). Never with the user's <c>merge.autoStash</c>: git would stash overlapping local
+    /// changes, fast-forward and put them back with conflict markers – and end with success (review 0.4.0, A1); without it
+    /// git refuses and the file stays. Checking out the new commits can be network work too – Git LFS,
     /// a partial clone, a <c>post-merge</c> hook –, so it runs with the network's time limit and, for auto-pull, without
-    /// a prompt (review 0.4.0, A4).
+    /// a prompt (review 0.4.0, A4). To the upstream's commit the caller checked (<paramref name="upstream"/>), not to
+    /// <c>@{u}</c>: a fetch in the terminal between check and merge would bring paths nobody looked at (review 0.5.0, A4).
     /// </summary>
-    public Task<GitResult> FastForwardAsync(string repo, GitCallMode mode, CancellationToken ct) =>
-        Network(repo, mode, ct, "merge", "--ff-only", "--no-autostash", "@{u}");
+    public Task<GitResult> FastForwardAsync(string repo, string upstream, GitCallMode mode, CancellationToken ct) =>
+        IsCommitId(upstream)
+            ? Network(repo, mode, ct, "merge", "--ff-only", "--no-autostash", upstream)
+            : Task.FromResult(GitResult.Failed(SyncText.Pick_Unknown));
 
     /// <summary>Push; the first push of a branch sets its upstream on <c>origin</c>.</summary>
     public Task<GitResult> PushAsync(string repo, bool setUpstream, CancellationToken ct) =>
@@ -629,24 +649,90 @@ public sealed class GitClient(GitRunner runner)
     /// with the user's <c>rebase.autoStash</c> (as <see cref="MergeAsync"/>).
     /// </summary>
     public Task<GitResult> RebaseAsync(string repo, string branchRef, CancellationToken ct) =>
-        branchRef.StartsWith("refs/", StringComparison.Ordinal)
+        branchRef.StartsWith("refs/", StringComparison.Ordinal) || IsCommitId(branchRef)
             ? Writing(repo, ct, "rebase", "--no-autostash", branchRef)
             : Task.FromResult(GitResult.Failed(TextFormat.Format(SyncText.InvalidBranchName, branchRef)));
 
     /// <summary>
-    /// The paths a merge of <paramref name="branchRef"/> brings (<paramref name="mergeBase"/>: since the merge base) or a rebase
-    /// onto it changes (the difference between HEAD and it) – to look for ignored files git would overwrite. Null if git fails.
+    /// The oldest git RepoBoard does everything with: <c>merge-tree --write-tree --merge-base</c> (2.40) finds a branch whose
+    /// changes are in the default branch after a squash merge (ADR 0017); <c>show --diff-merges</c> needs 2.31 (review 0.5.0, D1).
     /// </summary>
-    public async Task<IReadOnlyList<string>?> ChangedPathsAsync(string repo, string branchRef, bool mergeBase, CancellationToken ct)
+    public static readonly Version MinimumVersion = new(2, 40);
+
+    /// <summary>The installed git's version (<c>git version 2.41.0.windows.1</c>); null if git fails or says something else.</summary>
+    public async Task<Version?> VersionAsync(CancellationToken ct) =>
+        ParseVersion((await runner.RunAsync(AppContext.BaseDirectory, ["--version"], GitCallMode.Background, GitRunner.LocalTimeout, null, ct)).Output);
+
+    internal static Version? ParseVersion(string output) =>
+        System.Text.RegularExpressions.Regex.Match(output, @"^git version (\d+)\.(\d+)(?:\.(\d+))?") is { Success: true } m
+            ? new Version(int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture),
+                m.Groups[3].Success ? int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture) : 0)
+            : null;
+
+    /// <summary>
+    /// The subjects of the commits on HEAD since <paramref name="from"/> (<c>from..HEAD</c>), newest first; null if git fails.
+    /// What an abort of a cherry-pick or revert sequence takes off the branch (review 0.5.0, A6).
+    /// </summary>
+    public async Task<IReadOnlyList<string>?> SubjectsSinceAsync(string repo, string from, CancellationToken ct)
     {
-        if (!branchRef.StartsWith("refs/", StringComparison.Ordinal))
+        if (!IsCommitId(from))
         {
             return null;
         }
 
-        var result = mergeBase
-            ? await Local(repo, ct, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "HEAD..." + branchRef, "--")
-            : await Local(repo, ct, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "HEAD", branchRef, "--");
+        var result = await Local(repo, ct, "log", "--no-show-signature", "-z", "--format=%s", from + "..HEAD", "--");
+        return result.Success ? result.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries) : null;
+    }
+
+    /// <summary>
+    /// The paths a merge of <paramref name="commit"/> brings (since the merge base) – to look for ignored files git would
+    /// overwrite. Null if git fails.
+    /// </summary>
+    public async Task<IReadOnlyList<string>?> MergedPathsAsync(string repo, string commit, CancellationToken ct)
+    {
+        if (!IsCommitId(commit))
+        {
+            return null;
+        }
+
+        var result = await Local(repo, ct, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "HEAD..." + commit, "--");
+        return result.Success ? result.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries) : null;
+    }
+
+    /// <summary>
+    /// The paths a rebase onto <paramref name="onto"/> touches: the checkout of it (the difference between HEAD and it) and
+    /// every commit it replays (<c>onto..HEAD</c>). A file one commit adds and a later one removes is not in the difference,
+    /// but git writes and deletes it on the way – an ignored file there was lost (review 0.5.0, A3, reproduced). Null if git fails.
+    /// </summary>
+    public async Task<IReadOnlyList<string>?> ReplayedPathsAsync(string repo, string onto, CancellationToken ct)
+    {
+        if (!IsCommitId(onto) || await PathsToAsync(repo, onto, ct) is not { } checkout)
+        {
+            return null;
+        }
+
+        var replayed = await Local(repo, ct, "log", "--no-show-signature", "--format=", "--name-only", "-z", "--no-renames",
+            onto + "..HEAD", "--");
+        return replayed.Success
+            ? [.. checkout.Concat(replayed.Output.Split(['\0', '\n'], StringSplitOptions.RemoveEmptyEntries)).Distinct(StringComparer.Ordinal)]
+            : null;
+    }
+
+    /// <summary>
+    /// The paths a checkout of <paramref name="commit"/> writes or removes: the difference between HEAD and it, or – before
+    /// the first commit – all its files. For a fast-forward and a branch switch, which overwrite an ignored file there without a
+    /// word (review 0.5.0, A4). Null if git fails.
+    /// </summary>
+    public async Task<IReadOnlyList<string>?> PathsToAsync(string repo, string commit, CancellationToken ct)
+    {
+        if (!IsCommitId(commit))
+        {
+            return null;
+        }
+
+        var result = await CommitOfAsync(repo, "HEAD", ct) is null
+            ? await Local(repo, ct, "ls-tree", "-r", "--name-only", "-z", commit, "--")
+            : await Local(repo, ct, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "HEAD", commit, "--");
         return result.Success ? result.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries) : null;
     }
 

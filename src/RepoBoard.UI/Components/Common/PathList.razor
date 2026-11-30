@@ -1,0 +1,16 @@
+@* Paths from a repository a question names – the files an action puts back, the ignored files that go with a worktree.
+   All of them (what is not shown would be lost unseen), each as git has it (VisibleText). One list for every dialog: the
+   copies had drifted, one of them showed paths unmarked (review 0.5.0, B8). *@
+
+<div class="path-list @Class">
+    @foreach (var path in Paths)
+    {
+        <code>@VisibleText.Of(path)</code>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<string> Paths { get; set; } = [];
+
+    [Parameter] public string? Class { get; set; }
+}

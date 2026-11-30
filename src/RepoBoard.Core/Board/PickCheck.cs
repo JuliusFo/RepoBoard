@@ -11,10 +11,12 @@ namespace RepoBoard.Core.Board;
 /// </summary>
 public static class PickCheck
 {
-    /// <summary>What the status alone says against a revert or cherry-pick of a commit.</summary>
-    public static string? Before(bool isMerge, RepoStatus status, GitOperation? running) =>
-        isMerge ? SyncText.Pick_Merge
-        : running is { } op ? TextFormat.Format(SyncText.Pick_Operation, PullCheck.Name(op))
+    /// <summary>
+    /// What the status alone says against a revert or cherry-pick of a commit. A merge commit the callers keep out first:
+    /// they need no status for it (review 0.5.0, B6 – a parameter for it was always false).
+    /// </summary>
+    public static string? Before(RepoStatus status, GitOperation? running) =>
+        running is { } op ? OperationText.Running(op)
         : status.IsInitial ? SyncText.Pick_Initial
         : status.Changes.Any(c => !c.Untracked) ? SyncText.Pick_Changes
         : null;
@@ -29,7 +31,7 @@ public static class PickCheck
     /// <summary>Whether the last commit may be amended: not while an operation runs, not once on a remote (or when git cannot tell).</summary>
     public static string? Amend(RepoStatus status, GitOperation? running, bool? headOnRemote) =>
         status.IsInitial ? SyncText.Pick_Initial
-        : running is { } op ? TextFormat.Format(SyncText.Pick_Operation, PullCheck.Name(op))
+        : running is { } op ? OperationText.Running(op)
         : OnRemote(headOnRemote);
 
     /// <summary>Amend needs a commit no remote branch has; unknown keeps it out too, with its own reason (review 0.4.0, A38).</summary>

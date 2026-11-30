@@ -46,7 +46,8 @@
                     break;
                 case UpdatePhase.Ready when Updates.Update is { } update:
                     @TextFormat.Format(UpdateText.Ready, update.Version)
-                    <button class="link-btn" @onclick="() => Guard(Updates.Restart)">@UpdateText.RestartNow</button>
+                    <button class="link-btn" disabled="@(!Updates.CanRestart)" title="@(Updates.CanRestart ? null : UpdateText.Restart_Busy)"
+                            @onclick="() => Guard(Updates.Restart)">@UpdateText.RestartNow</button>
                     break;
                 case UpdatePhase.DownloadFailed when Updates.Update is { } update:
                     @TextFormat.Format(UpdateText.DownloadFailed, update.Version, Updates.Error)

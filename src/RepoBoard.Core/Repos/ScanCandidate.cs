@@ -26,6 +26,12 @@ public enum RepoRuns
 
     /// <summary>Its git folder lies on another computer's share: not read before the user ticks it (second review pass R1).</summary>
     GitDirOnShare,
+
+    /// <summary>
+    /// Its <c>.git</c> file names the git folder of another repository outside the scanned folder (not a linked worktree):
+    /// a commit there writes into that repository (review 0.5.0, A11).
+    /// </summary>
+    GitDirElsewhere,
 }
 
 /// <summary>

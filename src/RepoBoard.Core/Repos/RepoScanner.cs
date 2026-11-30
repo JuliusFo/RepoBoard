@@ -55,6 +55,14 @@ public static class RepoScanner
             runs.AddRange(SubmoduleRuns(repo, common, 0));
         }
 
+        // gitdir: ../other/.git – the row would show that repository's index against this folder (everything deleted) and a
+        // commit would write it there (review 0.5.0, A11, reproduced). A linked worktree's repository is named as outside below.
+        if (gitDir is not null && IO.Paths.Same(board, repo) && !IO.Paths.IsUnder(IO.Paths.Full(gitDir), IO.Paths.Full(repo))
+            && !IO.Paths.IsUnder(IO.Paths.Full(gitDir), IO.Paths.Full(scanRoot)))
+        {
+            runs.Add(RepoRuns.GitDirElsewhere);
+        }
+
         var outside = !IO.Paths.IsUnder(IO.Paths.Full(board), IO.Paths.Full(scanRoot));
         return new ScanCandidate(repo, board, outside, [.. runs.Distinct().Order()]);
     }
@@ -97,6 +105,112 @@ public static class RepoScanner
         else if (HasOwnHooks(hooks))
         {
             yield return RepoRuns.Hooks;
+        }
+
+        // Paths git itself reads on every status or worktree list, before RepoBoard can filter: the worktrees' git folders
+        // (git worktree list checks each) and the object folders of alternates (review 0.5.0, A13, reproduced).
+        if (GitReadsFromShare(common))
+        {
+            yield return RepoRuns.GitDirOnShare;
+        }
+    }
+
+    /// <summary>
+    /// A path in <c>worktrees/*/gitdir</c> or <c>objects/info/alternates</c> on another computer's share, or a folder or file
+    /// on the way to one of them linked to one – checked step by step from the git folder, before anything is read (a
+    /// junction <c>worktrees/x</c> to a share signed in when its <c>gitdir</c> was read; code review R2). Relative alternates
+    /// count from <c>objects</c>, and an alternate's own alternates are read too, as git does.
+    /// </summary>
+    private static bool GitReadsFromShare(string common)
+    {
+        var root = IO.Paths.Full(common);
+        var worktrees = System.IO.Path.Combine(root, "worktrees");
+        if (LinkedToShareOnTheWay(root, worktrees))
+        {
+            return true;
+        }
+
+        // Every entry, not only folders: a link whose target is not there (a share that does not answer) is no folder on Linux.
+        var entries = new List<string>();
+        try
+        {
+            if (Directory.Exists(worktrees))
+            {
+                entries.AddRange(Directory.EnumerateFileSystemEntries(worktrees));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+
+        if (entries.Any(entry => LinkedToShare(entry)))
+        {
+            return true;
+        }
+
+        var gitdirs = entries.Select(entry => System.IO.Path.Combine(entry, "gitdir"));
+
+        foreach (var file in gitdirs)
+        {
+            if (LinkedToShareOnTheWay(root, file) || PathsIn(file).Any(path => IO.Paths.IsShare(path) || IsShareUrl(path)))
+            {
+                return true;
+            }
+        }
+
+        return AlternatesReachShare(System.IO.Path.Combine(root, "objects"), root, 0);
+    }
+
+    private const int MaxAlternateDepth = 5;
+
+    /// <summary>The alternates of an object folder, and theirs, on a share – or linked to one on the way.</summary>
+    private static bool AlternatesReachShare(string objects, string root, int depth)
+    {
+        var file = System.IO.Path.Combine(objects, "info", "alternates");
+        if (LinkedToShareOnTheWayFrom(root, file))
+        {
+            return true;
+        }
+
+        foreach (var path in PathsIn(file))
+        {
+            if (IO.Paths.IsShare(path) || IsShareUrl(path))
+            {
+                return true;
+            }
+
+            string full;
+            try
+            {
+                full = IO.Paths.Full(System.IO.Path.Combine(objects, path));
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return true; // not a path this reader understands: not harmless
+            }
+
+            if (IO.Paths.IsShare(full) || LinkedToShareOnTheWayFrom(root, full)
+                || (depth < MaxAlternateDepth && AlternatesReachShare(full, root, depth + 1)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The paths in a gitdir or alternates file (quoted or not, without comments); none if it cannot be read.</summary>
+    private static IEnumerable<string> PathsIn(string file)
+    {
+        try
+        {
+            return File.Exists(file)
+                ? [.. File.ReadAllLines(file).Select(line => line.Trim().Trim('"')).Where(path => path.Length > 0 && !path.StartsWith('#'))]
+                : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
         }
     }
 
@@ -302,11 +416,21 @@ public static class RepoScanner
     }
 
     /// <summary>A folder from <paramref name="root"/> down to <paramref name="path"/> (both full) is a link to a share.</summary>
-    private static bool LinkedToShareOnTheWay(string root, string path)
+    internal static bool LinkedToShareOnTheWay(string root, string path, Func<string, bool>? linkedToShare = null)
     {
+        // From the top down, stopping at the first link to a share: reading the link of a path below a link resolves that link
+        // first (Windows), so a check from the bottom sent the sign-in to the share before it saw the link (code review R2,
+        // reproduced with junctions).
+        var steps = new Stack<string>();
         for (var folder = path; folder is not null && !IO.Paths.Same(folder, root); folder = System.IO.Path.GetDirectoryName(folder))
         {
-            if (LinkedToShare(folder))
+            steps.Push(folder);
+        }
+
+        var linked = linkedToShare ?? LinkedToShare;
+        foreach (var step in steps) // the top first
+        {
+            if (linked(step))
             {
                 return true;
             }
@@ -401,14 +525,23 @@ public static class RepoScanner
     /// </summary>
     internal static IEnumerable<RepoRuns> ConfigRuns(string configFile)
     {
-        string[] lines;
+        string text;
         try
         {
-            lines = File.Exists(configFile) ? File.ReadAllLines(configFile) : [];
+            text = File.Exists(configFile) ? File.ReadAllText(configFile) : "";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             yield break;
+        }
+
+        // Lines as git splits them: only at \n. A file this reader cannot be sure to read as git does is not harmless – .NET
+        // also splits at a lone \r, which git reads as a space, and a \ at the end continues git's value on the next line,
+        // so a [user] there hid core.fsmonitor (review 0.5.0, A1, reproduced).
+        var lines = text.Split('\n');
+        if (lines.Any(Unsure))
+        {
+            yield return RepoRuns.OtherSettings;
         }
 
         var section = "";
@@ -443,6 +576,47 @@ public static class RepoScanner
         }
     }
 
+    /// <summary>
+    /// A line (split at \n) this reader may split or join differently from git: a lone \r, a NUL, a continuation (an odd
+    /// number of \ at the end) or an open quote.
+    /// </summary>
+    private static bool Unsure(string line)
+    {
+        var text = line.EndsWith('\r') ? line[..^1] : line;
+        if (text.Contains('\r') || text.Contains('\0'))
+        {
+            return true;
+        }
+
+        var slashes = text.Length - text.TrimEnd('\\').Length;
+        if (slashes % 2 == 1)
+        {
+            return true;
+        }
+
+        var quotes = 0;
+        var headerEnd = -1;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '\\')
+            {
+                i++; // an escaped character, also \"
+            }
+            else if (text[i] == '"')
+            {
+                quotes++;
+            }
+            else if (text[i] == ']' && headerEnd < 0 && quotes % 2 == 0 && text.TrimStart().StartsWith('['))
+            {
+                headerEnd = i;
+            }
+        }
+
+        // A second header after the first one on the same line ("[user] [core]"): git reads it, this reader took the rest
+        // for a key – a core.fsmonitor below passed as harmless (code review R2, reproduced).
+        return quotes % 2 == 1 || (headerEnd >= 0 && text[(headerEnd + 1)..].TrimStart().StartsWith('['));
+    }
+
     /// <summary>What one setting runs; null for one known to run nothing of the repository's.</summary>
     private static RepoRuns? Runs(string section, string name, string value) => section switch
     {
@@ -453,8 +627,14 @@ public static class RepoScanner
             "sshcommand" => RepoRuns.SshCommand,
             // git writes it for every submodule (../../../lib); one on a share would read each status there.
             "worktree" => IsShareUrl(value) ? RepoRuns.OtherSettings : null,
+            // Off, a pull writes .git./hooks/post-merge from a foreign commit into .git/hooks and runs it (review 0.5.0, A2).
+            "protectntfs" or "protecthfs" => IsTrue(value) ? null : RepoRuns.OtherSettings,
+            // Read by every status: a file on a share signs in there (review 0.5.0, A13).
+            "excludesfile" or "attributesfile" => IsShareUrl(value) ? RepoRuns.OtherSettings : null,
             _ => HarmlessCore.Contains(name) ? null : RepoRuns.OtherSettings,
         },
+        // Files http reads on each fetch (certificates, cookies) – harmless only on this computer (review 0.5.0, A13).
+        "http" => HttpFiles.Contains(name) && IsShareUrl(value) ? RepoRuns.OtherSettings : null,
         "remote" => name switch
         {
             // upload-pack/receive-pack (not on the list) name the program on the other side.
@@ -472,7 +652,7 @@ public static class RepoScanner
             "url" or "pushurl" or "storage" => IsShareUrl(value) ? RepoRuns.OtherSettings : null,
             _ => HarmlessLfs.Contains(name) ? null : RepoRuns.OtherSettings,
         },
-        "extensions" or "user" or "gui" or "gc" or "pull" or "push" or "fetch" or "http" or "color" or "advice"
+        "extensions" or "user" or "gui" or "gc" or "pull" or "push" or "fetch" or "color" or "advice"
             or "status" or "log" or "init" or "index" or "pack" or "rerere" or "maintenance" or "receive" or "checkout"
             or "difftool" or "mergetool" => null, // the tools run only with git difftool/mergetool, which RepoBoard never calls
         "merge" or "diff" => name is "ff" or "renames" or "renamelimit" or "conflictstyle" or "tool" or "algorithm" ? null : RepoRuns.OtherSettings,
@@ -489,14 +669,20 @@ public static class RepoScanner
     private static bool IsBoolean(string value) =>
         value.ToLowerInvariant() is "false" or "no" or "off" or "0" or "true" or "yes" or "on" or "1" or "";
 
+    /// <summary>git's true; a key without value counts as true.</summary>
+    private static bool IsTrue(string value) => value.ToLowerInvariant() is "true" or "yes" or "on" or "1" or "";
+
     private static readonly HashSet<string> HarmlessCore =
     [
         "repositoryformatversion", "filemode", "bare", "logallrefupdates", "symlinks", "ignorecase", "autocrlf", "eol", "safecrlf",
         "precomposeunicode", "longpaths", "quotepath", "sparsecheckout", "sparsecheckoutcone", "fscache", "untrackedcache",
         "splitindex", "commitgraph", "multipackindex", "compression", "loosecompression", "abbrev", "preloadindex", "checkstat",
-        "trustctime", "deltabasecachelimit", "bigfilethreshold", "packedgitlimit", "packedgitwindowsize", "excludesfile",
-        "attributesfile", "whitespace", "warnambiguousrefs", "protecthfs", "protectntfs", "filesreflocktimeout", "hidedotfiles",
+        "trustctime", "deltabasecachelimit", "bigfilethreshold", "packedgitlimit", "packedgitwindowsize", "whitespace",
+        "warnambiguousrefs", "filesreflocktimeout", "hidedotfiles",
     ];
+
+    private static readonly HashSet<string> HttpFiles =
+        ["sslcainfo", "sslcapath", "sslcert", "sslkey", "cookiefile", "sslcrlfile", "proxysslcainfo", "proxysslcert", "proxysslkey"];
 
     /// <summary>
     /// A path or <c>file://</c> URL on another computer's share; <c>file:///</c>, <c>file://localhost/</c> and a drive
@@ -515,8 +701,10 @@ public static class RepoScanner
         }
 
         var rest = value["file://".Length..];
-        return rest.Length > 0 && rest[0] != '/' && !rest.StartsWith("localhost/", StringComparison.OrdinalIgnoreCase)
-            && !(rest.Length > 1 && char.IsAsciiLetter(rest[0]) && rest[1] == ':');
+        // file:////host/share: git makes //host/share of it, a share (review 0.5.0, A12).
+        return rest.StartsWith("//", StringComparison.Ordinal) || rest.StartsWith(@"\\", StringComparison.Ordinal)
+            || (rest.Length > 0 && rest[0] != '/' && !rest.StartsWith("localhost/", StringComparison.OrdinalIgnoreCase)
+                && !(rest.Length > 1 && char.IsAsciiLetter(rest[0]) && rest[1] == ':'));
     }
 
     // [lfs "<url>"] keys (access, locksverify) are read with the same names.

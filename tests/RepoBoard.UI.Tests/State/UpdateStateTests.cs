@@ -211,6 +211,97 @@ public sealed class UpdateStateTests : IDisposable
         Assert.Equal(2, _updater.Downloads.Count);
     }
 
+    /// <summary>
+    /// Review 0.5.0, A5 (the user's decision): "Restart now" ended a running git operation halfway, and the new version
+    /// started beside it. It is closed while one runs and opens again – with a change event, so the buttons re-render.
+    /// </summary>
+    [Fact]
+    public async Task Restart_waits_while_a_git_operation_runs()
+    {
+        using var git = new GitSandbox();
+        await _board.AddAsync([git.Mine], TestContext.Current.CancellationToken);
+        var repo = Assert.Single(_board.Repos);
+        _updater.Downloaded = Next;
+        var updates = Create();
+        await updates.StartAsync();
+        var changes = 0;
+        updates.Changed += () => changes++;
+        var closeRequests = 0;
+        _exit.Requested += () => closeRequests++;
+
+        repo.Busy = "Rebase";
+        _board.ClearError(repo); // any change of the board
+        updates.Restart();
+
+        Assert.False(updates.CanRestart);
+        Assert.Equal(0, closeRequests);
+        Assert.Equal(1, changes);
+
+        repo.Busy = null;
+        _board.ClearError(repo);
+
+        Assert.True(updates.CanRestart);
+        Assert.Equal(2, changes);
+        updates.Restart();
+        Assert.Equal(1, closeRequests);
+        updates.Dispose();
+    }
+
+    /// <summary>
+    /// Code review R2: an operation that started before the download was done and ended after it left the button closed –
+    /// its start was not followed outside the Ready phase, so its end was no change.
+    /// </summary>
+    [Fact]
+    public async Task Restart_opens_once_an_operation_that_ran_through_the_download_ends()
+    {
+        using var git = new GitSandbox();
+        await _board.AddAsync([git.Mine], TestContext.Current.CancellationToken);
+        var repo = Assert.Single(_board.Repos);
+        _updater.Found = Next;
+        var updates = Create();
+        await updates.StartAsync();
+        repo.Busy = "Rebase";
+        _board.ClearError(repo); // the operation starts while the update is only available
+
+        await updates.DownloadAsync();
+        Assert.False(updates.CanRestart);
+        var changes = 0;
+        updates.Changed += () => changes++;
+
+        repo.Busy = null;
+        _board.ClearError(repo);
+
+        Assert.True(updates.CanRestart);
+        Assert.Equal(1, changes);
+        updates.Dispose();
+    }
+
+    /// <summary>
+    /// Code review R2: an operation that already ran when the update state started (auto-sync starts with the host) and a
+    /// download ready from the last session – the button stayed closed after the operation, for its start was never seen.
+    /// </summary>
+    [Fact]
+    public async Task Restart_opens_once_an_operation_that_ran_at_start_ends()
+    {
+        using var git = new GitSandbox();
+        await _board.AddAsync([git.Mine], TestContext.Current.CancellationToken);
+        var repo = Assert.Single(_board.Repos);
+        _updater.Downloaded = Next;
+        repo.Busy = "Auto-fetch";
+        var updates = Create();
+        await updates.StartAsync();
+        Assert.False(updates.CanRestart);
+        var changes = 0;
+        updates.Changed += () => changes++;
+
+        repo.Busy = null;
+        _board.ClearError(repo);
+
+        Assert.True(updates.CanRestart);
+        Assert.Equal(1, changes);
+        updates.Dispose();
+    }
+
     [Fact]
     public async Task An_updater_that_cannot_start_does_not_stop_the_app_from_ending()
     {

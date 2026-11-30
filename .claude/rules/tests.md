@@ -5,7 +5,7 @@ paths:
 
 # Tests
 
-Aus FerretSharp übernommen, soweit es hier gilt; Git-Tests: `git.md`.
+Aus FerretSharp übernommen, soweit es hier gilt; Git-Tests: `git-tests.md`.
 
 - Stack: `CLAUDE.md` §3 (xUnit v3 auf MTP, kein VSTest – also weder `Microsoft.NET.Test.Sdk` noch `xunit.runner.visualstudio`).
 - Helfer in `tests/Shared` (Namespace `RepoBoard.Testing`, in jedes Testprojekt verlinkt): `TestFolder`, `GitSandbox`, `Boards`, `Wait`, `UiCulture`, `ResourceChecks`, `Repository`. Ordner nur über `TestFolder` (`CLAUDE.md` §6).
@@ -23,4 +23,5 @@ Jeder Test kostet Laufzeit und Pflege; ein neuer Test muss einen Fehler fangen, 
 - Die Standardwerte der Einstellungen sind Entscheidungen des Nutzers und stehen in **einem** Test (`ConfigStoreTests.A_missing_file_gives_the_decided_defaults`).
 - Vor dem Zusammenlegen jeden Assert der alten Tests abhaken; vor dem Entfernen prüfen, dass der verbleibende Test scheitert, wenn der Code kaputt ist (kurz brechen, laufen lassen, zurück).
 - Nie weg: Tests, die einen Review-Befund oder Bugfix festhalten, und die Invarianten-Tests (`ArchitectureTests`, `SafeDeleteTests`, `ResourceTests`, die Auto-Sync-Fälle aus ADR 0003).
+- Aus Review 0.5.0: ein Test, der nur den Aufbau eines anderen wiederholt, geht in diesen auf (dessen Assert mitnehmen, C14); vor dem Zusammenlegen eines Tests den Code kurz brechen und den verbleibenden scheitern sehen – ein `-v q`-Build kann eine Änderung auslassen, die Bestätigung „RepoBoard.Core ->“ zeigt, dass neu gebaut wurde.
 - Aus Review 0.4.0: zwei Tests mit demselben Aufruf und anderem Scheitern (wirft / antwortet nicht) als ein `[Theory]` mit allen Asserts beider (`UpdateStateTests`); ein Assert, während der Test selbst das Tor hält, kann nicht scheitern – weg statt behalten (C13); eine Wartezeit, die „gleichzeitig“ herstellen soll, so schreiben, dass eine langsame Maschine nur länger wartet und nie ohne die Sperre grün wird (C6).

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Time.Testing;
 using RepoBoard.Core.Board;
 using RepoBoard.Core.Git;
+using RepoBoard.Core.Repos;
 using RepoBoard.Core.Resources;
 
 namespace RepoBoard.Core.Tests.Board;
@@ -10,10 +11,26 @@ public sealed class BranchCleanupTests : IDisposable
 {
     private readonly GitSandbox _git = new();
     private readonly FakeTimeProvider _time = new();
+    private readonly InfoLog _log = new();
     private readonly BoardService _board;
 
     public BranchCleanupTests() =>
-        _board = Boards.New(_git.Root, _time);
+        _board = new BoardService(new GitClient(new GitRunner()), new ConfigStore(Path.Combine(_git.Root, "config.json"), _time), _time, _log);
+
+    /// <summary>What the board writes to the log file (Serilog in the app).</summary>
+    private sealed class InfoLog : Microsoft.Extensions.Logging.ILogger<BoardService>
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<string> _messages = new();
+
+        public IReadOnlyList<string> Messages => [.. _messages];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state,
+            Exception? exception, Func<TState, Exception?, string> formatter) => _messages.Enqueue(formatter(state, exception));
+    }
 
     private CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -57,7 +74,6 @@ public sealed class BranchCleanupTests : IDisposable
     /// <summary>The colleague deletes the branch on the remote, as after a merged pull request.</summary>
     private void TheyDelete(string name)
     {
-        GitSandbox.Git(_git.Theirs, "fetch");
         GitSandbox.Git(_git.Theirs, "push", "origin", "--delete", name);
     }
 
@@ -158,6 +174,8 @@ public sealed class BranchCleanupTests : IDisposable
         Assert.Equal(1, asked.OnlyHere);
         Assert.True(await _board.DeleteBranchAsync(asked, Ct));
         Assert.False(Exists("abandoned"));
+        // The command is in the log file too: the activity log is gone after a restart (review 0.5.0, A10).
+        Assert.Contains(_log.Messages, m => m.Contains($"git branch abandoned {tip}", StringComparison.Ordinal));
         GitSandbox.Git(_git.Mine, "branch", "abandoned", tip); // the command of the activity log
         Assert.True(Exists("abandoned"));
     }
@@ -178,20 +196,53 @@ public sealed class BranchCleanupTests : IDisposable
         Assert.Contains(TextFormat.Format(SyncText.Branch_Moved, "feature"), repo.Error);
     }
 
-    [Fact]
-    public async Task A_branch_that_lost_its_last_other_copy_since_the_question_stays()
+    /// <summary>
+    /// A fetch with prune takes the remote copy of the branch's commits after the question: it stays. Also when the question
+    /// already named commits of its own – one more than it named is still a loss nobody agreed to (review 0.5.0, C3).
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_branch_that_lost_its_last_other_copy_since_the_question_stays(bool ownCommitAsked)
     {
         Branch("feature"); // pushed: every commit of it is on origin/feature
+        if (ownCommitAsked)
+        {
+            GitSandbox.Git(_git.Mine, "switch", "feature");
+            GitSandbox.Commit(_git.Mine, "mine.txt", "not pushed");
+            GitSandbox.Git(_git.Mine, "switch", "main");
+        }
+
         var repo = await AddMineAsync();
         var asked = await AskAsync(repo, "feature");
-        Assert.False(asked.LosesCommits);
+        Assert.Equal(ownCommitAsked ? 1 : 0, asked.OnlyHere);
         TheyDelete("feature");
-        Fetch(); // now only the local branch has its commit
+        Fetch(); // now only the local branch has its commits
 
         Assert.False(await _board.DeleteBranchAsync(asked, Ct));
 
         Assert.True(Exists("feature"));
-        Assert.Contains(TextFormat.Format(SyncText.Branch_MoreOnlyHere, "feature", TextFormat.Plural(1, SyncText.CommitsOne, SyncText.CommitsOther)), repo.Error);
+        var now = ownCommitAsked ? 2 : 1;
+        Assert.Contains(TextFormat.Format(SyncText.Branch_MoreOnlyHere, "feature", TextFormat.Plural(now, SyncText.CommitsOne, SyncText.CommitsOther)), repo.Error);
+    }
+
+    /// <summary>
+    /// The remote branch's commit was on the local branch when the question said "nothing lost"; a session deletes the local
+    /// branch meanwhile. Deleting on the remote now would drop the last ref to it without "Delete anyway" (review 0.5.0, C3).
+    /// </summary>
+    [Fact]
+    public async Task A_remote_branch_that_lost_its_last_other_copy_since_the_question_stays()
+    {
+        Branch("feature");
+        var repo = await AddMineAsync();
+        var asked = await AskRemoteAsync(repo, "origin/feature");
+        Assert.Equal(0, asked.OnlyHere);
+        GitSandbox.Git(_git.Mine, "branch", "-D", "feature");
+
+        Assert.False(await _board.DeleteRemoteBranchAsync(asked, Ct));
+
+        Assert.True(OnRemote("feature"));
+        Assert.Contains(TextFormat.Format(SyncText.Branch_MoreOnlyHere, "origin/feature", TextFormat.Plural(1, SyncText.CommitsOne, SyncText.CommitsOther)), repo.Error);
     }
 
     [Fact]
@@ -285,8 +336,10 @@ public sealed class BranchCleanupTests : IDisposable
         Assert.True(OnRemote("theirs"));
         Assert.Contains(TextFormat.Format(SyncText.Branch_Moved, "origin/theirs"), repo.Error);
 
+        var tip = GitSandbox.Git(_git.Mine, "rev-parse", "refs/remotes/origin/theirs").Trim();
         Assert.True(await _board.DeleteRemoteBranchAsync(await AskRemoteAsync(repo, "origin/theirs"), Ct));
         Assert.False(OnRemote("theirs"));
+        Assert.Contains(_log.Messages, m => m.Contains($"git push origin {tip}:refs/heads/theirs", StringComparison.Ordinal)); // A10
         Assert.False(GitSandbox.TryGit(_git.Mine, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/theirs"));
     }
 

@@ -117,6 +117,9 @@
   <data name="AllReleases" xml:space="preserve">
     <value>Alle Releases auf GitHub</value>
   </data>
+  <data name="Restart_Busy" xml:space="preserve">
+    <value>Warte, bis die laufende git-Operation fertig ist – ein Neustart würde sie mittendrin beenden.</value>
+  </data>
   <data name="RestartHint" xml:space="preserve">
     <value>Nach dem Herunterladen beendet „Jetzt neu starten“ RepoBoard, installiert das Update und startet es wieder. Repositories und Einstellungen bleiben.</value>
   </data>
