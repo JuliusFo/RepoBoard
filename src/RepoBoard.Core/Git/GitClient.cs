@@ -631,6 +631,22 @@ public sealed class GitClient(GitRunner runner)
             : Task.FromResult(GitResult.Failed(TextFormat.Format(SyncText.InvalidBranchName, branchRef)));
 
     /// <summary>
+    /// The oldest git RepoBoard does everything with: <c>merge-tree --write-tree --merge-base</c> (2.40) finds a branch whose
+    /// changes are in the default branch after a squash merge (ADR 0017); <c>show --diff-merges</c> needs 2.31 (review 0.5.0, D1).
+    /// </summary>
+    public static readonly Version MinimumVersion = new(2, 40);
+
+    /// <summary>The installed git's version (<c>git version 2.41.0.windows.1</c>); null if git fails or says something else.</summary>
+    public async Task<Version?> VersionAsync(CancellationToken ct) =>
+        ParseVersion((await runner.RunAsync(AppContext.BaseDirectory, ["--version"], GitCallMode.Background, GitRunner.LocalTimeout, null, ct)).Output);
+
+    internal static Version? ParseVersion(string output) =>
+        System.Text.RegularExpressions.Regex.Match(output, @"^git version (\d+)\.(\d+)(?:\.(\d+))?") is { Success: true } m
+            ? new Version(int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture),
+                m.Groups[3].Success ? int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture) : 0)
+            : null;
+
+    /// <summary>
     /// The subjects of the commits on HEAD since <paramref name="from"/> (<c>from..HEAD</c>), newest first; null if git fails.
     /// What an abort of a cherry-pick or revert sequence takes off the branch (review 0.5.0, A6).
     /// </summary>

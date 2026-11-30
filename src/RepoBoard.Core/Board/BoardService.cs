@@ -67,6 +67,14 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
             Log(AppPaths.AppFolderName, problem, ActivityKind.Error);
         }
 
+        // An older git does some things only in part – it cannot tell a squash-merged branch (merge-tree --merge-base) – and
+        // nothing said why (review 0.5.0, D1, the user's decision: a hint in the app).
+        if (await git.VersionAsync(ct) is { } version && version < GitClient.MinimumVersion)
+        {
+            Log(AppPaths.AppFolderName, TextFormat.Format(SyncText.Git_TooOld, version.ToString(3), GitClient.MinimumVersion.ToString(2)),
+                ActivityKind.Error);
+        }
+
         Notify();
     }
 

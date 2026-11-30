@@ -207,6 +207,10 @@
   <data name="AutoSync_Paused" xml:space="preserve">
     <value>Auto-sync paused until you resume it or RepoBoard restarts.</value>
   </data>
+  <data name="Git_TooOld" xml:space="preserve">
+    <value>git {0} is older than {1}: RepoBoard cannot tell a branch whose changes came in by a squash merge, and some commit details may fail. Update Git for Windows.</value>
+    <comment>{0} = installed git version (2.39.2), {1} = minimum version (2.40)</comment>
+  </data>
   <data name="AutoSync_Resumed" xml:space="preserve">
     <value>Auto-sync resumed.</value>
   </data>

@@ -28,6 +28,38 @@ public sealed class GitClientTimeoutTests
         Assert.All(git.Calls, call => Assert.Equal(GitRunner.CommitTimeout, call.Timeout));
     }
 
+    /// <summary>Review 0.5.0, D1: the version git names, on every platform – and nothing from an answer that is no version.</summary>
+    [Theory]
+    [InlineData("git version 2.41.0.windows.1\n", "2.41.0")]
+    [InlineData("git version 2.39.2 (Apple Git-143)\n", "2.39.2")]
+    [InlineData("git version 2.56.1\n", "2.56.1")]
+    [InlineData("git version 3.0\n", "3.0.0")]
+    [InlineData("", null)]
+    [InlineData("'git' is not recognized", null)]
+    public void The_version_is_read_from_what_git_says(string output, string? expected) =>
+        Assert.Equal(expected, GitClient.ParseVersion(output)?.ToString(3));
+
+    /// <summary>Review 0.5.0, D1 (the user's decision): an older git than RepoBoard needs is named in the activity log at start.</summary>
+    [Fact]
+    public async Task An_older_git_is_named_at_start()
+    {
+        using var folder = new TestFolder();
+        var time = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var board = new RepoBoard.Core.Board.BoardService(new GitClient(new OldGit()), new RepoBoard.Core.Repos.ConfigStore(folder.Combine("config.json"), time), time);
+
+        await board.LoadAsync(Ct);
+
+        var entry = Assert.Single(board.Activity.Entries);
+        Assert.Equal(RepoBoard.Core.Resources.TextFormat.Format(RepoBoard.Core.Resources.SyncText.Git_TooOld, "2.39.2", "2.40"), entry.Text);
+    }
+
+    private sealed class OldGit : GitRunner
+    {
+        public override Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> args, GitCallMode mode, TimeSpan timeout,
+            string? input, CancellationToken cancellationToken) =>
+            Task.FromResult(new GitResult(0, args[0] == "--version" ? "git version 2.39.2\n" : "", ""));
+    }
+
     private sealed class RecordingGit : GitRunner
     {
         public List<(string Command, TimeSpan Timeout)> Calls { get; } = [];
