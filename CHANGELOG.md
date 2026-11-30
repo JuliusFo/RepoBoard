@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 ### Fixed
 
 - Over Remote Desktop the window renders on the GPU like at the console: typed text and clicks no longer show late. `--rdp-software` goes back to software rendering.
-- The window’s picture is captured anew when it comes back from minimized or from the notification area, after sleep and after switching between Remote Desktop and the console: a picture that stood still or kept the old size after maximizing is current again once the window is minimized and restored.
+- The window’s picture is captured anew when it comes back from minimized, after sleep and after switching between Remote Desktop and the console (while RepoBoard is in the notification area: when its window is shown next): a picture that stood still or kept the old size after maximizing is current again once the window is minimized and restored.
 
 ## [1.1.0] - 2026-11-30
 
