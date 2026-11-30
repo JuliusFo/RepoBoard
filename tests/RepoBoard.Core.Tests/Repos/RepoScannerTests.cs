@@ -93,6 +93,8 @@ public sealed class RepoScannerTests : IDisposable
     [InlineData("[core]\n\texcludesfile = x\\\n[user]\n\tfsmonitor = calc\n")]
     [InlineData("[core]\n\texcludesfile = \"x\n[user]\n\tfsmonitor = calc\n")]
     [InlineData("[core]\n\tbare = false\0\n")]
+    // Code review R2 (reproduced): git reads the second header of the line, the scan took it for a key of [user].
+    [InlineData("[core]\n\trepositoryformatversion = 0\n[user] [core]\n\tfsmonitor = calc\n")]
     public void A_file_the_scan_may_read_differently_from_git_is_not_harmless(string config)
     {
         var candidate = Inspect(Repo("r", config));
@@ -116,6 +118,7 @@ public sealed class RepoScannerTests : IDisposable
     [InlineData("[remote \"origin\"]\n\tgh-resolved = base\n[gui]\n\twmstate = normal\n")] // GitHub CLI, git gui
     // Review 0.5.0: CRLF, quotes in pairs, an escaped quote, the protection on, files on this computer.
     [InlineData("[core]\r\n\tprotectNTFS = true\r\n\tprotectHFS\r\n\texcludesFile = \"C:/x \\\"y\\\"\"\r\n[http]\r\n\tsslCAInfo = C:/certs/ca.pem\r\n\tpostBuffer = 1\r\n")]
+    [InlineData("[core] bare = false\n")] // a key right after its header is one header only
     public void Settings_that_run_nothing_of_the_repository_s_are_not_named(string config) =>
         Assert.Empty(Inspect(Repo("r", config)).Runs);
 

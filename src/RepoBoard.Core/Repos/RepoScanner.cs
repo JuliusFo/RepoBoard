@@ -537,6 +537,7 @@ public static class RepoScanner
         }
 
         var quotes = 0;
+        var headerEnd = -1;
         for (var i = 0; i < text.Length; i++)
         {
             if (text[i] == '\\')
@@ -547,9 +548,15 @@ public static class RepoScanner
             {
                 quotes++;
             }
+            else if (text[i] == ']' && headerEnd < 0 && quotes % 2 == 0 && text.TrimStart().StartsWith('['))
+            {
+                headerEnd = i;
+            }
         }
 
-        return quotes % 2 == 1;
+        // A second header after the first one on the same line ("[user] [core]"): git reads it, this reader took the rest
+        // for a key – a core.fsmonitor below passed as harmless (code review R2, reproduced).
+        return quotes % 2 == 1 || (headerEnd >= 0 && text[(headerEnd + 1)..].TrimStart().StartsWith('['));
     }
 
     /// <summary>What one setting runs; null for one known to run nothing of the repository's.</summary>
