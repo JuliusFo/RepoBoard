@@ -143,7 +143,8 @@ public partial class App : Application
 
     /// <summary>
     /// The WebView's picture could stay frozen after waking (<see cref="WebViewCapture"/>): its capture is restarted then –
-    /// also when the session comes back to a screen (from RDP to the console or back, unlocked). From FerretSharp (ADR 0019).
+    /// also when the session comes back to a screen (from RDP to the console or back, unlocked); while the window is hidden,
+    /// at its next show (<see cref="WebViewCapture.Shown"/>). From FerretSharp (ADR 0019).
     /// </summary>
     private void WatchSleep(WebViewCapture capture)
     {

@@ -31,7 +31,8 @@ namespace RepoBoard.App.Services;
 /// devices and capture after a change of the display settings; waking up does not always change them, and a front buffer
 /// that comes back does not set the back buffer again. The same recovery is started here: after waking, when the front
 /// buffer is back, and when the window returns from minimized (the user's way out should the picture stand, or stand in
-/// the old size, ADR 0019); while hidden in the notification area not until it is shown again.</item>
+/// the old size, ADR 0019); a cause while hidden in the notification area not until it is shown again
+/// (<see cref="CaptureRestartPlan"/>).</item>
 /// <item>Error dialog and frozen picture after a session switch (FerretSharp 2026-11-03, back at the laptop from RDP): until
 /// Windows has the console's display ready, creating the Direct3D 9 device fails with <c>E_NOTIMPL</c>. The control tries
 /// again only after a <c>COMException</c>. Here every rebuild – also the one after a display change, the control's handler
@@ -142,8 +143,8 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger) : IDisposable
     private DispatcherTimer? _restartSoon;
     private string _restartSoonReason = "";
 
-    /// <summary>A restart left out while the window was hidden (<see cref="RestartSoon"/>); done at the next show.</summary>
-    private string? _restartWhenShown;
+    /// <summary>Restart now or at the next show (ADR 0019): a restart shows the window black until the first new frame.</summary>
+    private readonly CaptureRestartPlan _plan = new();
 
     private DispatcherTimer? _rebuild;
     private object? _rebuildImage;
@@ -186,18 +187,7 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger) : IDisposable
             _restartSoon.Tick += (_, _) =>
             {
                 _restartSoon.Stop();
-                if (!control.IsVisible)
-                {
-                    // Hidden in the notification area (RepoBoard's usual state, unlike FerretSharp): done at the next show
-                    // instead (Shown) – a restart there each time showed the window black for 60–90 ms, so only when one
-                    // was left out (code review ADR 0019, #3, the user's decision).
-                    _restartWhenShown = _restartSoonReason;
-                    logger.LogInformation("Restarting the WebView's capture ({Reason}) left to the next show: the window is hidden",
-                        _restartSoonReason);
-                    return;
-                }
-
-                Restart(_restartSoonReason);
+                RestartOrWhenShown(_restartSoonReason);
             };
             _rebuild = new DispatcherTimer(DispatcherPriority.Normal, control.Dispatcher) { Interval = RebuildStep };
             _rebuild.Tick += (_, _) => RebuildNow();
@@ -231,16 +221,30 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger) : IDisposable
     /// </summary>
     public void Shown()
     {
-        if (_restartWhenShown is { } reason)
+        if (_plan.Shown() is { } reason)
         {
-            Restart($"{reason}, left out while hidden");
+            Restart(reason);
         }
     }
 
     /// <summary>
+    /// A cause that comes by itself (waking up, a session switch, the front buffer back): a restart now, or – hidden in the
+    /// notification area, RepoBoard's usual state unlike FerretSharp's – at the next show (<see cref="CaptureRestartPlan"/>).
+    /// </summary>
+    private void RestartOrWhenShown(string reason)
+    {
+        if (_plan.Now(reason, _control?.IsVisible == true))
+        {
+            Restart(reason);
+            return;
+        }
+
+        logger.LogInformation("Restarting the WebView's capture ({Reason}) left to the next show: the window is hidden", reason);
+    }
+
+    /// <summary>
     /// After waking up or a session switch: a few seconds later, when the graphics output is back (from any thread). Several
-    /// in a row (connected, then unlocked) give one restart, with the last reason. Left out while the window is hidden and
-    /// done at its next show (<see cref="Shown"/>).
+    /// in a row (connected, then unlocked) give one restart, with the last reason (<see cref="RestartOrWhenShown"/>).
     /// </summary>
     public void RestartSoon(string reason)
     {
@@ -272,7 +276,7 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger) : IDisposable
         }
 
         _restartReason = reason;
-        _restartWhenShown = null; // this one covers it (back from minimized and hidden at once)
+        _plan.Restarting(); // this one covers what was left out while hidden (back from minimized and hidden at once)
         if (timer.IsEnabled)
         {
             return;
@@ -426,7 +430,7 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger) : IDisposable
             ShowWithoutFrontBuffer(image);
             if (e.NewValue is true)
             {
-                Restart("front buffer available again");
+                RestartOrWhenShown("front buffer available again");
             }
             else
             {
