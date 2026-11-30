@@ -431,11 +431,13 @@
     private enum QuestionKind { Abort, Skip, Markers, Discard, DropStash, DeleteBranch, DeleteRemoteBranch }
 
     /// <summary>
-    /// An open question (WP-07, WP-06, WP-08) with what the board checks again when it is confirmed (ADR 0015, ADR 0016, ADR
-    /// 0017): the key of the operation, the files, the stash entry, the branch as it was read.
+    /// An open question (WP-07, WP-06, WP-08) and its action, which carries what the board checks again when it runs (ADR 0015,
+    /// ADR 0016, ADR 0017): the key of the operation, the files, the stash entry, the branch as it was read. The action
+    /// travels with the question: a switch over the kind ran "mark resolved" for any kind it did not list (review 0.5.0, B10).
+    /// Null for a question that only says why the action cannot go.
     /// </summary>
-    private sealed record Question(QuestionKind Kind, string Title, string Text, string Confirm, IReadOnlyList<string>? Files, string Key,
-        string? Path, StashEntry? Stash = null, BranchCandidate? Branch = null, RemoteBranchCandidate? Remote = null);
+    private sealed record Question(QuestionKind Kind, string Title, string Text, string Confirm, IReadOnlyList<string>? Files,
+        Func<Task>? Act);
 
     /// <summary>Open or closed sections, shared by every opened row; a change in another row draws this one again.</summary>
     [Inject] private PanelLayout Layout { get; set; } = null!;
@@ -459,7 +461,7 @@
     private void AskDiscard(IReadOnlyList<FileChange> files) =>
         Open(Asking(), new Question(QuestionKind.Discard,
             TextFormat.Plural(files.Count, BoardText.Discard_TitleOne, BoardText.Discard_TitleOther), StashTools.DiscardText(files),
-            BoardText.Discard_Confirm, [.. files.Select(f => f.Path)], "", null));
+            BoardText.Discard_Confirm, [.. files.Select(f => f.Path)], () => Board.DiscardChangesAsync(Repo, [.. files.Select(f => f.Path)], default)));
 
     private int _asked;
 
@@ -485,7 +487,7 @@
         var files = await Board.StashFilesAsync(Repo, entry, default);
         // Without its files the question says so instead of "these files" over an empty list (code review WP-06).
         var text = TextFormat.Format(files is null ? BoardText.Stash_DropTextNoFiles : BoardText.Stash_DropText, entry.Message);
-        Open(ticket, new Question(QuestionKind.DropStash, BoardText.Stash_DropTitle, text, BoardText.Stash_DropConfirm, files, entry.Id, null, entry));
+        Open(ticket, new Question(QuestionKind.DropStash, BoardText.Stash_DropTitle, text, BoardText.Stash_DropConfirm, files, () => Board.DropStashAsync(Repo, entry, default)));
     });
 
     /// <summary>Branch clean-up of this repository is open (WP-08).</summary>
@@ -504,7 +506,7 @@
             var (remote, problem) = await Board.InspectRemoteBranchAsync(Repo, branch, default);
             var (remoteText, remoteConfirm) = remote is null ? (problem!, "") : BranchTools.DeleteRemoteQuestion(remote);
             Open(ticket, new Question(QuestionKind.DeleteRemoteBranch, TextFormat.Format(BoardText.Branch_DeleteRemoteTitle, branch.Name),
-                remoteText, remoteConfirm, null, "", null, Remote: remote));
+                remoteText, remoteConfirm, null, remote is null ? null : () => Board.DeleteRemoteBranchAsync(remote, default)));
             return;
         }
 
@@ -512,7 +514,7 @@
         var candidate = found.Candidates[0];
         var (text, confirm) = BranchTools.DeleteQuestion(candidate, found.DefaultBranch);
         Open(ticket, new Question(QuestionKind.DeleteBranch, TextFormat.Format(BoardText.Branch_DeleteTitle, branch.Name), text, confirm,
-            null, "", null, Branch: candidate));
+            null, () => Board.DeleteBranchAsync(candidate, default)));
     });
 
     private Task StashChanges() => GuardAsync(async () =>
@@ -562,9 +564,9 @@
         var name = OperationText.Name(op.Kind);
         Open(ticket, kind == QuestionKind.Abort
             ? new Question(kind, TextFormat.Format(BoardText.Operation_AbortTitle, name), OperationTools.AbortText(op, lost),
-                TextFormat.Format(BoardText.Operation_AbortConfirm, name), files, op.Key, null)
+                TextFormat.Format(BoardText.Operation_AbortConfirm, name), files, () => Board.AbortAsync(Repo, op.Key, files, default))
             : new Question(kind, BoardText.Operation_SkipTitle, TextFormat.Format(BoardText.Operation_SkipText, OperationTools.SkippedCommit(op)),
-                BoardText.Operation_SkipConfirm, files, op.Key, null));
+                BoardText.Operation_SkipConfirm, files, () => Board.SkipAsync(Repo, op.Key, files, default)));
     });
 
     /// <summary>
@@ -577,7 +579,7 @@
         {
             var text = markers is true ? BoardText.Conflict_MarkersText : BoardText.Conflict_MarkersUnknownText;
             Open(ticket, new Question(QuestionKind.Markers, BoardText.Conflict_MarkersTitle, TextFormat.Format(text, file.Path),
-                BoardText.Conflict_MarkersConfirm, null, "", file.Path));
+                BoardText.Conflict_MarkersConfirm, null, () => Board.MarkResolvedAsync(Repo, file.Path, default)));
             return;
         }
 
@@ -592,16 +594,10 @@
         }
 
         _question = null;
-        await (question.Kind switch
+        if (question.Act is { } act)
         {
-            QuestionKind.Abort => Board.AbortAsync(Repo, question.Key, question.Files!, default),
-            QuestionKind.Skip => Board.SkipAsync(Repo, question.Key, question.Files!, default),
-            QuestionKind.Discard => Board.DiscardChangesAsync(Repo, question.Files!, default),
-            QuestionKind.DropStash => Board.DropStashAsync(Repo, question.Stash!, default),
-            QuestionKind.DeleteBranch => Board.DeleteBranchAsync(question.Branch!, default),
-            QuestionKind.DeleteRemoteBranch => Board.DeleteRemoteBranchAsync(question.Remote!, default),
-            _ => Board.MarkResolvedAsync(Repo, question.Path!, default),
-        });
+            await act();
+        }
     });
 
     private static bool IsSelected((FileChange Change, bool Staged)? selected, FileChange file, bool staged) =>

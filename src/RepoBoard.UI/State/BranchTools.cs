@@ -76,22 +76,16 @@ public static class BranchTools
 /// </summary>
 public sealed class BranchSelection(IReadOnlyList<BranchCleanup> cleanups)
 {
-    private readonly HashSet<BranchCandidate> _selected = [.. cleanups.SelectMany(c => c.Candidates).Where(c => c.Ticked)];
+    private readonly PickSelection<BranchCandidate> _ticks = new([.. cleanups.SelectMany(c => c.Candidates)], c => c.Ticked, c => c.CanDelete);
 
     public IReadOnlyList<BranchCleanup> Cleanups => cleanups;
 
-    public bool IsSelected(BranchCandidate branch) => _selected.Contains(branch);
+    public bool IsSelected(BranchCandidate branch) => _ticks.IsSelected(branch);
 
-    public void Toggle(BranchCandidate branch)
-    {
-        if (branch.CanDelete && !_selected.Remove(branch))
-        {
-            _selected.Add(branch);
-        }
-    }
+    public void Toggle(BranchCandidate branch) => _ticks.Toggle(branch);
 
     /// <summary>The ticked ones, in the order of the list.</summary>
-    public IReadOnlyList<BranchCandidate> Selected => [.. cleanups.SelectMany(c => c.Candidates).Where(_selected.Contains)];
+    public IReadOnlyList<BranchCandidate> Selected => _ticks.Selected;
 
     /// <summary>The ticked ones that lose commits: the second question names them.</summary>
     public IReadOnlyList<BranchCandidate> Losing => [.. Selected.Where(b => b.LosesCommits)];

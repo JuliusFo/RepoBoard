@@ -10,22 +10,16 @@ namespace RepoBoard.UI.State;
 /// </summary>
 public sealed class ScanSelection(IReadOnlyList<ScanCandidate> candidates)
 {
-    private readonly HashSet<ScanCandidate> _selected = [.. candidates.Where(c => c.Plain)];
+    private readonly PickSelection<ScanCandidate> _ticks = new(candidates, c => c.Plain);
 
     public IReadOnlyList<ScanCandidate> Candidates => candidates;
 
-    public bool IsSelected(ScanCandidate candidate) => _selected.Contains(candidate);
+    public bool IsSelected(ScanCandidate candidate) => _ticks.IsSelected(candidate);
 
-    public void Toggle(ScanCandidate candidate)
-    {
-        if (!_selected.Remove(candidate))
-        {
-            _selected.Add(candidate);
-        }
-    }
+    public void Toggle(ScanCandidate candidate) => _ticks.Toggle(candidate);
 
     /// <summary>The ticked ones, in the order of the list.</summary>
-    public IReadOnlyList<ScanCandidate> Selected => [.. candidates.Where(_selected.Contains)];
+    public IReadOnlyList<ScanCandidate> Selected => _ticks.Selected;
 
     /// <summary>What the list says about a repository that runs something of its own.</summary>
     public static string Text(RepoRuns runs) => runs switch
