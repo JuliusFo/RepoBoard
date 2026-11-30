@@ -16,7 +16,7 @@ namespace RepoBoard.Core.Tests.Sync;
 public sealed class AutoSyncQueueTests : IDisposable
 {
     private readonly TestFolder _folder = new();
-    private readonly FakeTimeProvider _time = new();
+    private readonly FlakyTime _time = new();
     private readonly ErrorLog _log = new();
 
     private CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -258,6 +258,75 @@ public sealed class AutoSyncQueueTests : IDisposable
         await service.StopAsync(Ct);
 
         Assert.True(service.ExecuteTask!.IsCompletedSuccessfully);
+    }
+
+    /// <summary>
+    /// Review 0.5.0, C2: the test above throws inside one repository, where the board catches – neither catch of the service
+    /// ran, and without one the loop ends for good. Here the clock throws once: in the status tick (it reads how old a status
+    /// is) and in the run (it reads which repositories are due). Logged, and the next tick syncs.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_tick_or_a_run_that_throws_is_logged_and_the_next_one_syncs(bool inTheTick)
+    {
+        var (board, git) = await BoardAsync(repos: 1);
+        await board.RefreshAsync(board.Repos[0], Ct); // a status read, so the tick asks how old it is
+        var log = new ErrorLog<AutoSyncService>();
+        var service = new AutoSyncService(board, _time, log);
+        _time.ThrowOnce = inTheTick ? nameof(TimeProvider.GetTimestamp) : nameof(TimeProvider.GetUtcNow);
+
+        await service.StartAsync(Ct);
+        await Wait.UntilAsync(() => log.Errors.Count == 1, "the failure logged");
+        await Wait.UntilAsync(() =>
+        {
+            _time.Advance(AutoSyncService.Tick);
+            return git.Fetches == 1;
+        }, "a sync on a later tick");
+        await service.StopAsync(Ct);
+
+        Assert.True(service.ExecuteTask!.IsCompletedSuccessfully);
+        Assert.IsType<InvalidOperationException>(Assert.Single(log.Errors));
+    }
+
+    /// <summary>A clock that throws once, on the next call of the named method (for the catches of the service).</summary>
+    private sealed class FlakyTime : FakeTimeProvider
+    {
+        public string? ThrowOnce { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => Take(nameof(GetUtcNow)) ? throw new InvalidOperationException("clock") : base.GetUtcNow();
+
+        public override long GetTimestamp() => Take(nameof(GetTimestamp)) ? throw new InvalidOperationException("clock") : base.GetTimestamp();
+
+        private bool Take(string method)
+        {
+            if (ThrowOnce != method)
+            {
+                return false;
+            }
+
+            ThrowOnce = null;
+            return true;
+        }
+    }
+
+    private sealed class ErrorLog<T> : ILogger<T>
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<Exception> _errors = new();
+
+        public IReadOnlyList<Exception> Errors => [.. _errors];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Error && exception is not null)
+            {
+                _errors.Enqueue(exception);
+            }
+        }
     }
 
     private async Task<(BoardService Board, CountingGit Git)> BoardAsync(int repos)

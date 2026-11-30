@@ -110,8 +110,20 @@ public sealed class RepoWatchTests : IDisposable
 
             await Wait.UntilAsync(() => watch.WatchedRoots.Count == 2 && repo.Worktrees is [{ Watched: true }], "a watcher on the worktree beside");
 
-            // The watcher's handle on the folder does not keep git from removing it (Windows).
-            GitSandbox.Git(_git.Mine, "worktree", "remove", beside);
+            // The watcher's handle on the folder does not keep git from removing it (Windows). A status the watcher started there
+            // would – a running process holds its working folder: the test failed now and then with "Permission denied"
+            // (review 0.5.0, C1). With the worktree's gate held, as RemoveWorktreeAsync holds it, none runs.
+            var worktree = Assert.Single(repo.Worktrees);
+            await worktree.Gate.WaitAsync(Ct);
+            try
+            {
+                GitSandbox.Git(_git.Mine, "worktree", "remove", beside);
+            }
+            finally
+            {
+                worktree.Gate.Release();
+            }
+
             Assert.False(Directory.Exists(beside));
             await Wait.UntilAsync(() => repo.Worktrees.IsEmpty && watch.WatchedRoots.Count == 1, "the worktree and its watcher gone");
 

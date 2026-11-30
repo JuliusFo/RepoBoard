@@ -193,6 +193,71 @@ public sealed class OperationTests : IDisposable
     }
 
     /// <summary>
+    /// Review 0.5.0, C4: "a new file the user staged stays" was tested for a merge only – what the operation brings is read
+    /// differently for each kind (AddedByAsync), and a mixed-up range there would count the user's file as the operation's
+    /// and delete it, or keep the operation's. Each kind stops at a conflict with its own new file (brought.txt) staged; the
+    /// user stages mine.txt; after abort or skip mine.txt is untracked and kept, brought.txt follows the operation.
+    /// </summary>
+    [Theory]
+    [InlineData(GitOperation.CherryPick, false)]
+    [InlineData(GitOperation.CherryPick, true)]
+    [InlineData(GitOperation.Revert, false)]
+    [InlineData(GitOperation.Revert, true)]
+    [InlineData(GitOperation.Rebase, false)]
+    [InlineData(GitOperation.Rebase, true)]
+    public async Task Abort_and_skip_keep_a_new_file_staged_meanwhile_for_every_operation(GitOperation kind, bool skip)
+    {
+        void CommitBoth(string a, string message)
+        {
+            File.WriteAllText(Mine("a.txt"), a);
+            File.WriteAllText(Mine("brought.txt"), "brought");
+            GitSandbox.Git(_git.Mine, "add", "-A");
+            GitSandbox.Git(_git.Mine, "commit", "-m", message);
+        }
+
+        switch (kind)
+        {
+            case GitOperation.Revert:
+                GitSandbox.Commit(_git.Mine, "brought.txt", "brought");
+                File.WriteAllText(Mine("a.txt"), "c");
+                GitSandbox.Git(_git.Mine, "rm", "-q", "brought.txt");
+                GitSandbox.Git(_git.Mine, "commit", "-am", "drop brought.txt"); // reverting it brings brought.txt back
+                GitSandbox.Commit(_git.Mine, "a.txt", "d");
+                Assert.False(GitSandbox.TryGit(_git.Mine, "revert", "--no-edit", "HEAD~1"));
+                break;
+            case GitOperation.CherryPick:
+                GitSandbox.Git(_git.Mine, "switch", "-c", "feature");
+                CommitBoth("feature", "feature");
+                GitSandbox.Git(_git.Mine, "switch", "main");
+                GitSandbox.Commit(_git.Mine, "a.txt", "main");
+                Assert.False(GitSandbox.TryGit(_git.Mine, "cherry-pick", "feature"));
+                break;
+            default:
+                GitSandbox.Git(_git.Mine, "switch", "-c", "feature");
+                CommitBoth("feature", "feature");
+                GitSandbox.Git(_git.Mine, "switch", "main");
+                GitSandbox.Commit(_git.Mine, "a.txt", "main");
+                GitSandbox.Git(_git.Mine, "switch", "feature");
+                Assert.False(GitSandbox.TryGit(_git.Mine, "rebase", "main"));
+                break;
+        }
+
+        var repo = await OpenMineAsync();
+        Assert.Equal(kind, repo.Operation);
+        File.WriteAllText(Mine("mine.txt"), "my new work");
+        Assert.True(await _board.StageAsync(repo, ["mine.txt"], Ct), repo.Error);
+        var files = (await _board.DiscardedFilesAsync(repo, Ct))!;
+        var key = repo.Unfinished!.Key;
+
+        Assert.True(skip ? await _board.SkipAsync(repo, key, files, Ct) : await _board.AbortAsync(repo, key, files, Ct), repo.Error);
+
+        Assert.Equal("my new work", File.ReadAllText(Mine("mine.txt")));
+        Assert.Contains(repo.Status!.Changes, c => c is { Path: "mine.txt", Untracked: true });
+        // The operation's own file goes with it – except where an abort of a rebase goes back to the branch that has it.
+        Assert.Equal(kind == GitOperation.Rebase && !skip, File.Exists(Mine("brought.txt")));
+    }
+
+    /// <summary>
     /// Review WP-07: git resets every staged file on an abort – a new file the user staged meanwhile ("Stage all") would be
     /// deleted. It stays; a new file the merge itself brought goes with it.
     /// </summary>
