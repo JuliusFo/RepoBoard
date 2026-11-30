@@ -39,7 +39,10 @@ Branch `wp/r2-review-0.5`, 2026-11-30, noch ohne Release.
   - A25: sechsmal Tab bleibt im Dialog (X → Zurück → Trotzdem löschen → Dialog → X …); Esc schließt ihn (C13), ebenso die Rückfrage „Branch spike löschen?“ (`alertdialog`, Fokus beim Öffnen).
   - A26: beim Überfahren des Branches „feature-with-a-long-name-for-the-hover“ hat der Name 102 px (vorher nach Rechnung 0), Mergen, Rebasen, Wechseln und Löschen passen, keine seitliche Rolle.
   - Log der Instanz: 0 Warnungen/Fehler.
-- **Offen, mit echter Maus und Taste zu prüfen** (der Nutzer): Doppelklick im Aufräum-Dialog, Tab und Esc in den Dialogen, der Hinweis beim Beenden während eines Auto-Pulls.
+- **Nachgeholt mit echter Eingabe** (`Invoke-RealClick.ps1`, 2026-11-30, nachdem kein Spiel mehr im Vordergrund lag):
+  - Doppelklick auf „2 Branches löschen“: im ersten Lauf **gefunden** – mit echter Maus zeichnet Blazor zwischen den Klicks neu, die zweite Frage ist kleiner, und der zweite Klick traf den Hintergrund und schloss den Dialog (nichts gelöscht). `ModalFrame` übergeht jetzt den zweiten Klick eines Doppelklicks auf dem Hintergrund; im zweiten Lauf blieb die zweite Frage stehen, beide Branches da, Fokus im Dialog.
+  - Tab sechsmal mit echter Taste kreist im Dialog (X → Zurück → Trotzdem löschen → Endpunkt → Dialog → X), Esc schließt ihn. Shift+Tab nur per CDP (das Skript kombiniert Shift nur mit Klicks).
+  - Beenden über `--exit` während eines Auto-Pulls, dessen `post-merge`-Hook 25 s schläft: Log „Exit waits for Auto-Pull in …beta“ um 10:36:07, „RepoBoard ended“ um 10:36:13 – erst nach dem Hook; danach kein `index.lock`, `git status` sauber, kein git-Prozess übrig. Den Hinweis im Infobereich sieht nur der Nutzer.
 
 ## Nachtrag: Code-Review (2026-11-30)
 
