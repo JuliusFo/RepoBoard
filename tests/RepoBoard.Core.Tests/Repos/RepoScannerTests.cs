@@ -345,11 +345,13 @@ public sealed class RepoScannerTests : IDisposable
     [InlineData("gitmodules")]
     [InlineData("submodule-link")]
     [InlineData("submodule-gitdir")]
+    [InlineData("worktree-link")]
+    [InlineData("alternates-link")]
     public void Every_way_to_a_share_is_named_and_not_read(string way)
     {
         // A .git written as git writes it with a share in a file; a link where a folder or file of the repository would be.
         var share = OperatingSystem.IsWindows() ? @"\\host.invalid\share\x" : "//host.invalid/share/x";
-        Assert.SkipUnless(OperatingSystem.IsWindows() || way is "hooks" or "gitmodules" or "submodule-link",
+        Assert.SkipUnless(OperatingSystem.IsWindows() || way is "hooks" or "gitmodules" or "submodule-link" or "worktree-link" or "alternates-link",
             "Shares in a git file are written as \\\\host\\share on Windows.");
         var repo = _folder.Combine("scan", "r");
         var git = Path.Combine(repo, ".git");
@@ -377,6 +379,17 @@ public sealed class RepoScannerTests : IDisposable
                     Repo("r");
                     File.WriteAllText(Path.Combine(repo, ".gitmodules"), "[submodule \"s\"]\n\tpath = sub/s\n");
                     Directory.CreateSymbolicLink(Path.Combine(repo, "sub"), share);
+                    break;
+                case "worktree-link": // code review R2: the folder of a worktree entry as a link
+                    Repo("r");
+                    Directory.CreateDirectory(Path.Combine(git, "worktrees"));
+                    Directory.CreateSymbolicLink(Path.Combine(git, "worktrees", "x"), share);
+                    break;
+                case "alternates-link": // code review R2: a relative alternate through a link
+                    Repo("r");
+                    Directory.CreateDirectory(Path.Combine(git, "objects", "info"));
+                    File.WriteAllText(Path.Combine(git, "objects", "info", "alternates"), "../far/objects\n");
+                    Directory.CreateSymbolicLink(Path.Combine(git, "far"), share);
                     break;
                 case "submodule-gitdir":
                     Repo("r");

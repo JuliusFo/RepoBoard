@@ -116,54 +116,94 @@ public static class RepoScanner
     }
 
     /// <summary>
-    /// A path in <c>worktrees/*/gitdir</c> or <c>objects/info/alternates</c> on another computer's share, or one of these
-    /// files (or the worktrees folder) linked to one.
+    /// A path in <c>worktrees/*/gitdir</c> or <c>objects/info/alternates</c> on another computer's share, or a folder or file
+    /// on the way to one of them linked to one – checked step by step from the git folder, before anything is read (a
+    /// junction <c>worktrees/x</c> to a share signed in when its <c>gitdir</c> was read; code review R2). Relative alternates
+    /// count from <c>objects</c>, and an alternate's own alternates are read too, as git does.
     /// </summary>
     private static bool GitReadsFromShare(string common)
     {
-        var files = new List<string> { System.IO.Path.Combine(common, "objects", "info", "alternates") };
-        var worktrees = System.IO.Path.Combine(common, "worktrees");
-        if (LinkedToShare(worktrees))
+        var root = IO.Paths.Full(common);
+        var worktrees = System.IO.Path.Combine(root, "worktrees");
+        if (LinkedToShareOnTheWay(root, worktrees))
         {
             return true;
         }
 
+        var gitdirs = new List<string>();
         try
         {
             if (Directory.Exists(worktrees))
             {
-                files.AddRange(Directory.EnumerateDirectories(worktrees).Select(folder => System.IO.Path.Combine(folder, "gitdir")));
+                gitdirs.AddRange(Directory.EnumerateDirectories(worktrees).Select(folder => System.IO.Path.Combine(folder, "gitdir")));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
         }
 
-        foreach (var file in files)
+        foreach (var file in gitdirs)
         {
-            if (LinkedToShare(file))
+            if (LinkedToShareOnTheWay(root, file) || PathsIn(file).Any(path => IO.Paths.IsShare(path) || IsShareUrl(path)))
+            {
+                return true;
+            }
+        }
+
+        return AlternatesReachShare(System.IO.Path.Combine(root, "objects"), root, 0);
+    }
+
+    private const int MaxAlternateDepth = 5;
+
+    /// <summary>The alternates of an object folder, and theirs, on a share – or linked to one on the way.</summary>
+    private static bool AlternatesReachShare(string objects, string root, int depth)
+    {
+        var file = System.IO.Path.Combine(objects, "info", "alternates");
+        if (LinkedToShareOnTheWayFrom(root, file))
+        {
+            return true;
+        }
+
+        foreach (var path in PathsIn(file))
+        {
+            if (IO.Paths.IsShare(path) || IsShareUrl(path))
             {
                 return true;
             }
 
-            string[] lines;
+            string full;
             try
             {
-                lines = File.Exists(file) ? File.ReadAllLines(file) : [];
+                full = IO.Paths.Full(System.IO.Path.Combine(objects, path));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
             {
-                continue;
+                return true; // not a path this reader understands: not harmless
             }
 
-            // alternates may quote a path ("C:/x") and hold comments.
-            if (lines.Select(line => line.Trim().Trim('"')).Any(path => !path.StartsWith('#') && (IO.Paths.IsShare(path) || IsShareUrl(path))))
+            if (IO.Paths.IsShare(full) || LinkedToShareOnTheWayFrom(root, full)
+                || (depth < MaxAlternateDepth && AlternatesReachShare(full, root, depth + 1)))
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /// <summary>The paths in a gitdir or alternates file (quoted or not, without comments); none if it cannot be read.</summary>
+    private static IEnumerable<string> PathsIn(string file)
+    {
+        try
+        {
+            return File.Exists(file)
+                ? [.. File.ReadAllLines(file).Select(line => line.Trim().Trim('"')).Where(path => path.Length > 0 && !path.StartsWith('#'))]
+                : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     private const int MaxSubmoduleDepth = 4;
