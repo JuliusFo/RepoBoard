@@ -19,8 +19,15 @@
     /// <summary>What the field and its button do ("New group", "Rename").</summary>
     [Parameter, EditorRequired] public string Label { get; set; } = "";
 
-    /// <summary>Saves the name; returns why it was refused, null when saved.</summary>
+    /// <summary>
+    /// Saves the name; returns why it was refused, null when saved. A <c>Func</c>, not an <c>EventCallback</c>: the reason comes
+    /// back to show here. The parent hears of the success through <see cref="OnSaved"/>, an <c>EventCallback</c>, so it renders
+    /// and closes the field (ui.md; code review WP-11, K6).
+    /// </summary>
     [Parameter, EditorRequired] public Func<string, Task<string?>> OnSave { get; set; } = null!;
+
+    /// <summary>The name was saved: the parent closes the field.</summary>
+    [Parameter] public EventCallback OnSaved { get; set; }
 
     [Parameter] public EventCallback OnCancel { get; set; }
 
@@ -50,6 +57,10 @@
         if (!string.IsNullOrWhiteSpace(_name))
         {
             _problem = await OnSave(_name);
+            if (_problem is null)
+            {
+                await OnSaved.InvokeAsync();
+            }
         }
     });
 }

@@ -5,7 +5,7 @@
         @BoardText.Activity
         @if (Entries.FirstOrDefault() is { } last)
         {
-            <span class="last @(last.IsError ? "err" : "")">@last.Time.ToString("t", System.Globalization.CultureInfo.CurrentCulture) · @last.Repo · @last.Text</span>
+            <span class="last @(last.IsError ? "err" : "")">@last.Time.ToString("t", System.Globalization.CultureInfo.CurrentCulture) · @VisibleText.Of(last.Repo) · @VisibleText.Of(last.Text)</span>
         }
     </button>
     @if (_open)
@@ -15,7 +15,7 @@
             {
                 <div class="entry @(entry.IsError ? "err" : "")">
                     <span class="time">@entry.Time.ToString("T", System.Globalization.CultureInfo.CurrentCulture)</span>
-                    <span class="repo">@entry.Repo</span>
+                    <span class="repo">@VisibleText.Of(entry.Repo)</span>
                     @if (entry.IsAuto)
                     {
                         <span class="tag">@BoardText.Activity_Auto</span>

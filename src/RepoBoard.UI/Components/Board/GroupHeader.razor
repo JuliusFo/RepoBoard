@@ -9,8 +9,13 @@
     var empty = Section.Members.Count == 0;
     var name = Section.Group?.Name;
 }
-<div class="row group-head @(Section.Open ? "" : "closed")" data-drop="@Drop" aria-expanded="@(Section.Open ? "true" : "false")" @onclick="OnToggle">
-    <span class="chev">@(Section.Open ? Icons.ChevronDown : Icons.ChevronRight)</span>
+<div class="row group-head @(Section.Open ? "" : "closed")" data-drop="@Drop" @onclick="OnToggle">
+    @* A button, so folding works with the keyboard and a screen reader hears open or closed (code review WP-11, K5); a click
+       anywhere else on the header does the same. *@
+    <button type="button" class="chev group-toggle" aria-expanded="@(Section.Open ? "true" : "false")"
+            aria-label="@(name is null ? BoardText.Group_None : VisibleText.Of(name))" @onclick="OnToggle" @onclick:stopPropagation>
+        @(Section.Open ? Icons.ChevronDown : Icons.ChevronRight)
+    </button>
 
     <span class="group-name">
         @if (name is not null)
@@ -19,7 +24,8 @@
         }
         @if (_renaming && name is not null)
         {
-            <GroupNameInput Initial="@name" Label="@BoardText.Group_Rename" OnSave="RenameAsync" OnCancel="() => _renaming = false" />
+            <GroupNameInput Initial="@name" Label="@BoardText.Group_Rename" OnSave="n => Board.RenameGroupAsync(name, n, default)"
+                            OnSaved="() => _renaming = false" OnCancel="() => _renaming = false" />
         }
         else
         {
@@ -44,7 +50,7 @@
         @if (name is not null)
         {
             <button class="btn small ghost" title="@BoardText.Group_Rename" @onclick="() => _renaming = true">@Icons.Rename</button>
-            <button class="btn small ghost danger-hover" title="@BoardText.Group_Remove_Hint" @onclick="() => GuardAsync(() => Board.RemoveGroupAsync(name, default))">@Icons.Trash</button>
+            <button class="btn small ghost danger-hover" title="@BoardText.Group_Remove_Hint" @onclick="() => GuardAsync(() => Board.RemoveGroupAsync(name, default))">@Icons.RemoveFromBoard</button>
         }
     </span>
 </div>
@@ -52,7 +58,7 @@
 @code {
     [Parameter, EditorRequired] public BoardSection Section { get; set; } = null!;
 
-    /// <summary>What a drop on this header names: the group's place in the list, or "none".</summary>
+    /// <summary>What a drop on this header names (data-drop): "g:" and the group's name, or "none" for the repositories in none.</summary>
     [Parameter, EditorRequired] public string Drop { get; set; } = "";
 
     /// <summary>Folds or opens it.</summary>
@@ -68,11 +74,4 @@
     [Parameter] public EventCallback OnAssign { get; set; }
 
     private bool _renaming;
-
-    private async Task<string?> RenameAsync(string name)
-    {
-        var problem = await Board.RenameGroupAsync(Section.Group!.Name, name, default);
-        _renaming = problem is not null;
-        return problem;
-    }
 }

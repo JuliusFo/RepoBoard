@@ -1191,4 +1191,8 @@ Log: {1}</value>
   <data name="Settings_Scan" xml:space="preserve">
     <value>Find repositories in a folder</value>
   </data>
+  <data name="Toggle_Mixed" xml:space="preserve">
+    <value>{0} – on for some</value>
+    <comment>{0} = the switch’s own title; said when only some of a group’s repositories have it on</comment>
+  </data>
 </root>

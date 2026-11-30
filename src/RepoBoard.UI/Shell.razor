@@ -118,7 +118,8 @@
             <div class="board-foot">
                 @if (_addingGroup)
                 {
-                    <GroupNameInput Label="@BoardText.Group_New" OnSave="AddGroupAsync" OnCancel="() => _addingGroup = false" />
+                    <GroupNameInput Label="@BoardText.Group_New" OnSave="n => Board.AddGroupAsync(n, default)" OnSaved="() => _addingGroup = false"
+                                    OnCancel="() => _addingGroup = false" />
                 }
                 else
                 {
@@ -321,13 +322,6 @@
 
     private static string UpdateTitle(string? group) =>
         group is null ? BoardText.UpdateAll_NoneTitle : TextFormat.Format(BoardText.UpdateAll_GroupTitle, VisibleText.Of(group));
-
-    private async Task<string?> AddGroupAsync(string name)
-    {
-        var problem = await Board.AddGroupAsync(name, default);
-        _addingGroup = problem is not null;
-        return problem;
-    }
 
     /// <summary>A group dragged by its grip onto another's header takes that one's place (dom.js dragToDrop, from FerretSharp).</summary>
     private Task DragGroupAsync(string group, PointerEventArgs e) => GuardAsync(async () =>

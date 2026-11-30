@@ -546,6 +546,8 @@ code { font-family: var(--mono); font-size: 12px; }
   border-top: 1px solid var(--border-strong);
 }
 .row.group-head:hover { background: var(--hover); }
+.group-toggle { border: 0; padding: 0; background: transparent; cursor: pointer; border-radius: 4px; }
+.group-toggle:hover { color: var(--text); }
 .group-name { grid-column: 2 / span 5; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .group-name strong { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge.group-count { height: 18px; padding: 0 7px; font-size: 11px; background: var(--hover); color: var(--muted); flex: none; }

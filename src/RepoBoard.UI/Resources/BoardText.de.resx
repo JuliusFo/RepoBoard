@@ -1049,4 +1049,7 @@ Log: {1}</value>
   <data name="Settings_Scan" xml:space="preserve">
     <value>Repos in einem Ordner finden</value>
   </data>
+  <data name="Toggle_Mixed" xml:space="preserve">
+    <value>{0} – bei einigen an</value>
+  </data>
 </root>

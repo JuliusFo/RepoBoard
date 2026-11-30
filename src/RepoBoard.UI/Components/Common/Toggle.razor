@@ -1,7 +1,8 @@
 @* A switch; the parent owns the value and gets the wanted one through OnChange (an EventCallback, so the parent renders).
    Mixed (a group's header, WP-11): some of its repositories have it on – a click switches it on for all. *@
-<button type="button" class="toggle @(Value ? "on" : "") @(Mixed ? "mixed" : "")" role="switch" aria-checked="@(Mixed ? "mixed" : Value ? "true" : "false")"
-        title="@Title" disabled="@Disabled" @onclick="() => OnChange.InvokeAsync(Mixed || !Value)" @onclick:stopPropagation>
+@* "mixed" is no state of a switch (ARIA 1.2): read as off, the title says "on for some" (code review WP-11, K5). *@
+<button type="button" class="toggle @(Value ? "on" : "") @(Mixed ? "mixed" : "")" role="switch" aria-checked="@(Value && !Mixed ? "true" : "false")"
+        title="@(Mixed && Title is not null ? TextFormat.Format(BoardText.Toggle_Mixed, Title) : Title)" disabled="@Disabled" @onclick="() => OnChange.InvokeAsync(Mixed || !Value)" @onclick:stopPropagation>
     <span class="knob"></span>
 </button>
 

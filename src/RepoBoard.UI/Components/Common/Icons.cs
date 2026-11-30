@@ -19,8 +19,8 @@ internal static class Icons
         """<path d="M18 6 6 18"/><path d="m6 6 12 12"/>""");
 
     /// <summary>
-    /// Lucide <c>list-x</c>: takes a repository off the board (its folder stays). Its own icon: as an X it stood a row above
-    /// the X that hides an error (review 0.4.0, A10).
+    /// Lucide <c>list-x</c>: takes something off the board and deletes nothing – a repository (its folder stays), a group
+    /// (its repositories stay, WP-11). Its own icon: as an X it stood a row above the X that hides an error (review 0.4.0, A10).
     /// </summary>
     public static readonly MarkupString RemoveFromBoard = Svg(
         """<path d="M11 12H3"/><path d="M16 6H3"/><path d="M16 18H3"/><path d="m19 10-4 4"/><path d="m15 10 4 4"/>""");
