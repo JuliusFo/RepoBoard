@@ -130,17 +130,25 @@ public static class RepoScanner
             return true;
         }
 
-        var gitdirs = new List<string>();
+        // Every entry, not only folders: a link whose target is not there (a share that does not answer) is no folder on Linux.
+        var entries = new List<string>();
         try
         {
             if (Directory.Exists(worktrees))
             {
-                gitdirs.AddRange(Directory.EnumerateDirectories(worktrees).Select(folder => System.IO.Path.Combine(folder, "gitdir")));
+                entries.AddRange(Directory.EnumerateFileSystemEntries(worktrees));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
         }
+
+        if (entries.Any(entry => LinkedToShare(entry)))
+        {
+            return true;
+        }
+
+        var gitdirs = entries.Select(entry => System.IO.Path.Combine(entry, "gitdir"));
 
         foreach (var file in gitdirs)
         {
