@@ -49,5 +49,20 @@ public abstract class BoardGitTest : IDisposable
         return id;
     }
 
+    private protected static BranchInfo Branch(RepoState repo, string name) => repo.Details!.Branches.Single(b => b.Name == name);
+
+    /// <summary>"feature" changes a.txt in <paramref name="commits"/> commits, main changes it too: each of them conflicts.</summary>
+    private protected void Diverge(int commits = 1)
+    {
+        GitSandbox.Git(_git.Mine, "switch", "-c", "feature");
+        for (var i = 1; i <= commits; i++)
+        {
+            GitSandbox.Commit(_git.Mine, "a.txt", $"feature {i}");
+        }
+
+        GitSandbox.Git(_git.Mine, "switch", "main");
+        GitSandbox.Commit(_git.Mine, "a.txt", "main");
+    }
+
     public void Dispose() => _git.Dispose();
 }
