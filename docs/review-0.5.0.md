@@ -5,7 +5,7 @@ Auftrag des Nutzers (2026-11-30): „Erst Review 0.5.0“ – vor einem Release 
 
 Acht parallele Agenten nach Themen, nur lesend, auf `2ed398e` (= Tag v0.5.0): Git/Auto-Sync (GI), Zustand/Nebenläufigkeit (ST), UI/CSS (UI), Host/Prozesse/Build (PH), Sicherheit (SE), Wiederverwendung/toter Code (RE), Tests (TE), Doku (DO). Befunde aus `docs/backlog.md` sind nur genannt, wenn ihre Umsetzung fehlt, fehlerhaft ist oder der Eintrag zu mild ist. Doppelte Befunde sind zusammengeführt (alle IDs genannt). **Nachgeprüft** = zusätzlich von Hand im Code bestätigt, **nachgestellt** = mit git 2.41 in einem Wegwerf-Repo reproduziert (A1–A4 auch von Hand); sonst die Einschätzung des Agenten.
 
-**Stand:** in Umsetzung mit R2 (`docs/work-packages/r2-review-0.5.md`, Branch `wp/r2-review-0.5`), noch ohne Release.
+**Stand:** umgesetzt mit R2 (`docs/work-packages/r2-review-0.5.md`, Branch `wp/r2-review-0.5`), noch ohne Release; E2E mit CDP-Eingabe, echte Maus und Taste offen; im Backlog: A18, A19 (Merge), A20, A22, A24 (Verdacht, nicht nachgestellt), A25 (b), B4, B7, B11.
 
 Schwere: **S** falsche Daten, Datenverlust, Sicherheitslücke, Hänger · **M** falsches Verhalten in realistischen Fällen oder klare Wartungslast · **K** Kleinkram.
 
