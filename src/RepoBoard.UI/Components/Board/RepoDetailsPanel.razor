@@ -528,14 +528,15 @@
     /// </summary>
     private Task Ask(QuestionKind kind, OperationInfo op) => GuardAsync(async () =>
     {
-        if (await Board.DiscardedFilesAsync(Repo, default) is not { } files)
+        if (await Board.DiscardedFilesAsync(Repo, default) is not { } files
+            || (kind == QuestionKind.Abort ? await Board.AbortedCommitsAsync(Repo, default) : []) is not { } lost)
         {
             return;
         }
 
         var name = PullCheck.Name(op.Kind);
         _question = kind == QuestionKind.Abort
-            ? new Question(kind, TextFormat.Format(BoardText.Operation_AbortTitle, name), OperationTools.AbortText(op),
+            ? new Question(kind, TextFormat.Format(BoardText.Operation_AbortTitle, name), OperationTools.AbortText(op, lost),
                 TextFormat.Format(BoardText.Operation_AbortConfirm, name), files, op.Key, null)
             : new Question(kind, BoardText.Operation_SkipTitle, TextFormat.Format(BoardText.Operation_SkipText, OperationTools.SkippedCommit(op)),
                 BoardText.Operation_SkipConfirm, files, op.Key, null);

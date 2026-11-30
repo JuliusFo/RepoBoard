@@ -561,6 +561,9 @@ Log: {1}</value>
   <data name="Operation_AbortText" xml:space="preserve">
     <value>Das Repository geht auf den Stand vor dem {0} zurück. Was du gelöst hast, geht verloren, und diese geänderten Dateien können mit zurückgehen (eine eigene Änderung behält git, wo es kann); neue Dateien bleiben:</value>
   </data>
+  <data name="Operation_AbortCommits" xml:space="preserve">
+    <value>Der Branch verliert außerdem {0} der Folge, die schon committet sind: {1}</value>
+  </data>
   <data name="Operation_AbortConfirm" xml:space="preserve">
     <value>{0} abbrechen</value>
   </data>

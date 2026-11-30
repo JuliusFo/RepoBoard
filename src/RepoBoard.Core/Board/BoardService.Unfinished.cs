@@ -181,10 +181,33 @@ public sealed partial class BoardService
     public Task<bool> AbortAsync(RepoState repo, string expectedKey, IReadOnlyCollection<string> expectedFiles, CancellationToken ct)
     {
         var name = repo.Operation is { } op ? PullCheck.Name(op) : "";
-        return RunAsync(repo, SyncText.Op_Abort, network: false,
-            c => DiscardAsync(repo, expectedKey, expectedFiles, skip: false, c),
-            () => Info(TextFormat.Format(SyncText.Aborted, name)), ct);
+        (string Head, int Count)? dropped = null;
+        return RunAsync(repo, SyncText.Op_Abort, network: false, async c =>
+            {
+                var (result, lost) = await DiscardAsync(repo, expectedKey, expectedFiles, skip: false, c);
+                dropped = lost;
+                return result;
+            },
+            // A sequence's commits leave the branch: where it was, to get them back (review 0.5.0, A6, the user's decision).
+            () => Info(dropped is var (head, count)
+                ? TextFormat.Format(SyncText.Aborted_Commits, name, Commits(count), head[..7], head)
+                : TextFormat.Format(SyncText.Aborted, name)), ct);
     }
+
+    /// <summary>
+    /// The subjects of the commits an abort takes off the branch: those a cherry-pick or revert of several commits already
+    /// made (<c>sequencer/head..HEAD</c>; review 0.5.0, A6) – empty for any other operation, null if git fails. For the
+    /// question; the key of the operation (<see cref="OperationInfo.Key"/>) holds HEAD and the start, so the gate finds the
+    /// same commits. Only reads, on the thread pool.
+    /// </summary>
+    public Task<IReadOnlyList<string>?> AbortedCommitsAsync(RepoState repo, CancellationToken ct) => Task.Run(async () =>
+    {
+        var (info, _, _, failed) = await UnfinishedAsync(repo, ct);
+        return failed is null ? await AbortedCoreAsync(repo, info, ct) : null;
+    }, ct);
+
+    private async Task<IReadOnlyList<string>?> AbortedCoreAsync(RepoState repo, OperationInfo info, CancellationToken c) =>
+        info.SequenceStart is { } start ? await git.SubjectsSinceAsync(repo.Path, start, c) : [];
 
     /// <summary>
     /// Leaves out the commit a rebase, cherry-pick or revert stopped at and goes on (ADR 0015): what was resolved for it is
@@ -194,7 +217,7 @@ public sealed partial class BoardService
     {
         var commit = repo.Unfinished is { } info ? info.Subject ?? info.Commit?[..Math.Min(7, info.Commit.Length)] ?? "" : "";
         return RunAsync(repo, SyncText.Op_Skip, network: false,
-            c => DiscardAsync(repo, expectedKey, expectedFiles, skip: true, c),
+            async c => (await DiscardAsync(repo, expectedKey, expectedFiles, skip: true, c)).Result,
             () => Info(TextFormat.Format(SyncText.Skipped, commit)), ct);
     }
 
@@ -237,44 +260,56 @@ public sealed partial class BoardService
         return [.. listed.Order(StringComparer.Ordinal)];
     }
 
-    private async Task<GitResult> DiscardAsync(RepoState repo, string expectedKey, IReadOnlyCollection<string> expectedFiles, bool skip,
-        CancellationToken c)
+    /// <summary>
+    /// Abort or skip after the checks inside the gate; for an abort also where HEAD was and how many commits of a sequence
+    /// left the branch (null if none).
+    /// </summary>
+    private async Task<(GitResult Result, (string Head, int Count)? Dropped)> DiscardAsync(RepoState repo, string expectedKey,
+        IReadOnlyCollection<string> expectedFiles, bool skip, CancellationToken c)
     {
         var (info, status, gitDir, failed) = await UnfinishedAsync(repo, c);
         if (failed is not null)
         {
-            return failed;
+            return (failed, null);
         }
 
         if (info.Key != expectedKey)
         {
-            return GitResult.Failed(TextFormat.Format(SyncText.Operation_Changed, PullCheck.Name(info.Kind)));
+            return (GitResult.Failed(TextFormat.Format(SyncText.Operation_Changed, PullCheck.Name(info.Kind))), null);
         }
 
         if (await DiscardedCoreAsync(repo, info, status, c) is not { } files)
         {
-            return GitResult.Failed(SyncText.Pick_Unknown);
+            return (GitResult.Failed(SyncText.Pick_Unknown), null);
         }
 
         if (!files.SequenceEqual(expectedFiles.Distinct().Order(StringComparer.Ordinal)))
         {
-            return GitResult.Failed(SyncText.Operation_FilesChanged);
+            return (GitResult.Failed(SyncText.Operation_FilesChanged), null);
+        }
+
+        // The commits a sequence already made: the key holds HEAD and the start, so these are the ones the question named.
+        IReadOnlyList<string>? lost = skip ? [] : await AbortedCoreAsync(repo, info, c);
+        var head = await git.CommitOfAsync(repo.Path, "HEAD", c);
+        if (lost is null || (lost.Count > 0 && head is null))
+        {
+            return (GitResult.Failed(SyncText.Pick_Unknown), null);
         }
 
         if (await KeepNewFilesAsync(repo, info, c) is { } kept)
         {
-            return kept;
+            return (kept, null);
         }
 
         if (!skip)
         {
-            return await git.AbortAsync(repo.Path, info.Kind, c);
+            return (await git.AbortAsync(repo.Path, info.Kind, c), lost.Count > 0 ? (head!, lost.Count) : null);
         }
 
         var result = await git.SkipAsync(repo.Path, info.Kind, c);
-        return result.Success || GitClient.OperationIn(gitDir) is null
+        return (result.Success || GitClient.OperationIn(gitDir) is null
             ? result
-            : GitResult.Failed(TextFormat.Format(SyncText.Operation_Stopped, result.Message));
+            : GitResult.Failed(TextFormat.Format(SyncText.Operation_Stopped, result.Message)), null);
     }
 
     /// <summary>

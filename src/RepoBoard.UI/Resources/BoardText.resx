@@ -619,6 +619,10 @@ Log: {1}</value>
     <value>The repository goes back to the state before the {0}. What you resolved is lost, and these changed files may go back with it (git keeps a change of yours where it can); new files stay:</value>
     <comment>{0} = the operation (Operation_…)</comment>
   </data>
+  <data name="Operation_AbortCommits" xml:space="preserve">
+    <value>The branch also loses {0} of the sequence that are already committed: {1}</value>
+    <comment>{0} = number of commits with their word ("2 commits"), {1} = their subjects, separated by semicolons</comment>
+  </data>
   <data name="Operation_AbortConfirm" xml:space="preserve">
     <value>Abort {0}</value>
     <comment>{0} = the operation (Operation_…)</comment>

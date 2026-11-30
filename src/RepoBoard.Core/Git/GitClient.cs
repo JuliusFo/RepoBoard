@@ -631,6 +631,21 @@ public sealed class GitClient(GitRunner runner)
             : Task.FromResult(GitResult.Failed(TextFormat.Format(SyncText.InvalidBranchName, branchRef)));
 
     /// <summary>
+    /// The subjects of the commits on HEAD since <paramref name="from"/> (<c>from..HEAD</c>), newest first; null if git fails.
+    /// What an abort of a cherry-pick or revert sequence takes off the branch (review 0.5.0, A6).
+    /// </summary>
+    public async Task<IReadOnlyList<string>?> SubjectsSinceAsync(string repo, string from, CancellationToken ct)
+    {
+        if (!IsCommitId(from))
+        {
+            return null;
+        }
+
+        var result = await Local(repo, ct, "log", "--no-show-signature", "-z", "--format=%s", from + "..HEAD", "--");
+        return result.Success ? result.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries) : null;
+    }
+
+    /// <summary>
     /// The paths a merge of <paramref name="commit"/> brings (since the merge base) – to look for ignored files git would
     /// overwrite. Null if git fails.
     /// </summary>

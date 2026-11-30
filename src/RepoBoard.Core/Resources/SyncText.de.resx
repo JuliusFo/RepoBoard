@@ -327,6 +327,9 @@
   <data name="Aborted" xml:space="preserve">
     <value>{0} abgebrochen – zurück auf dem Stand davor</value>
   </data>
+  <data name="Aborted_Commits" xml:space="preserve">
+    <value>{0} abgebrochen – der Branch verliert {1} der Folge (er stand auf {2}). Zurückholen: git branch &lt;name&gt; {3}</value>
+  </data>
   <data name="Skipped" xml:space="preserve">
     <value>Commit „{0}“ übersprungen</value>
   </data>

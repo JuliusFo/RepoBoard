@@ -14,7 +14,10 @@ namespace RepoBoard.Core.Git;
 /// <param name="Branch">Rebase only: the branch being rebased (<c>feature</c>); null for a detached HEAD.</param>
 /// <param name="Step">Rebase only: the commit it is at, counted from 1.</param>
 /// <param name="Steps">Rebase only: how many commits it replays.</param>
-public sealed record OperationInfo(GitOperation Kind, string Key, string? Subject, string? Commit, string? Branch, int? Step, int? Steps)
+/// <param name="SequenceStart">Cherry-pick or revert of several commits (<c>git cherry-pick A B</c>): HEAD before the sequence
+/// (<c>sequencer/head</c>). An abort goes back there – also past the commits of the sequence already made (review 0.5.0, A6).</param>
+public sealed record OperationInfo(GitOperation Kind, string Key, string? Subject, string? Commit, string? Branch, int? Step, int? Steps,
+    string? SequenceStart = null)
 {
     /// <summary>The unfinished operation in <paramref name="gitDir"/>, or null (also if its files cannot be read right now).</summary>
     public static OperationInfo? Read(string gitDir)
@@ -54,7 +57,9 @@ public sealed record OperationInfo(GitOperation Kind, string Key, string? Subjec
     {
         // MERGE_HEAD of an octopus merge holds one commit per line.
         var commit = FirstLine(Text(gitDir, headFile));
-        return new OperationInfo(kind, $"{kind}:{commit}:{Head(gitDir)}", FirstLine(Text(gitDir, "MERGE_MSG")), commit, null, null, null);
+        var start = kind == GitOperation.Merge ? null : FirstLine(Text(Path.Combine(gitDir, "sequencer"), "head"));
+        return new OperationInfo(kind, $"{kind}:{commit}:{Head(gitDir)}:{start}", FirstLine(Text(gitDir, "MERGE_MSG")), commit, null, null,
+            null, start);
     }
 
     /// <summary>

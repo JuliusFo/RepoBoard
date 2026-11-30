@@ -88,6 +88,18 @@ public sealed class OperationToolsTests
             OperationTools.AbortText(new OperationInfo(GitOperation.Merge, "k", null, null, null, null, null)));
     }
 
+    /// <summary>Review 0.5.0, A6: the abort of a sequence also takes the commits it already made – the question names them first.</summary>
+    [Fact]
+    public void The_abort_question_of_a_sequence_names_the_commits_that_go()
+    {
+        var info = new OperationInfo(GitOperation.CherryPick, "k", null, null, null, null, null, new string('a', 40));
+
+        Assert.Equal(TextFormat.Format(BoardText.Operation_AbortCommits, TextFormat.Plural(2, SyncText.CommitsOne, SyncText.CommitsOther), "two; one")
+            + " " + TextFormat.Format(BoardText.Operation_AbortText, SyncText.Operation_CherryPick),
+            OperationTools.AbortText(info, ["two", "one"]));
+        Assert.Equal(TextFormat.Format(BoardText.Operation_AbortText, SyncText.Operation_CherryPick), OperationTools.AbortText(info, []));
+    }
+
     [Fact]
     public void The_editor_gets_only_files_inside_the_repository()
     {

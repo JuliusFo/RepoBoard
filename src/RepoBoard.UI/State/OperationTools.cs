@@ -76,10 +76,17 @@ public static class OperationTools
         : null;
 
     /// <summary>The text of the abort question: a rebase resets every tracked change, the others keep what they can.</summary>
-    public static string AbortText(OperationInfo info) =>
-        info.Kind == GitOperation.Rebase
+    public static string AbortText(OperationInfo info, IReadOnlyList<string>? lost = null)
+    {
+        var text = info.Kind == GitOperation.Rebase
             ? BoardText.Operation_AbortTextRebase
             : TextFormat.Format(BoardText.Operation_AbortText, PullCheck.Name(info.Kind));
+        // A cherry-pick or revert of several commits: the abort also takes the ones already made (review 0.5.0, A6).
+        return lost is { Count: > 0 }
+            ? TextFormat.Format(BoardText.Operation_AbortCommits, TextFormat.Plural(lost.Count, SyncText.CommitsOne, SyncText.CommitsOther),
+                string.Join("; ", lost)) + " " + text
+            : text;
+    }
 
     /// <summary>What kind of conflict a file has, from the two letters of <c>git status</c> (as git names it).</summary>
     public static string ConflictKind(FileChange file) => (file.Index, file.WorkTree) switch

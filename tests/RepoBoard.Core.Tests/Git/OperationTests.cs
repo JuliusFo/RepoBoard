@@ -160,6 +160,39 @@ public sealed class OperationTests : IDisposable
     }
 
     /// <summary>
+    /// Review 0.5.0, A6 (reproduced): "git cherry-pick A B" in the terminal, A resolved and continued, B stops. An abort goes
+    /// back to before A – A' and its resolution leave the branch. The question names it, the key holds where the sequence
+    /// started, and the activity log keeps where the branch was.
+    /// </summary>
+    [Fact]
+    public async Task Abort_of_a_sequence_names_the_commits_it_takes_and_where_the_branch_was()
+    {
+        GitSandbox.Git(_git.Mine, "switch", "-c", "feature");
+        GitSandbox.Commit(_git.Mine, "a.txt", "A");
+        GitSandbox.Commit(_git.Mine, "a.txt", "B");
+        GitSandbox.Git(_git.Mine, "switch", "main");
+        GitSandbox.Commit(_git.Mine, "a.txt", "main");
+        var before = Head();
+        Assert.False(GitSandbox.TryGit(_git.Mine, "cherry-pick", "feature~1", "feature"));
+        File.WriteAllText(Mine("a.txt"), "resolved");
+        GitSandbox.Git(_git.Mine, "add", "a.txt");
+        Assert.False(GitSandbox.TryGit(_git.Mine, "-c", "core.editor=:", "cherry-pick", "--continue")); // B stops too
+        var made = Head();
+        var repo = await OpenMineAsync();
+
+        var info = Assert.IsType<OperationInfo>(repo.Unfinished);
+        Assert.Equal(before, info.SequenceStart);
+        Assert.Equal(["a.txt: A"], await _board.AbortedCommitsAsync(repo, Ct));
+        var files = (await _board.DiscardedFilesAsync(repo, Ct))!;
+
+        Assert.True(await _board.AbortAsync(repo, info.Key, files, Ct), repo.Error);
+
+        Assert.Equal(before, Head());
+        Assert.Contains(_board.Activity.Entries, e => e.Text == TextFormat.Format(SyncText.Aborted_Commits, SyncText.Operation_CherryPick,
+            TextFormat.Plural(1, SyncText.CommitsOne, SyncText.CommitsOther), made[..7], made));
+    }
+
+    /// <summary>
     /// Review WP-07: git resets every staged file on an abort – a new file the user staged meanwhile ("Stage all") would be
     /// deleted. It stays; a new file the merge itself brought goes with it.
     /// </summary>
