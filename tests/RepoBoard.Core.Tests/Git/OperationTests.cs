@@ -458,6 +458,23 @@ public sealed class OperationTests : IDisposable
     }
 
     /// <summary>
+    /// The most frequent click had no test (review 0.5.0, C7; only the remote case was, review 0.4.0, C10): a local branch is
+    /// switched to with --no-guess, and a name git would read as an option never reaches it.
+    /// </summary>
+    [Fact]
+    public async Task A_local_branch_is_switched_to_and_a_name_like_an_option_is_not()
+    {
+        GitSandbox.Git(_git.Mine, "branch", "other");
+        var repo = await OpenMineAsync();
+
+        Assert.True(await _board.SwitchAsync(repo, Branch(repo, "other"), Ct), repo.Error);
+        Assert.Equal("other", repo.Status!.Branch);
+
+        Assert.False(await _board.SwitchAsync(repo, new BranchInfo("-f", false, false, null, 0, 0, false, null), Ct));
+        Assert.Equal("other", repo.Status!.Branch);
+    }
+
+    /// <summary>
     /// Review 0.5.0, A4 (reproduced): switching to a branch that tracks a file the user keeps ignored overwrote it, and
     /// switching back deleted it. The user's decision: refuse and name the file.
     /// </summary>

@@ -154,6 +154,28 @@ public sealed class AutoSyncQueueTests : IDisposable
     }
 
     /// <summary>
+    /// A click cancelled while it waits for a network slot holds its family already: without the release in that path every
+    /// network operation of the repository and its worktrees hung for good (review 0.5.0, C6 – the path had no test).
+    /// </summary>
+    [Fact]
+    public async Task A_click_cancelled_while_it_waits_for_the_network_leaves_its_family_free()
+    {
+        var (board, git) = await BoardAsync(repos: BoardService.MaxParallelNetwork + 1);
+        git.FetchTime = TimeSpan.FromSeconds(1);
+        var busy = board.Repos.Skip(1).Select(r => board.FetchAsync(r, Ct)).ToList(); // every slot taken
+        await Wait.UntilAsync(() => git.Fetches == BoardService.MaxParallelNetwork, "the slots taken");
+        using var cancel = new CancellationTokenSource();
+        var waiting = board.FetchAsync(board.Repos[0], cancel.Token);
+        await Wait.UntilAsync(() => board.Repos[0].Busy is not null, "the click waiting for a slot");
+
+        await cancel.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+        await Task.WhenAll(busy);
+
+        Assert.True(await board.FetchAsync(board.Repos[0], Ct).WaitAsync(TimeSpan.FromSeconds(10), Ct));
+    }
+
+    /// <summary>
     /// Review 0.5.0, A17: after a fetch every worktree's status was read at once – 25 Claude worktrees, 25 git processes per
     /// fetch. No more than the tick reads at once.
     /// </summary>

@@ -97,6 +97,10 @@ public sealed class AutoSyncTests : IDisposable
         Assert.Contains(_board.Activity.Entries, e => e is { Text: "1 Commit neu auf origin/main", Kind: ActivityKind.NewCommits });
     }
 
+    /// <summary>
+    /// Diverged: said once – also across a fetch that fails in between, which must leave the reason standing (review 0.4.0,
+    /// A2; the failed fetch had no test, review 0.5.0, C8).
+    /// </summary>
     [Fact]
     public async Task Auto_pull_leaves_a_diverged_branch_alone_and_says_so_once()
     {
@@ -106,6 +110,10 @@ public sealed class AutoSyncTests : IDisposable
         GitSandbox.Commit(_git.Mine, "local.txt", "mine");
 
         await _board.AutoSyncAsync(repo, Ct);
+        var url = GitSandbox.Git(_git.Mine, "remote", "get-url", "origin").Trim();
+        GitSandbox.Git(_git.Mine, "remote", "set-url", "origin", Path.Combine(_git.Root, "gone.git"));
+        await _board.AutoSyncAsync(repo, Ct); // the fetch fails: the reason stays
+        GitSandbox.Git(_git.Mine, "remote", "set-url", "origin", url);
         await _board.AutoSyncAsync(repo, Ct);
 
         Assert.Equal((1, 1), (repo.Status!.Ahead, repo.Status.Behind));

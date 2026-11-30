@@ -18,7 +18,20 @@ internal sealed class GitSandbox : IDisposable
     internal static void IsolateGitConfig()
     {
         var empty = Path.Combine(Path.GetTempPath(), "repoboard-test-gitconfig");
-        File.WriteAllText(empty, "");
+        // Every test process starts here – Core and UI at once, and other worktrees' runs: written only when missing, and a
+        // process that loses the race to create it finds it there (review 0.5.0, C10). It stays empty; nobody writes to it.
+        try
+        {
+            if (!File.Exists(empty))
+            {
+                using (new FileStream(empty, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+                {
+                }
+            }
+        }
+        catch (IOException) when (File.Exists(empty))
+        {
+        }
         Environment.SetEnvironmentVariable("GIT_CONFIG_GLOBAL", empty);
         Environment.SetEnvironmentVariable("GIT_CONFIG_NOSYSTEM", "1");
         Environment.SetEnvironmentVariable("GIT_AUTHOR_NAME", "Test");
