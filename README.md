@@ -14,6 +14,11 @@ sign-in, SSH, hooks and LFS work exactly as in your terminal.
   RepoBoard watches the repository folders (build output like `bin`, `obj` and `node_modules` aside) and reads the
   status only when something changed, with a fallback read every two minutes. A new worktree of a Claude Code session
   shows up the same way.
+- **Groups:** make groups by hand (work, private, …) – one per repository. Drag a repository by its name onto a group’s
+  header, or tick several in the list behind its “+”; drag a group by its grip to reorder, fold it, rename or remove it.
+  A group’s header switches auto-fetch and auto-pull for all its repositories, fetches and updates them.
+- **Update all:** fetch every repository – or a group’s – and fast-forward those that have only fallen behind, by the
+  rules of a pull; the list says what was updated, what was up to date and what was left alone, and why.
 - **Filter and search:** chips with counts – changes, behind, ahead, auto-sync, problems – and a search over name, path and
   branch.
 - **Git actions per repository:** fetch, pull (fast-forward only), push (the first push sets the upstream), fetch all.

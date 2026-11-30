@@ -12,13 +12,6 @@ Alle erledigt (WP-06, WP-07, WP-08).
 
 ### Gruppe B – sehr nützlich, weil RepoBoard alle Repos sieht
 
-#### WP-11 Gruppen und „Alles aktualisieren“
-Branch `wp/11-groups`.
-- Repos in Gruppen (z. B. Arbeit, Privat, FerretSharp-Umfeld), zuklappbar, Reihenfolge per Ziehen; Fetch/Pull/Auto-Sync je Gruppe.
-- „Alles aktualisieren“: alle sauberen, nur hinterherhängenden Repos fast-forwarden (dieselben Regeln wie `PullCheck`), Rest mit Grund überspringen, Ergebnis als Liste.
-- Konfiguration Version 2 (Migration aus Version 1).
-- Entschieden (Nutzer, 2026-11-30): Gruppen legt der Nutzer von Hand an, nicht automatisch nach Ordner. Ein Repo gehört zu höchstens einer Gruppe.
-
 #### WP-12 Feinere Auto-Sync-Regeln und Anmeldung nachholen
 Branch `wp/12-sync-rules`.
 - Intervall je Repo (statt nur global), Auto-Pull nur für bestimmte Branches (z. B. `main`, `develop`), Pause bei Akkubetrieb oder getakteter Verbindung.
