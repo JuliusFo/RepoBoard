@@ -74,7 +74,6 @@ public sealed class BranchCleanupTests : IDisposable
     /// <summary>The colleague deletes the branch on the remote, as after a merged pull request.</summary>
     private void TheyDelete(string name)
     {
-        GitSandbox.Git(_git.Theirs, "fetch");
         GitSandbox.Git(_git.Theirs, "push", "origin", "--delete", name);
     }
 
