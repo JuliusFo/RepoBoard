@@ -5,6 +5,37 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+### Security
+
+- “Scan folder” no longer calls a repository harmless that git reads differently: a configuration with a lone carriage return, a line ending in a backslash, an open quote or a NUL character hid a `core.fsmonitor` from it. It also names `core.protectNTFS` switched off (a pull could then write a hook into `.git/hooks` and run it – RepoBoard now keeps that protection on for every git call), files git reads on each status from another computer’s share (worktree entries, alternates, ignore and attributes files, certificates), shares written as device paths or `file:////host`, and a `.git` that points to another repository’s git folder.
+- Names and paths from a repository show their hidden characters also in the scan, clean-up and worktree dialogs, the row, tooltips and Windows notifications; zero-width spaces are marked too.
+
+### Changed
+
+- Pull fetches and then makes the same checked fast-forward as auto-pull.
+- Exiting waits up to 30 seconds for a running git operation, with a notification; “Restart now” waits until none runs.
+- Tab stays inside a dialog; a closed button says why it is closed; the dark mode’s faint text is easier to read.
+- RepoBoard names a git older than 2.40 in the activity log at start (squash-merged branches need 2.40).
+- A deleted branch’s commit id and the command that brings it back are in the log file too, for 14 days.
+
+### Fixed
+
+- Pull, auto-pull, a branch switch and a rebase no longer overwrite or delete a file you keep ignored (a local `.env`): auto-pull skips and names it, the others refuse. A rebase also checks the files of every commit it replays – one a commit added and a later one removed deleted your ignored file of that name.
+- Aborting a cherry-pick or revert of several commits started in the terminal names the commits already made that leave the branch, and the activity log keeps where the branch was.
+- Exiting or restarting into an update no longer stops an auto-pull halfway, which could leave a half-updated worktree and `index.lock`.
+- Pausing auto-sync, switching it off or removing a repository now stops repositories still waiting in a running auto-sync.
+- Auto-sync no longer locks a repository for minutes while a push of one of its worktrees waits for a sign-in.
+- A double click in branch clean-up no longer answers the second question unread; a question that reads first no longer replaces one that is open.
+- The opened row no longer slows down with many new files (the discard buttons were checked per file against the whole list).
+- The same auto-sync failure is reported again after switching auto-sync off and on.
+- A scan that adds many repositories, and a fetch of a repository with many worktrees, read the status of at most eight at once.
+- “Open” of a conflicted file whose name ends in a dot opened the file beside it; VS Code and PowerShell get the PATH Windows has now, not the one from RepoBoard’s start.
+- A hovered branch keeps room for its name.
+
+### Internal
+
+- Review 0.5.0 (R2): `BoardService` in partial files by area; `OperationCheck`, `OperationText`, `ModalFrame`, `PathList`, `PickSelection`, `Paths.FileIn`; the question carries its action; tests for every share path of the scan, abort and skip of each operation, the auto-sync service’s catches and more; history and pick tests split for a shorter run.
+
 ## [0.5.0] - 2026-11-29
 
 ### Security

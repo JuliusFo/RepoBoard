@@ -22,3 +22,9 @@ RepoBoard ruft git mit der Konfiguration des Repos auf (ADR 0002): `status` star
 - „Hinzufügen“ eines einzelnen Ordners fragt nicht: den hat der Nutzer selbst gewählt.
 - Die Leseregeln für git’s Konfiguration sind bewusst einfach (Abschnitt und Schlüssel ohne Groß-/Kleinschreibung, `#`/`;` als Kommentar). Eine Datei, die git anders liest, kann einen Hinweis verfehlen. Deshalb gibt es auch den Hinweis auf eingebundene Konfiguration, und Unbekanntes zählt nie als harmlos.
 - Mehr Repos sind zu Beginn nicht angehakt als mit einer Negativliste: jedes mit einer Einstellung, die die Liste nicht kennt.
+
+## Nachtrag Review 0.5.0 (2026-11-30, Entscheidung des Nutzers)
+
+- **Der Leser liest wie git oder gar nicht:** Zeilen nur an `\n`; eine Datei mit einzelnem `\r`, NUL, einer Fortsetzung (`\` am Zeilenende) oder einem offenen Anführungszeichen zählt als „andere Einstellungen“ – .NET las dort einen `[user]`-Abschnitt, git ein `core.fsmonitor` (A1, nachgestellt). Entscheidung: eigener vorsichtiger Leser, der Scan startet weiter kein git.
+- `core.protectNTFS`/`protectHFS` sind nur mit `true` harmlos, und `GitRunner` setzt `core.protectNTFS=true` für jeden Aufruf (A2, nachgestellt: sonst schrieb ein Pull `.git./hooks/post-merge` und führte ihn aus).
+- Freigaben auch als Gerätepfad (`\??\UNC\…`, `\?\`, `\.\`) und als `file:////host/…` (A12); `worktrees/*/gitdir`, `objects/info/alternates`, `core.excludesFile`/`attributesFile` und die Dateien unter `http` werden mitgeprüft (A13); ein `.git`, das auf den Git-Ordner eines fremden Repos außerhalb des Scan-Ordners zeigt, ist ein eigener Hinweis (A11).

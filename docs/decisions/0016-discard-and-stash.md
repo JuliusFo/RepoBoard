@@ -6,7 +6,7 @@
   - Neue Dateien kommen in den Papierkorb, nicht `git clean`.
   - Stash: Liste, anlegen (mit Nachricht, optional mit neuen Dateien), anwenden, Pop, löschen; Löschen fragt nach.
   - Kein Auto-Stash um den Auto-Pull (Backlog).
-  - Das ist die zweite Ausnahme zu `CLAUDE.md` §2 nach ADR 0015.
+  - Eine Ausnahme zu `CLAUDE.md` §2, wie ADR 0010 und ADR 0015 (die Zählung „zweite“ stimmte nicht: ADR 0010 fehlte, Review 0.5.0, D2).
 
   **Vorschlag (nicht bestätigt):** die Einzelheiten unten.
 - Datum: 2026-11-28

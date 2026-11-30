@@ -17,6 +17,9 @@ sign-in, SSH, hooks and LFS work exactly as in your terminal.
 - **Filter and search:** chips with counts – changes, behind, ahead, auto-sync, problems – and a search over name, path and
   branch.
 - **Git actions per repository:** fetch, pull (fast-forward only), push (the first push sets the upstream), fetch all.
+  Pull, auto-pull, a branch switch, merge and rebase never overwrite a file you keep ignored (a local `.env`): they say
+  which one is in the way. Exiting waits up to 30 seconds for a git operation that runs, and “Restart now” waits until
+  none does – git never stops halfway.
 - **Commit:** open a row to stage or unstage files, commit the staged files or everything, commit and push. “Amend last
   commit” replaces the last commit with the staged changes and a new message – only while it is not pushed.
 - **Discard and stash:** discard the unstaged changes of a file (hover it) or of all files – RepoBoard asks first, keeps
@@ -32,8 +35,8 @@ sign-in, SSH, hooks and LFS work exactly as in your terminal.
 - **Worktrees:** a repository’s linked worktrees (`git worktree`) as rows below it, behind a count you click to show
   them – with branch, ahead/behind and changes, and the same actions; worktrees made by Claude Code sessions are marked.
   Remove one, or clean up those that look done (branch merged, upstream deleted, folder gone): RepoBoard asks first,
-  lists the ignored files git deletes with it, and never removes a worktree with changes. Its branch goes too only if you
-  tick “Delete branch too” – offered when no commit of it is lost.
+  lists the ignored files git deletes with it, and never removes a worktree with changes. Its branch can go too – “Delete
+  branch too” is offered when no commit of it is lost, and ticked when its upstream is gone.
 - **Branches:** switch to a local branch, or to a remote one as a new local branch that tracks exactly it; create a new
   one. The list shows how far each branch is ahead of or behind its upstream, and when it last changed. Hover a branch to
   merge it into the current one or rebase the current one onto it – only with no staged or changed files, and a rebase
@@ -43,12 +46,13 @@ sign-in, SSH, hooks and LFS work exactly as in your terminal.
   while nobody pushed to it since the question opened, and never the remote’s default branch. “Clean up …” in the branch list (one repository) and in the settings menu (all
   repositories) list the branches that look done – upstream deleted, merged, or squash-merged (their changes are in the
   default branch) – and tick those whose upstream is gone and that lose nothing; one with commits of its own asks again.
-  The activity log keeps each deleted branch’s commit id with the command that brings it back.
+s’s commit id with the command that brings it back.
 - **Finish a merge or rebase:** an unfinished merge, rebase, cherry-pick or revert – started in RepoBoard, your IDE or
   your terminal – shows above the files of the opened row with where it stands (“commit 2 of 5”). Conflicted files have
   their own group: open one in VS Code (with its merge editor), then mark it resolved – RepoBoard asks if git still finds
   conflict markers. “Continue” commits with git’s message and goes on; “Skip” leaves out the commit it stopped at;
-  “Abort” goes back to the state before. Skip and abort ask first and list every changed file that may go back.
+  “Abort” goes back to the state before. Skip and abort ask first and list every changed file that may go back – and
+  the commits a cherry-pick or revert of several commits already made, which an abort takes off the branch.
 - **History:** the commits of the current branch – or of all branches – with a graph of their branches and merges, and
   their refs; “Load 50 more” goes further back. Click a commit for its whole message, author, parents, the files it changed
   and their diff. Revert a commit of the branch (a new commit that undoes it) or cherry-pick one of another branch onto
@@ -70,7 +74,8 @@ sign-in, SSH, hooks and LFS work exactly as in your terminal.
   repository.
 - **Trust:** adding a repository means trusting its configuration – RepoBoard runs git there, with that repository’s
   hooks and settings, as your terminal would. A scan reads what each one would run (an fsmonitor, hooks, an ssh command,
-  included configuration) before git runs anywhere, and leaves those unticked.
+  included configuration, files on another computer’s share, a git folder of another repository) before git runs
+  anywhere, and leaves those unticked – also a configuration it cannot be sure to read as git does.
 - English and German, light and dark.
 
 ## Install
@@ -84,7 +89,7 @@ Both update themselves. The installer is not signed: Windows SmartScreen warns o
 
 ## Requirements
 
-- Windows 10/11 with the WebView2 runtime, [Git for Windows](https://git-scm.com/download/win) 2.27 or newer, .NET 10 SDK to build.
+- Windows 10/11 with the WebView2 runtime, [Git for Windows](https://git-scm.com/download/win) 2.40 or newer (RepoBoard names an older one at start), .NET 10 SDK to build.
 
 ## Build and run
 

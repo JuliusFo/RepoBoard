@@ -4,7 +4,7 @@ Vor jedem E2E-Lauf lesen. Abläufe und Fallen aus FerretSharp (`docs/e2e-testing
 
 ## Nie echte Daten
 - App nur mit `--data-dir=<scratch>` starten – sonst arbeitet sie auf `%APPDATA%\RepoBoard\config.json` des Nutzers.
-- Repos für den Test im Scratch-Ordner anlegen (Bare-Remote plus Clones wie `tests/Shared/GitSandbox.cs`, mit `-c user.name=… -c user.email=…`). **Nie** Fetch, Pull, Push, Commit, Stage oder Branchwechsel in den echten Repos des Nutzers unter `C:\Dev-Repos` – auch nicht über die App.
+- Repos für den Test im Scratch-Ordner anlegen (Bare-Remote plus Clones wie `tests/Shared/GitSandbox.cs`, mit `-c user.name=… -c user.email=…`). **Keine schreibende git-Aktion** in den echten Repos des Nutzers unter `C:\Dev-Repos` – auch nicht über die App: weder Fetch, Pull, Push, Commit, Stage oder Branchwechsel noch Verwerfen, Stash, Merge, Rebase, Abbrechen/Überspringen, Branch löschen (auch auf dem Remote) oder Worktree entfernen (Review 0.5.0, D10).
 - Auto-Fetch/Auto-Pull nur für Test-Repos einschalten.
 
 ## Testinstanz

@@ -4,8 +4,8 @@
   - Lokale Branches löschen, Remote-Branches löschen, Aufräumen mit Liste und Häkchen.
   - Aufräumen je Repo **und über alle Repos** auf einmal.
   - Branches mit gelöschtem Upstream, die nicht gemergt sind (typisch nach einem Squash-Merge, wenn der Inhalt nicht erkannt wird): `-D` **mit eigener Rückfrage** – nicht vorangehakt, zweite Bestätigung mit Anzahl der Commits, Commit-ID im Aktivitätsprotokoll.
-  - Beim Entfernen eines Worktrees seinen Branch mitlöschen können (Häkchen), wenn er gemergt ist.
-  - Das ist die dritte Ausnahme zu `CLAUDE.md` §2 nach ADR 0015 und ADR 0016.
+  - Beim Entfernen eines Worktrees seinen Branch mitlöschen können (Häkchen), wenn er gemergt ist. **Bestätigte Abweichung (Entscheidung des Nutzers, 2026-11-30, Review 0.5.0, D9):** angeboten, wenn der Branch nichts verliert (gemergt oder gepusht), vorangehakt nur bei gelöschtem Upstream – wie gebaut.
+  - Eine Ausnahme zu `CLAUDE.md` §2, wie ADR 0010, ADR 0015 und ADR 0016.
 
   **Vorschlag (nicht bestätigt):** die Einzelheiten unten.
 - Datum: 2026-11-29
@@ -40,14 +40,14 @@ Warum `branch -D` statt `-d`: `-d` misst „gemergt“ am Upstream des Branches 
 - **Im Tor** (`BoardService.DeleteBranchAsync`), unmittelbar vor git: noch auf dem Commit der Rückfrage (`Tip`), nirgends ausgecheckt (auch nicht als Branch eines laufenden Rebase in einem Worktree, den `worktree list` als detached zeigt), und keine Commits, die er verlöre und die die Rückfrage nicht nannte (der Remote-Branch wurde inzwischen gelöscht). Mehr Commits ohne Kopie allein sind kein Grund, wenn ihr Inhalt im Standardbranch ist: zwei Branches auf demselben per Squash gemergten Commit gehen beide (Code-Review WP-08). Sonst lehnt es ab und sagt warum (Regel `board.md`: zwischen Frage und Klick arbeitet eine Session weiter).
 - **Restrisiko:** `branch -D` nimmt keinen alten Wert. Zwischen der Prüfung und git könnte ein Ref-Update eines anderen Werkzeugs liegen (Millisekunden); einen Commit auf einen Branch, den kein Worktree ausgecheckt hat, gibt es dort nicht. Hingenommen.
 - **Veralteter Remote-Tracking-Branch:** Ist der Branch auf dem Server schon gelöscht, aber noch nicht gefetcht, zählt sein Remote-Tracking-Branch als Kopie der Commits („liegt auch woanders“); der nächste Fetch mit `--prune` nimmt diese Kopie weg. Das lässt sich nicht vermeiden; das Protokoll behält die Commit-ID.
-- **Zurückholen:** Das Aktivitätsprotokoll nennt den Commit und den Befehl `git branch <name> <id>`. Der Commit bleibt vorhanden, bis `git gc` nicht mehr erreichbare Objekte aufräumt (`gc.pruneExpire`, Standard zwei Wochen); steht er im Reflog von HEAD (war der Branch einmal ausgecheckt), hält der ihn länger (`gc.reflogExpireUnreachable`, 30 Tage). Der Reflog des Branches selbst geht mit ihm. Ein Knopf „Wiederherstellen“ steht im Backlog.
+- **Zurückholen:** Das Aktivitätsprotokoll nennt den Commit und den Befehl `git branch <name> <id>` (bzw. `git push <remote> <id>:refs/heads/<name>`), und die Logdatei unter `%APPDATA%\RepoBoard\logs` hält beides 14 Tage – das Aktivitätsprotokoll gilt nur bis zum Ende der Sitzung (Review 0.5.0, A10, Entscheidung des Nutzers). Der Commit bleibt vorhanden, bis `git gc` nicht mehr erreichbare Objekte aufräumt (`gc.pruneExpire`, Standard zwei Wochen); steht er im Reflog von HEAD (war der Branch einmal ausgecheckt), hält der ihn länger (`gc.reflogExpireUnreachable`, 30 Tage). Der Reflog des Branches selbst geht mit ihm. Ein Knopf „Wiederherstellen“ steht im Backlog.
 
 ### Aufräumen
 
 - **Kandidaten** (`BoardService.FindBranchCleanupAsync`): lokale Branches mit gelöschtem Upstream, gemergt oder mit Inhalt im Standardbranch. Nicht: der lokale Branch des Standardbranches (`main`), ein Branch genau auf dessen Commit (gerade angelegt).
 - **Vorangehakt** (`BranchCandidate.Ticked`): Upstream gelöscht und nichts verloren – wie bei den Worktrees nur, was auf dem Remote weg ist (WP-04). Ein gemergter Branch, dessen Upstream noch existiert, kann ein langlebiger sein (`develop`): gelistet, nicht angehakt.
 - **Zweite Rückfrage** (`BranchCleanupDialog`, `BranchSelection.Losing`): sind Branches angehakt, die Commits verlieren, nennt eine zweite Ansicht sie mit Anzahl; erst „Trotzdem löschen“ löscht.
-- **Über alle Repos** (`FindAllBranchCleanupAsync`): jedes Repo auf dem Board, das nicht fehlt; Repos mit demselben Git-Ordner (`rev-parse --git-common-dir` – ein verknüpfter Worktree, der vor WP-04 selbst aufs Board kam) nur einmal. Höchstens vier gleichzeitig; ein Repo, in dem git scheitert, fehlt in der Liste und steht im Log.
+- **Über alle Repos** (`FindAllBranchCleanupAsync`): jedes Repo auf dem Board, das nicht fehlt; Repos mit demselben Git-Ordner (`rev-parse --git-common-dir` – ein verknüpfter Worktree, der vor WP-04 selbst aufs Board kam) nur einmal. Höchstens `MaxParallelReads` (acht) gleichzeitig (Review 0.5.0, D11); ein Repo, in dem git scheitert, fehlt in der Liste und steht im Log.
 - Ohne `origin/HEAD` erkennt RepoBoard nichts als gemergt; der Dialog sagt das je Repo (wie bei den Worktrees).
 
 ### Remote-Branch löschen

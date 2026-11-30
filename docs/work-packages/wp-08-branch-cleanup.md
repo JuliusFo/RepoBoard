@@ -11,7 +11,7 @@ Branch `wp/08-branch-cleanup`, 2026-11-29, Release 0.5.0.
 Der Nutzer hat den Plan mit diesen Antworten freigegeben („Ja, umsetzen“):
 - **Auch über alle Repos:** neben „Aufräumen …“ je Repo ein Aufräumen über alle Repos (Claudes Empfehlung war „erst nur je Repo“).
 - **`-D` mit Rückfrage:** Branches mit gelöschtem Upstream, die nicht gemergt sind, sind nicht vorangehakt, bekommen eine zweite Bestätigung mit Anzahl der Commits, und das Aktivitätsprotokoll behält die Commit-ID.
-- **Worktree mit Branch:** im Worktree-Dialog ein Häkchen „Branch mitlöschen“ für gemergte Branches (aus dem Backlog übernommen; Claudes Empfehlung war, ihn dort zu lassen).
+- **Worktree mit Branch:** im Worktree-Dialog ein Häkchen „Branch mitlöschen“ für gemergte Branches (aus dem Backlog übernommen; Claudes Empfehlung war, ihn dort zu lassen). Gebaut für jeden Branch, der nichts verliert (auch gepusht, nicht gemergt) – als Abweichung bestätigt (Review 0.5.0, D9, 2026-11-30).
 
 ## Vorschläge (nicht bestätigt)
 - Einzelheiten nach ADR 0017:

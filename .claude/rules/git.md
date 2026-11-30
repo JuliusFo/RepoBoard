@@ -2,15 +2,11 @@
 paths:
   - "src/RepoBoard.Core/Git/**"
   - "tests/RepoBoard.Core.Tests/Git/**"
-  - "tests/RepoBoard.Core.Tests/Board/**"
-  - "tests/RepoBoard.Core.Tests/Sync/**"
-  - "tests/RepoBoard.Core.Tests/Watch/**"
-  - "tests/Shared/GitSandbox.cs"
 ---
 
-# Git: Aufrufe, Formate, Tests
+# Git: Aufrufe und Formate
 
-Invarianten: `CLAUDE.md` §2; Begründung: ADR 0002 (CLI). Board, Auto-Sync, Dateiwächter: `board.md`.
+Invarianten: `CLAUDE.md` §2; Begründung: ADR 0002 (CLI). Board, Auto-Sync, Dateiwächter und die Prüfungen im Tor: `board.md`; Git-Tests: `git-tests.md`.
 
 ## Aufrufe
 - Ein neuer Befehl kommt als Methode in `GitClient`, nie als Argumentliste anderswo. Lesende Befehle über `Local` (30 s), Netzwerk über `Network` (3 min) mit `GitCallMode` – im Hintergrund immer `Background`. Was beim Auschecken nachlädt (LFS, Partial Clone, `post-merge`-Hook), ist Netzwerk: der Fast-Forward läuft über `Network` (Review 0.4.0, A4).
@@ -33,7 +29,6 @@ Invarianten: `CLAUDE.md` §2; Begründung: ADR 0002 (CLI). Board, Auto-Sync, Dat
 - Während eines Rebase ist HEAD detached (`branch.head (detached)`); den Branch nennt `rebase-merge/head-name` (`OperationInfo.Branch`). `rebase --continue` lehnt geänderte, nicht gestagte Dateien ab; Merge/Cherry-Pick/Revert committen nur den Index. `--abort` verweigert, statt eine neue Datei zu überschreiben.
 - Konfliktmarker über `diff --check -- <pfad>` (Exit 2 mit Ausgabe), mit `-c core.whitespace=-blank-at-eol,…`: sonst zählt ein Leerzeichen am Zeilenende als Fund.
 - `GitResult.Message` zeigt eine Zeile wie ein Terminal: nur den Teil nach dem letzten `\r` (Fortschritt „Rebasing (1/2)“), ohne ANSI-Steuerfolgen (`ESC[K`, wenn `TERM` gesetzt ist; Review WP-07).
-- Eine Aktion auf eine angehaltene Operation, die etwas verwirft (`--abort`, `--skip`), nimmt den Schlüssel (`OperationInfo.Key`, mit `HEAD` – ein Commit im Terminal ändert sonst weder Schritt noch `REBASE_HEAD`) und die Dateiliste der Rückfrage mit; das Tor vergleicht beide (ADR 0015, Review WP-07).
 - `--abort`/`--skip` setzen **jede gestagte Datei** zurück, auch eine neue: `merge|cherry-pick|revert` per `reset --merge` (eigene ungestagte Änderungen an unbeteiligten Dateien bleiben), `rebase` per `reset --hard` (nichts bleibt außer untracked). Neue Dateien des Nutzers vorher mit `rm --cached -f` untracked machen (`BoardService.KeepNewFilesAsync`; ohne `-f` verweigert git eine nach dem Stagen bearbeitete Datei; Review WP-07).
 - Verwerfen nur über `GitClient.DiscardIntoStashAsync` (ADR 0016): `stash push --keep-index` mit den Pfaden als `:(literal)` über `--pathspec-from-file=-` (ein Eintrag für beliebig viele Dateien; der interne Checkout kann einen Hook starten, also nicht `--literal-pathspecs`). Nie `restore --worktree`/`checkout -- <pfad>` ohne Sicherung, nie `clean` – neue Dateien gehen über `IRecycleBin` in den Papierkorb. `stash push --keep-index -- <pfade>` speichert den Eintrag und staged die Dateien, **bevor** es sie per `apply -R` zurücksetzt: hat keine der Dateien einen anderen Inhalt als HEAD (gestaged und zurückgeändert, `AD`), findet es nichts und scheitert mit dem gestagten Stand verloren; ebenso mit `apply.whitespace=error`. Daher `-c apply.whitespace=nowarn`, Dateien mit dem Inhalt von HEAD (`diff HEAD` mit `-c diff.autoRefreshIndex=true`, sonst nennt es auch Dateien mit nur neuem Zeitstempel) per `restore --worktree` aus dem Index, und vorher `write-tree` als Netz – zurück mit `read-tree -m`, ohne `-m` verliert der Index skip-worktree und assume-unchanged (Code-Review WP-06, nachgestellt).
 - Ein Stash-Eintrag zählt nach seinem Commit (`StashEntry.Id`), nicht nach `stash@{n}`: anwenden mit der ID, pop und drop mit der im Tor neu gesuchten Position. `stash push` ohne Änderungen endet mit 0 und legt nichts an – vorher prüfen (`StashCheck.Create`), nachher `refs/stash` vergleichen: die Änderungen eines Submoduls sieht man dem XY nicht an (`sub`-Feld `S…` im Status, `FileChange.Submodule`), und eine Datei mit `add -N` (`.A`) lässt git jeden Stash ablehnen (Code-Review WP-06). Dateien eines Eintrags über `diff <id>^1 <id>` und `ls-tree <id>^3`, nicht `stash show --include-untracked` (git 2.32; WP-06).
@@ -42,11 +37,8 @@ Invarianten: `CLAUDE.md` §2; Begründung: ADR 0002 (CLI). Board, Auto-Sync, Dat
 - `GIT_OPTIONAL_LOCKS=0` setzt `GitRunner` für alles: `status` legt sonst `index.lock` an und kollidiert mit IDE oder Terminal im selben Repo.
 - `git worktree list` nennt bei einem Submodul oder `--separate-git-dir` den Git-Ordner als Hauptworktree: verknüpft ist ein Worktree nur, wenn sein Git-Ordner `commondir` enthält und der Hauptworktree ein `.git` hat (Review WP-04).
 - Ohne eigenen Commit schreibt `status` kein `branch.ab`, auch wenn der Upstream existiert: „Upstream gelöscht“ nur mit einem HEAD; die Commits des Upstreams zählt das Board selbst (Review 0.4.0, A18).
-
-## Tests
-- Git-Tests laufen gegen echte Repos in `GitSandbox` (Bare-Remote, `Mine`, `Theirs`) – die globale und System-Konfiguration der Maschine ist per Umgebung abgeschaltet (Signieren, Hooks, Standard-Branch des Entwicklers), Identität fest, git-Variablen eines Elternprozesses entfernt. Neue Git-Tests nutzen sie, nie ein eigenes `git init` mit der Konfiguration der Maschine. Ein Board für Tests: `Boards.New(folder, time)`.
-- Ohne git überspringen sie, in der CI (`CI=true`) scheitern sie.
-- Die CI hat ein neueres git als die Maschine (2026-11: 2.56 gegenüber 2.41/2.43): seit 2.48 legt `fetch` `refs/remotes/<remote>/HEAD` selbst an. Ein Test, der ein Remote ohne `HEAD` braucht, nimmt es nach dem Fetch weg (`remote set-head <remote> --delete`; CI WP-08).
-- Zwei Commits mit gleichem Baum, Eltern, Nachricht und Zeit in derselben Sekunde sind derselbe Commit: ein Cherry-Pick auf den eigenen Elternteil ergibt im Test denselben Hash. Vorher den Branch weiterlaufen lassen (WP-09).
-- In Literalen von Tests `\u001f` statt `\x1f` schreiben: C# liest `\x` mit bis zu vier Hex-Ziffern, `"\x1f2 hours"` ist U+01F2 (im Spike passiert).
-- Was git ohne die Prüfung des Boards täte, vor dem Test nachstellen: git verweigert manches selbst (gestagt, Merge-Commit ohne `-m`); ein Test, der nur „irgendein Fehler“ erwartet, bleibt dann ohne die Prüfung grün. Den erwarteten Text des Boards prüfen (Review 0.4.0, C4).
+- `GitRunner` setzt `core.protectNTFS=true` für jeden Aufruf: mit `false` aus der Repo-Konfiguration schrieb ein Pull `.git./hooks/post-merge` nach `.git/hooks` und führte ihn aus (Review 0.5.0, A2, nachgestellt). Die Liste `GitRunner.Inherited` ist die von `git rev-parse --local-env-vars` plus die Pathspec-Schalter (A21).
+- Wer einen Ref prüft und danach git ihn nehmen lässt, gibt git den geprüften Commit, nicht den Namen: ein Fetch woanders bewegt den Namen dazwischen (Fast-Forward auf den Commit von `@{u}`, Rebase auf die ID; Review 0.5.0, A4, A19).
+- Welche Pfade ein Befehl schreibt: Checkout/Fast-Forward/Branchwechsel `PathsToAsync` (Differenz HEAD → Ziel, ohne Commit `ls-tree`), Merge `MergedPathsAsync` (seit der Merge-Basis), Rebase `ReplayedPathsAsync` – die Differenz **und** jeder nachgespielte Commit (`log --name-only onto..HEAD`): eine Datei, die ein Commit anlegt und ein späterer wieder entfernt, steht nicht in der Differenz, git schreibt und löscht sie unterwegs (Review 0.5.0, A3, nachgestellt).
+- `--abort` eines Cherry-Picks oder Reverts mehrerer Commits geht auf `sequencer/head` zurück, vor die ganze Folge – schon gemachte Commits der Folge gehen vom Branch (`OperationInfo.SequenceStart`, Review 0.5.0, A6, nachgestellt).
+- Mindestens git 2.40 (`merge-tree --merge-base`); `GitClient.VersionAsync` liest die Version, das Board nennt ein älteres beim Laden (Review 0.5.0, D1).
