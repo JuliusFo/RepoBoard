@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Time.Testing;
 using RepoBoard.Core.Board;
+using RepoBoard.Core.Git;
+using RepoBoard.Core.Repos;
 using RepoBoard.Core.Resources;
 
 namespace RepoBoard.Core.Tests.Sync;
@@ -204,5 +206,92 @@ public sealed class UpdateAllTests : IDisposable
         Assert.NotNull(mine.Error);
         Assert.Equal(mine.Error, results[0].Text);
         Assert.Equal((UpdateOutcome.Skipped, SyncText.Update_Missing), (results[1].Outcome, results[1].Text));
+    }
+
+    /// <summary>
+    /// Code review WP-11, K-a: a folder that lost its .git since the last status gets no git call – git would read the
+    /// repository around it (review 0.4.0, A6) – and is skipped as missing, not failed.
+    /// </summary>
+    [Fact]
+    public async Task A_folder_that_lost_its_git_since_the_last_status_gets_no_git_call()
+    {
+        var runner = new WatchingGit();
+        var board = new BoardService(new GitClient(runner), new ConfigStore(Path.Combine(_git.Root, "watch.json"), _time), _time);
+        await board.AddAsync([_git.Mine], Ct);
+        Directory.Move(Path.Combine(_git.Mine, ".git"), Path.Combine(_git.Root, "git-moved"));
+        runner.Calls.Clear();
+
+        var result = Assert.Single(await board.UpdateManyAsync(board.Repos, Ct));
+
+        Assert.Equal((UpdateOutcome.Skipped, SyncText.Update_Missing), (result.Outcome, result.Text));
+        Assert.Empty(runner.Calls);
+    }
+
+    /// <summary>
+    /// Code review WP-11, K-b: a repository still waiting for its network slot when the exit begins does not fetch – a fetch
+    /// may ask for credentials, and the exit waits for it.
+    /// </summary>
+    [Fact]
+    public async Task A_repository_waiting_for_the_network_when_the_exit_begins_does_not_fetch()
+    {
+        var runner = new WatchingGit();
+        var board = new BoardService(new GitClient(runner), new ConfigStore(Path.Combine(_git.Root, "watch.json"), _time), _time);
+        await board.AddAsync([_git.Mine], Ct);
+        var repo = Assert.Single(board.Repos);
+        TheyPush();
+        await repo.FamilyNetwork.WaitAsync(Ct); // the network of its family is taken: it waits in the gate
+
+        var update = board.UpdateManyAsync(board.Repos, Ct);
+        await Wait.UntilAsync(() => repo.Busy is not null, "the update waiting for the network");
+
+        board.BeginClosing();
+        repo.FamilyNetwork.Release();
+        var result = Assert.Single(await update);
+
+        Assert.Equal((UpdateOutcome.Skipped, SyncText.Update_Closing), (result.Outcome, result.Text));
+        Assert.DoesNotContain("fetch", runner.Commands);
+        Assert.False(File.Exists(Path.Combine(_git.Mine, "b.txt")));
+    }
+
+    /// <summary>Code review WP-11, K-b: an exit that begins during the fetch leaves the fast-forward out.</summary>
+    [Fact]
+    public async Task An_exit_during_the_fetch_leaves_the_fast_forward_out()
+    {
+        var runner = new WatchingGit();
+        var board = new BoardService(new GitClient(runner), new ConfigStore(Path.Combine(_git.Root, "watch.json"), _time), _time);
+        await board.AddAsync([_git.Mine], Ct);
+        TheyPush();
+        runner.OnFetch = board.BeginClosing;
+
+        var result = Assert.Single(await board.UpdateManyAsync(board.Repos, Ct));
+
+        Assert.Equal((UpdateOutcome.Skipped, SyncText.Update_Closing), (result.Outcome, result.Text));
+        Assert.Contains("fetch", runner.Commands);
+        Assert.DoesNotContain("merge", runner.Commands);
+        Assert.False(File.Exists(Path.Combine(_git.Mine, "b.txt")));
+    }
+
+    /// <summary>Runs git and records each call's folder and command; <see cref="OnFetch"/> runs as a fetch starts.</summary>
+    private sealed class WatchingGit : GitRunner
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<(string Folder, string Command)> Calls { get; } = new();
+
+        public IEnumerable<string> Commands => Calls.Select(c => c.Command);
+
+        public Action? OnFetch { get; set; }
+
+        public override Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> args, GitCallMode mode, TimeSpan timeout,
+            string? input, CancellationToken cancellationToken)
+        {
+            // The command is the first argument that is no option and no value of "-c".
+            var command = args.Where((a, i) => !a.StartsWith('-') && (i == 0 || args[i - 1] != "-c")).FirstOrDefault() ?? "";
+            Calls.Enqueue((workingDirectory, command));
+            if (command == "fetch")
+            {
+                OnFetch?.Invoke();
+            }
+
+            return base.RunAsync(workingDirectory, args, mode, timeout, input, cancellationToken);
+        }
     }
 }

@@ -235,9 +235,12 @@ public sealed partial class BoardService
         {
             // Decided before a network slot is taken (code review WP-11, K3): RepoBoard ending starts nothing more – the exit
             // waits only for what runs (review 0.5.0, A5; code review WP-11, M2) –, and without a branch or upstream there is
-            // nothing to fetch for.
-            var (first, _) = _closing ? (null, null!) : await git.StatusAsync(repo.Path, ct);
+            // nothing to fetch for. A folder that lost its .git since the last status gets no git call: git would read the
+            // repository around it (review 0.4.0, A6; code review WP-11, K-a).
+            var missing = !_closing && !IsRepository(repo.Path);
+            var (first, _) = _closing || missing ? (null, null!) : await git.StatusAsync(repo.Path, ct);
             var early = _closing ? SyncText.Update_Closing
+                : missing ? SyncText.Update_Missing
                 : first is { IsDetached: true } ? SyncText.Blocker_Detached
                 : first is { HasUpstream: false } ? SyncText.Blocker_NoUpstream
                 : null;
@@ -249,6 +252,14 @@ public sealed partial class BoardService
 
             succeeded = await RunLockedAsync(repo, SyncText.Op_Update, network: true, async c =>
             {
+                // The wait for a network slot can outlast the start of the exit: no fetch then – it may ask for credentials,
+                // and the exit waits for it (code review WP-11, K-b).
+                if (_closing)
+                {
+                    outcome = new(repo, UpdateOutcome.Skipped, SyncText.Update_Closing);
+                    return Ok;
+                }
+
                 if (await git.UpstreamRemoteAsync(repo.Path, c) is not { } remote)
                 {
                     outcome = new(repo, UpdateOutcome.Skipped, SyncText.Blocker_NoUpstream);
