@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-30
+
 ### Security
 
 - “Scan folder” no longer calls a repository harmless that git reads differently: a configuration with a lone carriage return, a line ending in a backslash, an open quote or a NUL character hid a `core.fsmonitor` from it. It also names `core.protectNTFS` switched off (a pull could then write a hook into `.git/hooks` and run it – RepoBoard now keeps that protection on for every git call), files git reads on each status from another computer’s share (worktree entries, alternates, ignore and attributes files, certificates), shares written as device paths or `file:////host`, and a `.git` that points to another repository’s git folder.

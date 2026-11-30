@@ -1,6 +1,6 @@
 # R2 Gesamt-Review 0.5.0 umgesetzt
 
-Branch `wp/r2-review-0.5`, 2026-11-30, noch ohne Release.
+Branch `wp/r2-review-0.5`, 2026-11-30, Release 1.0.0.
 
 ## Anlass
 - Vor einem Release 1.0 ein Gesamt-Review nach `/complete-code-review`: acht Agenten nach Themen auf `2ed398e` (= v0.5.0), Schwerpunkt auf dem seit 0.4.0 Neuen (R1, WP-07, WP-06, WP-08). Befunde, Vorschläge und Fragen in [`docs/review-0.5.0.md`](../review-0.5.0.md).
