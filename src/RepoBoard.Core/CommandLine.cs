@@ -29,6 +29,13 @@ public static class CommandLine
     /// </summary>
     public const string UpdateSource = "--update-source=";
 
+    /// <summary>
+    /// WPF renders in software in a remote session (RDP), its own default there, instead of on the GPU as RepoBoard lets it
+    /// otherwise (ADR 0019, from FerretSharp ADR 0043). A way back should the remote machine's GPU show the window wrongly.
+    /// A switch without a value.
+    /// </summary>
+    public const string RdpSoftware = "--rdp-software";
+
     /// <summary>Options whose value is a path: made full by <see cref="Restart"/>.</summary>
     private static readonly string[] PathOptions = [DataDir, UpdateSource];
 
@@ -49,6 +56,9 @@ public static class CommandLine
         && argument.Length > prefix.Length
             ? prefix + Path.GetFullPath(argument[prefix.Length..])
             : argument;
+
+    /// <summary>Whether WPF may render on the GPU in a remote session (unless <see cref="RdpSoftware"/>, ADR 0019).</summary>
+    public static bool GpuInRemoteSession(IEnumerable<string> args) => !Has(args, RdpSoftware);
 
     /// <summary>Whether the switch <paramref name="option"/> (no value) is given.</summary>
     public static bool Has(IEnumerable<string> args, string option) =>

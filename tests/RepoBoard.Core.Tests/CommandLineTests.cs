@@ -21,6 +21,17 @@ public sealed class CommandLineTests
     public void A_switch_is_there_or_not(string[] args, bool expected) =>
         Assert.Equal(expected, CommandLine.Has(args, CommandLine.Minimized));
 
+    /// <summary>ADR 0019: the GPU over RDP unless switched off; a restart into an update keeps the switch.</summary>
+    [Theory]
+    [InlineData(new string[0], true)]
+    [InlineData(new[] { "--RDP-SOFTWARE" }, false)]
+    [InlineData(new[] { "--rdp-software=no" }, true)] // a switch, not an option with a value
+    public void The_GPU_renders_in_a_remote_session_unless_switched_off(string[] args, bool expected)
+    {
+        Assert.Equal(expected, CommandLine.GpuInRemoteSession(args));
+        Assert.Equal(expected, CommandLine.GpuInRemoteSession(CommandLine.Restart(args)));
+    }
+
     [Fact]
     public void An_option_takes_its_first_value() =>
         Assert.Equal(@"C:\a", CommandLine.ValueOf([@"--data-dir=C:\a", @"--data-dir=C:\b"], CommandLine.DataDir));

@@ -6,52 +6,103 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
 using Microsoft.Web.WebView2.Wpf;
+using Microsoft.Win32;
 using Windows.Foundation;
 using Windows.Graphics.Capture;
 
 namespace RepoBoard.App.Services;
 
 /// <summary>
-/// Shows each frame of the WebView once it is really there (ADR 0009, the frame part of FerretSharp's <c>WebViewCapture</c>,
-/// ADR 0038/0039 there). BlazorWebView shows the page through the <see cref="WebView2CompositionControl"/>, which captures
-/// the browser's output (<c>GraphicsCaptureSession</c>, a frame pool of one buffer) and copies each frame into a
-/// <see cref="D3DImage"/>. The capture delivers a frame only when the page changes, so a frame WPF does not show stays
-/// unseen until the next change – a hover effect or the result of a click showed late (2026-11-21). Two ways to lose one:
+/// Keeps the picture of the WebView current (ADR 0009, from FerretSharp's <c>WebViewCapture</c>, ADR 0038/0039 there).
+/// BlazorWebView shows the page through the <see cref="WebView2CompositionControl"/>, which captures the browser's output
+/// (<c>GraphicsCaptureSession</c>, a frame pool of one buffer) and copies each frame into a <see cref="D3DImage"/>. The
+/// capture delivers a frame only when the page changes, so a frame WPF does not show stays unseen until the next change.
+/// The control's members are private, reached by reflection and checked once the WebView exists – should a WebView2 update
+/// rename them, the log says so and the control works as it does on its own (<see cref="MissingMembers"/>, tested).
 /// <list type="bullet">
-/// <item>The copy runs on the GPU and WPF presents the shared texture from its own device without waiting for it: a copy not
-/// yet done shows the previous picture. Here the UI thread waits for it after each copy (<see cref="CopyFence"/>).</item>
-/// <item>The control copies a frame only if it can lock the image at once (<c>TryLock</c> without waiting) and drops it
-/// otherwise – while WPF's render thread still presents the previous one. Here the frame waits in the pool until the image
-/// is free and is copied then.</item>
+/// <item>Copy not done (RepoBoard 2026-11-21, FerretSharp ADR 0039): the copy runs on the GPU and WPF presents the shared
+/// texture from its own device without waiting for it – a hover effect or the result of a click showed late. Here the UI
+/// thread waits for it after each copy (<see cref="CopyFence"/>).</item>
+/// <item>Last frame lost (FerretSharp 2026-10-29/30): the control copies a frame only if it can lock the image at once
+/// (<c>TryLock</c> without waiting) and drops it otherwise – while WPF's render thread still presents the previous one.
+/// Here the frame waits in the pool until the image is free and is copied then.</item>
+/// <item>Frozen after sleep (FerretSharp 2026-10-30): the Direct3D devices and the back buffer are set up once, after sleep
+/// the window kept the last frame for good while the page went on running. Since WebView2 1.0.4258 the control rebuilds
+/// devices and capture after a change of the display settings; waking up does not always change them, and a front buffer
+/// that comes back does not set the back buffer again. The same recovery is started here: after waking, when the front
+/// buffer is back, and when the window returns from minimized (the user's way out should the picture stand, or stand in
+/// the old size, ADR 0019); a cause while hidden in the notification area not until it is shown again
+/// (<see cref="CaptureRestartPlan"/>).</item>
+/// <item>Error dialog and frozen picture after a session switch (FerretSharp 2026-11-03, back at the laptop from RDP): until
+/// Windows has the console's display ready, creating the Direct3D 9 device fails with <c>E_NOTIMPL</c>. The control tries
+/// again only after a <c>COMException</c>. Here every rebuild – also the one after a display change, the control's handler
+/// replaced – is tried again until it works (<see cref="RebuildLimit"/>), and the capture restarts after a session
+/// switch.</item>
+/// <item>Empty picture over RDP (FerretSharp 2026-11-06, GPU in the remote session): while the RDP window was in the
+/// background, WPF had no front buffer. A restart then dropped the back buffer, the control set none again without a front
+/// buffer – and only a set back buffer reports the front buffer's return. Here the frames are shown in software without
+/// one, as at tier 0, so the next frame sets a back buffer again.</item>
 /// </list>
-/// Both need the control's frame handler replaced by this one. Its members are private, reached by reflection and checked
-/// once the WebView exists – should a WebView2 update rename them, the log says so and the control works as it does on
-/// its own. Not ported: the restart of the capture after sleep, a session switch or a lost front buffer (backlog).
 /// </summary>
-public sealed class WebViewCapture(ILogger<WebViewCapture> logger)
+public sealed class WebViewCapture(ILogger<WebViewCapture> logger) : IDisposable
 {
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+    private static readonly Type[] HandlerParameters = [typeof(object), typeof(EventArgs)];
 
     /// <summary>The control's <c>GraphicsItemD3DImage</c>; created when the control is loaded.</summary>
     private static readonly FieldInfo? ImageField = typeof(WebView2CompositionControl).GetField("_d3dImage", Private);
+
+    /// <summary>
+    /// Its handlers of the display change: the first marks the change and drops the back buffer, the second rebuilds and
+    /// tries again only after a <c>COMException</c> – any other exception reached the "unexpected error" dialog and left the
+    /// change marked, every frame dropped. The second is replaced here (<see cref="OnDisplaySettingsChanged"/>).
+    /// </summary>
+    private static readonly MethodInfo? DisplayChanging = ImageField?.FieldType.GetMethod("OnDisplaySettingsChanging", Private, HandlerParameters);
+    private static readonly MethodInfo? DisplayChanged = ImageField?.FieldType.GetMethod("OnDisplaySettingsChanged", Private, HandlerParameters);
+    private static readonly MethodInfo? Rebuild = ImageField?.FieldType.GetMethod("RecoverAfterDisplayChange", Private, Type.EmptyTypes);
+    private static readonly FieldInfo? ChangePending = ImageField?.FieldType.GetField("_displayChangePending", Private);
+
+    private static bool CanRestart => DisplayChanging is not null && DisplayChanged is not null && Rebuild is not null && ChangePending is not null;
 
     /// <summary>Its frame pool (new with every rebuild), its handler of a frame and the copy of the next frame into the image.</summary>
     private static readonly FieldInfo? PoolField = ImageField?.FieldType.GetField("_framePool", Private);
     private static readonly MethodInfo? FrameArrived = ImageField?.FieldType.GetMethod("OnFrameArrived", Private, [typeof(Direct3D11CaptureFramePool), typeof(object)]);
     private static readonly MethodInfo? RequestRender = ImageField?.FieldType.GetMethod("RequestRender", BindingFlags.Instance | BindingFlags.Public, Type.EmptyTypes);
 
-    /// <summary>Its Direct3D 11 device and context (new with every rebuild), which do the copy.</summary>
+    /// <summary>
+    /// Whether it copies a frame without WPF's front buffer: the control sets it only at render tier 0. Without, a back
+    /// buffer once cleared (a restart, a display change) is never set again while the front buffer is gone – and only a set
+    /// back buffer reports its return (without one there is no <c>InteropDeviceBitmap</c>, so no callback), so the picture
+    /// stayed empty for good (RDP, 2026-11-06).
+    /// </summary>
+    private static readonly FieldInfo? SoftwareField = ImageField?.FieldType.GetField("_useSoftwareRendering", Private);
+
+    /// <summary>Its Direct3D 11 device and context (new with every rebuild), which do the copy (ADR 0009).</summary>
     private static readonly FieldInfo? DeviceField = ImageField?.FieldType.GetField("_d3d11Device", Private);
     private static readonly FieldInfo? ContextField = ImageField?.FieldType.GetField("_d3d11DeviceContext", Private);
+
+    private static readonly TimeSpan AfterWaking = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// Dropping the back buffer locks the image without a limit (<c>D3DImage.Lock</c>): only WPF's render thread frees it,
+    /// by presenting the last copy. Should it have failed (waking at a dock), that would hang the UI thread for good – so a
+    /// restart waits, without blocking, at most this long for the lock to be free, and is left out otherwise.
+    /// </summary>
+    private static readonly TimeSpan RestartWait = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan RestartStep = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>
+    /// A rebuild that fails is tried again this often, for at most this long (after a session switch the console's display
+    /// was not ready 2 s after the first attempt, 2026-11-03); then left unmarked for the next restart.
+    /// </summary>
+    private static readonly TimeSpan RebuildStep = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan RebuildLimit = TimeSpan.FromSeconds(30);
 
     /// <summary>How often a frame that waits checks the image again, and for how long at most (then copied or dropped as before).</summary>
     private static readonly TimeSpan HoldStep = TimeSpan.FromMilliseconds(4);
     private static readonly TimeSpan HoldLimit = TimeSpan.FromSeconds(1);
 
-    /// <summary>
-    /// The control rebuilds devices, capture and pool after a change of the display settings (WebView2 1.0.4258), at a time
-    /// of its choosing: a new pool is looked for this often.
-    /// </summary>
+    /// <summary>A rebuild creates a new pool, at a time of the control's choosing (retries): looked for this often.</summary>
     private static readonly TimeSpan PoolCheck = TimeSpan.FromSeconds(2);
 
     /// <summary>
@@ -61,7 +112,7 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger)
     private static readonly TimeSpan CopyLimit = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan CopyNoted = TimeSpan.FromMilliseconds(2);
 
-    /// <summary>Held frames, long copies and arrived frames are noted in the log at most this often.</summary>
+    /// <summary>Held frames and long copies are noted in the log at most this often.</summary>
     private static readonly TimeSpan NoteEvery = TimeSpan.FromMinutes(1);
 
     /// <summary>The private members not found in this WebView2 version (tested against the pinned one).</summary>
@@ -70,15 +121,37 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger)
         .. new (string Name, MemberInfo? Member)[]
         {
             ("WebView2CompositionControl._d3dImage", ImageField),
+            ("GraphicsItemD3DImage.OnDisplaySettingsChanging", DisplayChanging),
+            ("GraphicsItemD3DImage.OnDisplaySettingsChanged", DisplayChanged),
+            ("GraphicsItemD3DImage.RecoverAfterDisplayChange", Rebuild),
+            ("GraphicsItemD3DImage._displayChangePending", ChangePending),
             ("GraphicsItemD3DImage._framePool", PoolField),
             ("GraphicsItemD3DImage.OnFrameArrived", FrameArrived),
             ("GraphicsItemD3DImage.RequestRender", RequestRender),
+            ("GraphicsItemD3DImage._useSoftwareRendering", SoftwareField),
             ("GraphicsItemD3DImage._d3d11Device", DeviceField),
             ("GraphicsItemD3DImage._d3d11DeviceContext", ContextField),
         }.Where(m => m.Member is null).Select(m => m.Name),
     ];
 
     private WebView2CompositionControl? _control;
+    private D3DImage? _watched;
+
+    private DispatcherTimer? _restart;
+    private string _restartReason = "";
+    private long _restartSince;
+    private DispatcherTimer? _restartSoon;
+    private string _restartSoonReason = "";
+
+    /// <summary>Restart now or at the next show (ADR 0019): a restart shows the window black until the first new frame.</summary>
+    private readonly CaptureRestartPlan _plan = new();
+
+    private DispatcherTimer? _rebuild;
+    private object? _rebuildImage;
+    private long _rebuildSince;
+    private int _rebuildAttempts;
+    private bool _displayChangeTaken;
+    private bool _tierTaken;
 
     private Direct3D11CaptureFramePool? _pool;
     private DispatcherTimer? _hold;
@@ -98,10 +171,30 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger)
     private TimeSpan _longestCopy;
     private long _lastCopyNote;
 
-    /// <summary>Takes the control's frames over once the WebView has started (on the UI thread).</summary>
+    /// <summary>Takes the control once the WebView has started (on the UI thread).</summary>
     public void Attach(WebView2CompositionControl control)
     {
         _control = control;
+        if (ImageField is null || !CanRestart)
+        {
+            logger.LogWarning("The WebView's capture cannot be restarted with this WebView2 version (members not found)");
+        }
+        else
+        {
+            _restart = new DispatcherTimer(DispatcherPriority.Render, control.Dispatcher) { Interval = RestartStep };
+            _restart.Tick += (_, _) => RestartWhenFree();
+            _restartSoon = new DispatcherTimer(DispatcherPriority.Normal, control.Dispatcher) { Interval = AfterWaking };
+            _restartSoon.Tick += (_, _) =>
+            {
+                _restartSoon.Stop();
+                RestartOrWhenShown(_restartSoonReason);
+            };
+            _rebuild = new DispatcherTimer(DispatcherPriority.Normal, control.Dispatcher) { Interval = RebuildStep };
+            _rebuild.Tick += (_, _) => RebuildNow();
+        }
+
+        WatchImage();
+
         if (PoolField is null || FrameArrived is null || RequestRender is null)
         {
             logger.LogWarning("The WebView's frames cannot be held with this WebView2 version (members not found)");
@@ -123,9 +216,322 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger)
     }
 
     /// <summary>
+    /// The window was shown (from the notification area, on the UI thread): the restart left out while it was hidden, if
+    /// any. Not each time: a restart drops the shown picture, the window stayed black until the first new frame.
+    /// </summary>
+    public void Shown()
+    {
+        if (_plan.Shown() is { } reason)
+        {
+            Restart(reason);
+        }
+    }
+
+    /// <summary>
+    /// A cause that comes by itself (waking up, a session switch, the front buffer back): a restart now, or – hidden in the
+    /// notification area, RepoBoard's usual state unlike FerretSharp's – at the next show (<see cref="CaptureRestartPlan"/>).
+    /// </summary>
+    private void RestartOrWhenShown(string reason)
+    {
+        if (_restart is null)
+        {
+            return; // a restart is not possible with this WebView2 version (warned at the start): nothing to note either
+        }
+
+        if (_plan.Now(reason, _control?.IsVisible == true))
+        {
+            Restart(reason);
+            return;
+        }
+
+        logger.LogInformation("Restarting the WebView's capture ({Reason}) left to the next show: the window is hidden", reason);
+    }
+
+    /// <summary>
+    /// After waking up or a session switch: a few seconds later, when the graphics output is back (from any thread). Several
+    /// in a row (connected, then unlocked) give one restart, with the last reason (<see cref="RestartOrWhenShown"/>).
+    /// </summary>
+    public void RestartSoon(string reason)
+    {
+        if (_control is not { } control)
+        {
+            return;
+        }
+
+        control.Dispatcher.BeginInvoke(() =>
+        {
+            if (_restartSoon is { } timer)
+            {
+                _restartSoonReason = reason;
+                timer.Stop();
+                timer.Start();
+            }
+        });
+    }
+
+    /// <summary>
+    /// Rebuilds devices and capture as after a change of the display settings (on the UI thread) – once the image's lock is
+    /// free (<see cref="RestartWait"/>); a restart asked for while one waits joins it.
+    /// </summary>
+    public void Restart(string reason)
+    {
+        if (_restart is not { } timer)
+        {
+            return;
+        }
+
+        _restartReason = reason;
+        _plan.Restarting(); // this one covers what was left out while hidden (back from minimized and hidden at once)
+        if (timer.IsEnabled)
+        {
+            return;
+        }
+
+        _restartSince = Stopwatch.GetTimestamp();
+        RestartWhenFree();
+    }
+
+    private void RestartWhenFree()
+    {
+        if (WaitsForFrontBuffer())
+        {
+            _restart!.Stop();
+            logger.LogInformation("Restarting the WebView's capture ({Reason}) postponed: no front buffer, the restart follows once it is back (hidden: at the next show)",
+                _restartReason);
+            return;
+        }
+
+        if (CanWrite())
+        {
+            _restart!.Stop();
+            RestartNow(_restartReason);
+            return;
+        }
+
+        if (Stopwatch.GetElapsedTime(_restartSince) < RestartWait)
+        {
+            _restart!.Start();
+            return;
+        }
+
+        _restart!.Stop();
+        logger.LogWarning("Restarting the WebView's capture ({Reason}) left out: the image stayed locked for {Seconds} s, WPF's render thread does not present",
+            _restartReason, RestartWait.TotalSeconds);
+    }
+
+    /// <summary>The lock is free and nothing on this thread takes it before the back buffer is dropped: no wait in there.</summary>
+    private void RestartNow(string reason)
+    {
+        if (_control is not { } control || ImageField?.GetValue(control) is not { } image)
+        {
+            return;
+        }
+
+        WatchImage();
+        logger.LogInformation("Restarting the WebView's capture ({Reason})", reason);
+        try
+        {
+            DisplayChanging!.Invoke(image, [null, EventArgs.Empty]);
+        }
+        catch (TargetInvocationException ex)
+        {
+            logger.LogWarning(ex.InnerException, "Restarting the WebView's capture failed");
+            return;
+        }
+
+        // Like the control after a display change: rebuilt in a later dispatcher operation, at Normal as the control does
+        // (before the next render pass – nothing here relies on the dropped back buffer being committed first).
+        control.Dispatcher.BeginInvoke(DispatcherPriority.Normal, () => StartRebuild(image));
+    }
+
+    /// <summary>
+    /// The control's handler of a display change, replaced (<see cref="DisplayChanged"/>): rebuilt in a later dispatcher
+    /// operation at Render as the control does, once the change is marked – with retries after any exception.
+    /// </summary>
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e) =>
+        _control?.Dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
+        {
+            if (_control is not null && ImageField?.GetValue(_control) is { } image && ChangePending!.GetValue(image) is true)
+            {
+                StartRebuild(image);
+            }
+        });
+
+    /// <summary>A rebuild from now on, also when one tries again: the newer cause counts.</summary>
+    private void StartRebuild(object image)
+    {
+        _rebuild!.Stop();
+        _rebuildImage = image;
+        _rebuildSince = Stopwatch.GetTimestamp();
+        _rebuildAttempts = 0;
+        RebuildNow();
+    }
+
+    private void RebuildNow()
+    {
+        if (_rebuildImage is not { } image || ChangePending!.GetValue(image) is not true)
+        {
+            _rebuild!.Stop();
+            return; // rebuilt meanwhile or the control is gone
+        }
+
+        _rebuildAttempts++;
+        try
+        {
+            Rebuild!.Invoke(image, null);
+        }
+        catch (TargetInvocationException ex)
+        {
+            // Marked meanwhile, the control drops every frame instead of copying into devices it no longer has.
+            if (Stopwatch.GetElapsedTime(_rebuildSince) < RebuildLimit)
+            {
+                if (_rebuildAttempts == 1)
+                {
+                    logger.LogInformation("Rebuilding the WebView's capture failed, trying again for up to {Seconds} s: {Message}",
+                        RebuildLimit.TotalSeconds, ex.InnerException?.Message);
+                }
+
+                _rebuild!.Start();
+                return;
+            }
+
+            _rebuild!.Stop();
+            Unmark(image, ex);
+            return;
+        }
+
+        _rebuild!.Stop();
+        if (_rebuildAttempts > 1)
+        {
+            logger.LogInformation("WebView's capture rebuilt at attempt {Attempt}", _rebuildAttempts);
+        }
+
+        TakeOverPool(); // the rebuild made a new pool, with the control's handler on it
+    }
+
+    /// <summary>Left marked, the control would drop every frame; unmarked, the next restart (restore from minimized) tries again.</summary>
+    private void Unmark(object image, TargetInvocationException ex)
+    {
+        ChangePending!.SetValue(image, false);
+        logger.LogWarning(ex.InnerException, "Rebuilding the WebView's capture failed after {Attempts} attempts", _rebuildAttempts);
+    }
+
+    /// <summary>
+    /// The image exists only after the control has loaded: watched from the first chance on, once – its front buffer and the
+    /// render tier (also when a restart is not possible, <see cref="SoftwareField"/> does not need one), and, when it is,
+    /// its handler of a display change replaced (the delegate compares equal to the one the control added, as for the frames).
+    /// </summary>
+    private void WatchImage()
+    {
+        if (_watched is not null || _control is null || ImageField?.GetValue(_control) is not D3DImage image)
+        {
+            return;
+        }
+
+        _watched = image;
+        image.IsFrontBufferAvailableChanged += (_, e) =>
+        {
+            // After the control's handler (added in its constructor), which copies the next frame only by the old rule.
+            ShowWithoutFrontBuffer(image);
+            if (e.NewValue is true)
+            {
+                RestartOrWhenShown("front buffer available again");
+            }
+            else
+            {
+                logger.LogInformation("The WebView's front buffer is gone (render tier {Tier}): {Frames}", Tier,
+                    SoftwareField is null ? "no new frames until it is back" : "frames shown in software until it is back");
+            }
+        };
+
+        if (SoftwareField is null)
+        {
+            logger.LogWarning("The WebView's frames cannot be shown without a front buffer with this WebView2 version (member not found)");
+        }
+        else
+        {
+            System.Windows.Media.RenderCapability.TierChanged += OnTierChanged;
+            _tierTaken = true;
+            logger.LogInformation("WebView's front buffer at the start: {FrontBuffer}, render tier {Tier}",
+                image.IsFrontBufferAvailable ? "available" : "gone", Tier);
+            ShowWithoutFrontBuffer(image);
+        }
+
+        if (!CanRestart)
+        {
+            return; // the control keeps its own handler of a display change
+        }
+
+        SystemEvents.DisplaySettingsChanged -= (EventHandler)Delegate.CreateDelegate(typeof(EventHandler), image, DisplayChanged!);
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        _displayChangeTaken = true;
+        logger.LogDebug("Display changes of the WebView's capture taken over");
+    }
+
+    private static int Tier => System.Windows.Media.RenderCapability.Tier >> 16;
+
+    /// <summary>
+    /// The control copies a frame only with WPF's front buffer or at render tier 0 (<see cref="SoftwareField"/>). Without the
+    /// front buffer it now copies too: WPF shows the back buffer in software then (the control sets it with
+    /// <c>enableSoftwareFallback</c>), as it does at tier 0 all the time. Back, the control's rule applies again.
+    /// </summary>
+    private void ShowWithoutFrontBuffer(D3DImage image)
+    {
+        if (SoftwareField is null)
+        {
+            return;
+        }
+
+        var software = Tier == 0 || !image.IsFrontBufferAvailable;
+        if (SoftwareField.GetValue(image) is not bool before || before != software)
+        {
+            logger.LogInformation("WebView frames copied without a front buffer: {State} (front buffer {FrontBuffer}, render tier {Tier})",
+                software ? "on" : "off", image.IsFrontBufferAvailable ? "available" : "gone", Tier);
+        }
+
+        SoftwareField.SetValue(image, software);
+    }
+
+    /// <summary>After the control's handler, which sets the flag by the tier alone.</summary>
+    private void OnTierChanged(object? sender, EventArgs e)
+    {
+        logger.LogInformation("Render tier changed to {Tier}", Tier);
+        if (_watched is { } image)
+        {
+            ShowWithoutFrontBuffer(image);
+        }
+    }
+
+    /// <summary>
+    /// A restart drops the back buffer. With <see cref="SoftwareField"/> the next frame sets a new one, also without the
+    /// front buffer – a restart runs as always (minimizing stays the way out). Only should the member be missing, the
+    /// control sets none again and nothing reports the front buffer's return: then the restart waits for it (its return
+    /// restarts anyway). At tier 0 WPF never has one and the control copies regardless.
+    /// </summary>
+    private bool WaitsForFrontBuffer() => SoftwareField is null && _watched is { IsFrontBufferAvailable: false } && Tier != 0;
+
+    /// <summary>
+    /// <see cref="SystemEvents"/> are static and would keep the control alive. <c>RenderCapability.TierChanged</c> belongs to
+    /// the dispatcher of the thread it is called on: removed only on the UI thread – at the end of the app this runs on a pool
+    /// thread (<c>App.OnExit</c>), where it would set up a dispatcher and media context of its own and remove nothing; the
+    /// UI thread's goes with the process.
+    /// </summary>
+    public void Dispose()
+    {
+        if (_displayChangeTaken)
+        {
+            SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        }
+
+        if (_tierTaken && _control?.Dispatcher.CheckAccess() == true)
+        {
+            System.Windows.Media.RenderCapability.TierChanged -= OnTierChanged;
+        }
+    }
+
+    /// <summary>
     /// Takes the frames of the control's current pool over: its own handler off (the delegate compares equal to the one it
-    /// added, the control removes it the same way), this one on. The image and pool exist only after the control has
-    /// loaded; a pool replaced by a rebuild is taken over at the next check.
+    /// added, the control removes it the same way), this one on. A pool replaced by a rebuild is taken over at the next check.
     /// </summary>
     private void TakeOverPool()
     {
@@ -156,7 +562,7 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger)
         if (!ReferenceEquals(pool, _pool) || _hold is not { } hold || hold.IsEnabled)
         {
             // An old pool; or a frame already waits. The pool has one buffer, so nothing new comes while it is held: what
-            // changed meanwhile came as the next frame once the buffer was free (FerretSharp, observed under load).
+            // changed meanwhile came as the next frame once the buffer was free (observed under load, not documented).
             return;
         }
 
@@ -213,7 +619,7 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger)
         }
         catch (TargetInvocationException ex)
         {
-            logger.LogDebug("Copying a WebView frame failed: {Message}", ex.InnerException?.Message); // device lost: the control rebuilds
+            logger.LogDebug("Copying a WebView frame failed: {Message}", ex.InnerException?.Message); // device lost: the rebuild follows
             return;
         }
 
@@ -222,8 +628,8 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger)
 
     /// <summary>
     /// The copy runs on the GPU and WPF presents the texture from its own device, without waiting for it: waited for here,
-    /// before this thread commits the frame to WPF's render thread. Also when nothing was copied – then the queue is empty
-    /// and the wait ends at once.
+    /// before this thread commits the frame to WPF's render thread (ADR 0009). Also when nothing was copied – then the
+    /// queue is empty and the wait ends at once.
     /// </summary>
     private void WaitForCopy(object image)
     {
@@ -309,7 +715,7 @@ public sealed class WebViewCapture(ILogger<WebViewCapture> logger)
 
     /// <summary>
     /// A held frame is normal under load; the log gets how often and how long, at most once a minute – and how many were
-    /// still dropped after the limit (those are lost as before).
+    /// still dropped after the limit (those are lost as before the fix).
     /// </summary>
     private void NoteHeld(TimeSpan waited, bool dropped)
     {

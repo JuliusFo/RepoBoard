@@ -108,7 +108,8 @@ dotnet test --project tests/RepoBoard.Core.Tests
 ```
 
 Options: `--data-dir=<folder>` (own repository list and logs), `--lang=en|de`, `--theme=dark|light`, `--minimized` (start
-in the notification area), `--exit` (end the RepoBoard running on that data folder).
+in the notification area), `--exit` (end the RepoBoard running on that data folder), `--rdp-software` (render in software over Remote Desktop, as
+Windows does by default; RepoBoard uses the GPU there).
 The repository list is kept in `%APPDATA%\RepoBoard\config.json`, logs in `%APPDATA%\RepoBoard\logs`.
 
 ## Docs
