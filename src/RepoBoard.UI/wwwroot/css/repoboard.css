@@ -32,7 +32,7 @@
   --danger-mark: color-mix(in srgb, var(--danger) 30%, transparent);
   --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
   --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --cols: 26px minmax(180px, 1.5fr) minmax(150px, 1.2fr) 110px minmax(120px, .9fr) 90px 72px 72px 300px;
+  --cols: 26px minmax(180px, 1.5fr) minmax(150px, 1.2fr) 110px minmax(120px, .9fr) 90px 72px 72px 330px;
   color-scheme: light;
 }
 
@@ -157,7 +157,7 @@ code { font-family: var(--mono); font-size: 12px; }
 
 /* ---------- table ---------- */
 .board { flex: 1; overflow: auto; padding: 14px; }
-.table { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; min-width: 1240px; }
+.table { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; min-width: 1270px; }
 
 .row {
   display: grid; grid-template-columns: var(--cols); align-items: center; gap: 10px;

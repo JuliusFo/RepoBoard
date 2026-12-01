@@ -49,7 +49,7 @@
     {
         if (firstRender)
         {
-            await FocusAsync();
+            await (InitialFocus?.Invoke() ?? FocusAsync());
         }
     }
 
