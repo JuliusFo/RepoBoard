@@ -54,7 +54,7 @@ Testinstanz per `Start-TestInstance.ps1` mit `--data-dir` im Scratch-Ordner, sec
 - **Tab-Fokus:** echte Tab-Taste wandert in der Seite von Feld zu Feld.
 
 ## Nicht geprüft
-- Ruhezustand, Sperren/Entsperren, RDP trennen und verbinden (Rechner des Nutzers; RDP mit der Spike-Version hat der Nutzer geprüft).
+- Ruhezustand, Sperren/Entsperren (Rechner des Nutzers). RDP hat der Nutzer mit der Spike-Version 1.1.1-spike.1 geprüft (dort noch ohne GPU-Schalter): „Das funktioniert gut!“, später „RDP hatte Ich ja schon getestet und hatte funktioniert.“ (2026-12-01).
 - DPI- und Monitorwechsel (drei Monitore, aber das Verschieben auf einen anderen Monitor hätte den Arbeitsplatz des Nutzers gestört).
 - Tippen von Text mit echter Tastatur (`Invoke-RealClick.ps1` kennt nur Escape, Enter, Tab, Pfeil runter) und Alt+Tab.
 - Neustart nach einem Update (Velopack-Testpaket): Der Weg ändert sich durch das Paket nicht; vor dem nächsten Release mitprüfen.

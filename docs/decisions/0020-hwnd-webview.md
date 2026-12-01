@@ -49,7 +49,8 @@ Einzelheiten im Protokoll.
 - Maximieren, Wiederherstellen, Minimieren: Viewport der Seite gleich der Client-Größe nach jedem Wechsel.
 - Start dunkel ohne weißes, hell ohne schwarzes Bild.
 - **Leeres erstes Bild beim Zeigen aus dem Infobereich:** WebView2 setzt die Seite beim Verstecken des Elternfensters selbst auf `hidden` (auch mit abgeschalteter Verdeckungsberechnung), beim Zeigen braucht Chromium ein neues Bild. Auf dem Bildschirm gemessen: in 7 von 11 Läufen **ein** Bild in der Hintergrundfarbe des Themes (etwa 6–14 ms), Inhalt 32–46 ms nach dem Sichtbarwerden. `PrintWindow` zeigt dasselbe als 64–87 ms – daher die Zahl aus dem Spike. Nicht behoben (Ausweg nur über ein anderes Verstecken des Fensters); **bekannte Grenze**, kürzer und unauffälliger als das Schwarz beim Neustart der Aufnahme (60–90 ms, ADR 0019).
-- Nicht geprüft: Ruhezustand, Sperren, RDP, DPI- und Monitorwechsel, Tippen mit echter Tastatur, Alt+Tab, Neustart nach einem Update.
+- RDP: geprüft vom Nutzer mit der Spike-Version (siehe Spike; „RDP hatte Ich ja schon getestet und hatte funktioniert.“, 2026-12-01).
+- Nicht geprüft: Ruhezustand, Sperren, DPI- und Monitorwechsel, Tippen mit echter Tastatur, Alt+Tab, Neustart nach einem Update.
 
 ## Folgen und Risiken
 
