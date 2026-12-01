@@ -7,12 +7,13 @@ Frage des Nutzers nach PR #31 (eigene Hintergrund-Tokens für die Gruppenköpfe)
 ## Entscheidungen des Nutzers (2026-12-01)
 - Feste Palette mit **acht Farben** (Blau, Grün, Orange, Rot, Lila, Türkis, Pink, Grau) plus „Keine“ – keine freie Farbwahl.
 - Anzeige: **Streifen am linken Rand des Gruppenkopfs plus leichte Tönung** des Kopfs; die Repo-Zeilen bleiben ohne Farbe.
+- Auf Claudes Vorschläge („Vorschläge bestätigt, Version 2 und Menü offen lassen“):
+  - **Keine neue Version der Konfiguration** (`BoardConfig.CurrentVersion` bleibt 2): ein älteres RepoBoard ignoriert `color` beim Lesen und verwirft es erst beim Speichern. Mit Version 3 zeigte RepoBoard ≤ 1.2 ein leeres Board und speicherte nichts (`JsonFileState.Newer`) – für eine Farbe zu viel.
+  - Das Menü **bleibt offen**, wenn man eine Farbe wählt: der Kopf dahinter zeigt sie gleich, ein weiterer Klick probiert die nächste. Alle anderen Menüeinträge schließen vorher.
 
 ## Vorschläge (nicht bestätigt)
-- **Keine neue Version der Konfiguration** (`BoardConfig.CurrentVersion` bleibt 2): ein älteres RepoBoard ignoriert `color` beim Lesen und verwirft es erst beim Speichern. Mit Version 3 zeigte RepoBoard ≤ 1.2 ein leeres Board und speicherte nichts (`JsonFileState.Newer`) – für eine Farbe zu viel.
 - Unbekannter Farbname, Zahl außerhalb der Palette, Objekt oder Liste → keine Farbe, die Gruppe bleibt (`LenientEnumConverter`, `ConfigStore.Normalize`).
 - Zusammenlegen beim Umbenennen: die Zielgruppe behält ihre Farbe (wie Platz und Zuklapp-Zustand).
-- Das Menü **bleibt offen**, wenn man eine Farbe wählt: der Kopf dahinter zeigt sie gleich, ein weiterer Klick probiert die nächste. Alle anderen Menüeinträge schließen vorher.
 - Farbwerte: hell an Open-Color angelehnt, Grün/Orange/Blau dunkler gewählt; jede Farbe hat als Streifen mindestens 3:1 gegen den getönten Kopf (gerechnet gegen `--surface-2`, `--hover` und das `--group-head` aus PR #31, hell und dunkel), der Gruppenname auf der Tönung mindestens 11:1.
 - Streifen und Tönung als `background-image` über der Hintergrundfarbe: so bleiben Hover, das offene Menü und die Hintergründe aus PR #31 darunter sichtbar; ein `box-shadow` hätte die Einfügelinie beim Ziehen (`drop-line`) verdrängt. Beim Ablegen eines Repos (`drop-into`) entfällt die Tönung.
 
