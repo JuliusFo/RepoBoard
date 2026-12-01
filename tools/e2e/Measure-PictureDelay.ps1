@@ -1,20 +1,23 @@
 <#
 .SYNOPSIS
     Measures how long a hover or a click takes to show in the window of a test instance - what the user sees, not what
-    the page did (ADR 0009).
+    the page did (ADR 0009, 0020).
 
 .DESCRIPTION
-    BlazorWebView shows the page as a captured picture; a frame WPF does not show stays unseen until the next change of
-    the page. This script moves the mouse alternately onto the first and fifth repository row (hover), or with -Click
+    Written for Microsoft's BlazorWebView, which showed the page as a captured picture: a frame WPF did not show stayed
+    unseen until the next change of the page (ADR 0009). Since ADR 0020 the page draws into its own child window; the
+    script stays to check that hover and clicks show at once (WP-26: hover and click median 18 ms, none lost). It moves the mouse alternately onto the first and fifth repository row (hover), or with -Click
     clicks the first row (opens and closes it), always through Invoke-RealClick.ps1. Meanwhile one thread polls the cursor
     (or the left button) every millisecond and another takes the window picture as fast as it comes (PrintWindow with
     PW_RENDERFULLCONTENT: what DWM has, about every 16.7 ms at 60 Hz) and watches a strip of the row.
 
     Per move or click: the time from entering the row (releasing the button) to the first changed picture; -1 if nothing
     changed until the next move or click - the frame was lost. Before the fix of ADR 0009 (1440x900, 2026-11-21) half of
-    the hovers and a quarter of the clicks gave -1.
+    the hovers and a quarter of the clicks gave -1. Each strip is compared in 16 cells: the mean of a whole strip hardly
+    changed when the first row's details opened over the place of the second (groups, WP-11).
 
-    Needs at least five repositories in the test instance's config.json; leave the mouse alone while it runs. Clicks need
+    Needs at least five repositories in the test instance's config.json, all rows closed (an open row moves the others
+    and half of the hovers read -1); leave the mouse alone while it runs. Clicks need
     unfiltered injected input (Test-InjectedInput.ps1); hover works without.
 
 .EXAMPLE
@@ -58,8 +61,16 @@ public static class PictureProbe {
   static Thread _input, _picture;
   // "t index": the cursor entered row <index> (-1: none), or with clicks the button was released (index 1).
   public static readonly List<string> Events = new List<string>();
-  // t, mean brightness of each strip
+  // t, then the mean brightness of each strip's Cells cells (side by side): a whole strip's mean hardly changed when a
+  // row's details opened over the place of the next row (WP-26).
+  public const int Cells = 16;
   public static readonly List<double[]> Shots = new List<double[]>();
+
+  // Whether strip <index> differs between two shots in any of its cells.
+  public static bool Changed(double[] a, double[] b, int index) {
+    for (int c = 0; c < Cells; c++) if (Math.Abs(a[1 + index * Cells + c] - b[1 + index * Cells + c]) > 3) return true;
+    return false;
+  }
 
   // Client pixels, four numbers (x, y, width, height) per rectangle.
   public static void Start(IntPtr window, int[] strips, int[] rows, bool click) {
@@ -108,15 +119,18 @@ public static class PictureProbe {
         using (var g = Graphics.FromImage(bmp)) { var hdc = g.GetHdc(); PrintWindow(_window, hdc, 2); g.ReleaseHdc(hdc); }
         double t = Clock.Elapsed.TotalMilliseconds;
         var d = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-        var shot = new double[1 + _strips.Length]; shot[0] = t;
+        var shot = new double[1 + _strips.Length * Cells]; shot[0] = t;
         for (int i = 0; i < _strips.Length; i++) {
-          var r = _strips[i]; long sum = 0; int n = 0;
-          for (int y = r.Y + 2; y < r.Bottom - 2; y += 2)
-            for (int x = r.X; x < r.Right; x += 2) {
-              int v = Marshal.ReadInt32(d.Scan0, (y + dy) * d.Stride + (x + dx) * 4);
-              sum += (v & 0xFF) + ((v >> 8) & 0xFF) + ((v >> 16) & 0xFF); n++;
-            }
-          shot[1 + i] = n == 0 ? 0 : (double)sum / n;
+          var r = _strips[i];
+          for (int c = 0; c < Cells; c++) {
+            int left = r.X + r.Width * c / Cells, right = r.X + r.Width * (c + 1) / Cells; long sum = 0; int n = 0;
+            for (int y = r.Y + 2; y < r.Bottom - 2; y += 2)
+              for (int x = left; x < right; x += 2) {
+                int v = Marshal.ReadInt32(d.Scan0, (y + dy) * d.Stride + (x + dx) * 4);
+                sum += (v & 0xFF) + ((v >> 8) & 0xFF) + ((v >> 16) & 0xFF); n++;
+              }
+            shot[1 + i * Cells + c] = n == 0 ? 0 : (double)sum / n;
+          }
         }
         bmp.UnlockBits(d);
         lock (Shots) Shots.Add(shot);
@@ -187,7 +201,7 @@ for ($e = 0; $e -lt $events.Count; $e++) {
     $next = if ($e + 1 -lt $events.Count) { $events[$e + 1].T } else { [double]::MaxValue }
     $before = $shots | Where-Object { $_[0] -lt $ev.T } | Select-Object -Last 1
     if (-not $before) { continue }
-    $changed = $shots | Where-Object { $_[0] -ge $ev.T -and $_[0] -lt $next -and [Math]::Abs($_[1 + $ev.Index] - $before[1 + $ev.Index]) -gt 3 } |
+    $changed = $shots | Where-Object { $_[0] -ge $ev.T -and $_[0] -lt $next -and [PictureProbe]::Changed($_, $before, $ev.Index) } |
         Select-Object -First 1
     $results += if ($changed) { [Math]::Round($changed[0] - $ev.T) } else { -1 }
 }
