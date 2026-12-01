@@ -5,17 +5,26 @@
 /**
  * Drags something onto a drop target while the pointer is down (a group's header, WP-11): the target under the pointer –
  * the closest element matching the selector – gets hoverClass, root gets 'dragging'. Resolves with the target's data-drop
- * when the pointer is released over one, else null.
+ * when the pointer is released over one, else null. A target with data-drop-sides (a repository's row) takes the dragged
+ * one before or after it: by the half under the pointer it gets 'drop-before' or 'drop-after', and the result starts with
+ * '<' or '>'.
  */
 export function dragToDrop(root, pointerId, selector, hoverClass) {
   return new Promise(resolve => {
     let over = null;
+    let overClass = null;
     const move = e => {
       const target = document.elementFromPoint(e.clientX, e.clientY)?.closest(selector) ?? null;
-      if (target !== over) {
-        over?.classList.remove(hoverClass);
-        target?.classList.add(hoverClass);
+      let cls = hoverClass;
+      if (target && 'dropSides' in target.dataset) {
+        const rect = target.getBoundingClientRect();
+        cls = e.clientY < rect.top + rect.height / 2 ? 'drop-before' : 'drop-after';
+      }
+      if (target !== over || cls !== overClass) {
+        over?.classList.remove(overClass);
+        target?.classList.add(cls);
         over = target;
+        overClass = cls;
       }
     };
     let done = false;
@@ -28,9 +37,11 @@ export function dragToDrop(root, pointerId, selector, hoverClass) {
       root.removeEventListener('pointercancel', end);
       root.removeEventListener('lostpointercapture', end);
       root.classList.remove('dragging');
-      over?.classList.remove(hoverClass);
+      over?.classList.remove(overClass);
       if (root.hasPointerCapture(pointerId)) root.releasePointerCapture(pointerId);
-      resolve(e.type === 'pointerup' && over ? over.dataset.drop ?? null : null);
+      const drop = e.type === 'pointerup' ? over?.dataset.drop ?? null : null;
+      const side = overClass === 'drop-before' ? '<' : overClass === 'drop-after' ? '>' : '';
+      resolve(drop === null ? null : side + drop);
     };
     try {
       root.setPointerCapture(pointerId);

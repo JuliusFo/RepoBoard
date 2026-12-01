@@ -3,6 +3,7 @@
 @inherits BoardComponent
 
 <div class="row repo @(Expanded ? "open" : "") @(Repo.IsWorktree ? "worktree" : "")" tabindex="-1" @ref="_row" @onclick="OnToggle"
+     data-drop="@(CanDrag ? BoardSections.RowDrop(Repo) : null)" data-drop-sides="@CanDrag"
      @oncontextmenu="ContextMenu" @oncontextmenu:preventDefault="@(!Repo.IsWorktree)">
     <span class="chev">@(Expanded ? Icons.ChevronDown : Icons.ChevronRight)</span>
 
@@ -188,13 +189,14 @@
     /// <summary>A worktree's remove button: the shell asks first (ADR 0010).</summary>
     [Parameter] public EventCallback OnRemoveWorktree { get; set; }
 
-    /// <summary>Groups exist (WP-11): the repository's row can be dragged onto a group's header by its name.</summary>
-    [Parameter] public bool Draggable { get; set; }
-
-    /// <summary>The name was pressed: the shell drags the row once the pointer moves (dom.js dragAfter).</summary>
+    /// <summary>
+    /// The name was pressed: the shell drags the row once the pointer moves (dom.js dragAfter) – onto a group's header or
+    /// before or after another repository's row, which is a place to drop too (data-drop, data-drop-sides). A worktree's
+    /// row has neither: it goes with its repository.
+    /// </summary>
     [Parameter] public EventCallback<PointerEventArgs> OnDragStart { get; set; }
 
-    private bool CanDrag => Draggable && !Repo.IsWorktree;
+    private bool CanDrag => OnDragStart.HasDelegate && !Repo.IsWorktree;
 
     /// <summary>A right-click on a repository's row: the shell shows its menu at the mouse (WP-27); a worktree has none.</summary>
     [Parameter] public EventCallback<MouseEventArgs> OnMenu { get; set; }

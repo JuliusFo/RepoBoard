@@ -63,6 +63,31 @@ public sealed class BoardSectionsTests
     public void A_dragged_group_takes_the_place_of_the_one_it_is_dropped_on(string dragged, string? target, int index) =>
         Assert.Equal(index, BoardSections.MoveIndex([new("A"), new("B"), new("C")], dragged, target));
 
+    /// <summary>
+    /// A dragged repository (decision of the user, 2026-12-01): onto a header into that group or none, onto a row before or
+    /// after it – dom.js puts the side in front of the row's data-drop. Anything else drops nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("g:Work", true, "Work", null, false)]
+    [InlineData("none", true, null, null, false)]
+    [InlineData("<r:/repos/api", true, null, "/repos/api", false)]
+    [InlineData(">r:/repos/api", true, null, "/repos/api", true)]
+    [InlineData("r:/repos/api", false, null, null, false)] // a row without its side
+    [InlineData("<r:", false, null, null, false)]
+    [InlineData("<g:Work", false, null, null, false)]
+    [InlineData("", false, null, null, false)]
+    [InlineData(null, false, null, null, false)]
+    public void A_dropped_repository_goes_into_the_group_or_before_or_after_the_row(string? drop, bool drops, string? group, string? path, bool after) =>
+        Assert.Equal(drops ? new RepoDrop(group, path, after) : null, BoardSections.ParseRepoDrop(drop));
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("api", true)]
+    [InlineData("api,Blog,web", true)] // without case
+    [InlineData("web,api", false)]
+    public void A_group_is_sorted_by_name_when_its_names_ascend(string names, bool sorted) =>
+        Assert.Equal(sorted, BoardSections.IsSortedByName([.. names.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(n => Repo(n))]));
+
     /// <summary>The head of a group's menu (WP-27): changed, behind and auto-fetch counted; a repository without a status yet counts for neither.</summary>
     [Fact]
     public void The_facts_of_a_group_count_changes_behind_and_auto_fetch()

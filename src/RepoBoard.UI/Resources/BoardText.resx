@@ -1161,7 +1161,7 @@ Log: {1}</value>
     <comment>{0} = number of repositories</comment>
   </data>
   <data name="Repo_Drag_Hint" xml:space="preserve">
-    <value>Drag onto a group’s header to move the repository into it</value>
+    <value>Drag onto another repository to put it before or after that one, in its group; onto a group’s header to move it into that group</value>
   </data>
   <data name="FetchAll_IconHint" xml:space="preserve">
     <value>Fetch all: git fetch --all --prune in every repository</value>
@@ -1311,5 +1311,26 @@ Log: {1}</value>
   </data>
   <data name="RepoMenu_NewGroupTitle" xml:space="preserve">
     <value>Makes a group for it – or puts it into the group of the name you type</value>
+  </data>
+  <data name="RepoMenu_MoveUp" xml:space="preserve">
+    <value>Move the repository up within its group</value>
+  </data>
+  <data name="RepoMenu_MoveDown" xml:space="preserve">
+    <value>Move the repository down within its group</value>
+  </data>
+  <data name="RepoMenu_IsFirst" xml:space="preserve">
+    <value>It is at the top already</value>
+  </data>
+  <data name="RepoMenu_IsLast" xml:space="preserve">
+    <value>It is at the bottom already</value>
+  </data>
+  <data name="GroupMenu_SortByName" xml:space="preserve">
+    <value>Sort by name</value>
+  </data>
+  <data name="GroupMenu_SortByName_Hint" xml:space="preserve">
+    <value>Puts the repositories here in the order of their names; dragging or “Up” and “Down” change it again</value>
+  </data>
+  <data name="GroupMenu_IsSorted" xml:space="preserve">
+    <value>They are in the order of their names already</value>
   </data>
 </root>
