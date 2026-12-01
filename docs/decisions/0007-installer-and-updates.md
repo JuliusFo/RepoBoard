@@ -20,9 +20,13 @@ Bisher gab es RepoBoard nur als Build (`dotnet run`, `dotnet publish`). Ein Tag 
 
 ## Konsequenzen
 
-- Das erste Release nach diesem Paket hat nur volle Pakete (kein Velopack-Vorgänger); danach Deltas. Notizen übersprungener Versionen kennt nur eine Setup-Installation (lokales volles Paket); das Portable-Zip zeigt nur die Notizen der Zielversion und verweist auf GitHub.
+- Das erste Release nach diesem Paket hat nur volle Pakete (kein Velopack-Vorgänger); danach Deltas. Notizen übersprungener Versionen kennt nur eine Setup-Installation (lokales volles Paket); das Portable-Zip zeigt nur die Notizen der Zielversion und verweist auf GitHub. *Überholt durch den Nachtrag 2026-12-01.*
 - Ohne Token gelten 60 Anfragen je Stunde und Adresse – mit einer Prüfung je Start und alle paar Stunden weit darunter.
 - Wer das GitHub-Konto übernimmt, kann ein Update ausliefern (unsigniert). Signieren steht wie in FerretSharp im Backlog.
 - Eine Benachrichtigung ist ein Balloon-Tip: im Benachrichtigungscenter wirkt ein Klick nicht (ADR 0006). Ein neuer Balloon-Tip schließt das Popup des vorigen (gemessen: 17 ms) – ein Klick trifft immer die zuletzt gezeigte Meldung, aber eine Auto-Sync-Meldung kurz vor der Update-Meldung ist dann nur noch im Benachrichtigungscenter.
 - Eine gescheiterte Prüfung (beim Start mit Windows oft noch kein Netz) wird nach 15 min wiederholt, bis eine antwortet, auch bei „Nie“ – nicht öfter, ein Rate-Limit von GitHub würde sonst schlimmer (Review WP-10).
 - Ein zweites Profil (`--data-dir`) aus derselben Installation läuft aus demselben `current\`: Velopacks Updater beendet vermutlich alle Prozesse dort, bevor er `current` austauscht – die zweite Instanz endet dann ohne Aufräumen (Symbol bleibt stehen bis zur Maus, kein Neustart; Daten gehen nicht verloren, `config.json` wird atomar geschrieben). Nicht geprüft (Review WP-10).
+
+## Nachtrag 2026-12-01: Notizen aus dem Feed (`feat/update-notes-from-feed`)
+
+Wunsch des Nutzers: alles zeigen, was sich zwischen der installierten und der neuesten Version geändert hat. Die Notizen der Versionen dazwischen kommen jetzt aus dem Release-Feed, den die Prüfung ohnehin liest (`VelopackUpdater.FeedRecorder`, `AppUpdate.FromFeed`), statt aus `DeltasToTarget`: jedes Paket im Feed trägt die Notizen seiner Version, also auch für Portable und ohne lokales volles Paket, ohne zweite Anfrage. Vollständig nur, wenn der Feed bis zur installierten Version zurückreicht (GitHub: die letzten 10 Releases); sonst sagt der Dialog, dass ältere Versionen auf GitHub stehen. Weg und Umsetzung: Vorschlag (nicht bestätigt). Protokoll: `docs/work-packages/feat-update-notes-from-feed.md`.

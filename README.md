@@ -75,8 +75,8 @@ s’s commit id with the command that brings it back.
   problems, gathered per run – a click opens the repository. Optionally start with Windows, in the notification area
   only. All in the settings.
 - **Updates:** RepoBoard looks for a newer version at start and while it runs and tells you – in the top bar and once as
-  a Windows notification – with what is new; downloading and restarting wait for your click. Switch it off or check now
-  in the settings.
+  a Windows notification – with what is new in every version since yours; downloading and restarting wait for your
+  click. Switch it off or check now in the settings.
 - **Repositories:** add one, or scan a folder (three levels deep; in the settings) and tick which to add; open one in the Explorer, a
   terminal or VS Code; remove one from the board (its folder stays). A worktree you add or scan shows below its
   repository.
