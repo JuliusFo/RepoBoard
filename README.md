@@ -15,8 +15,10 @@ sign-in, SSH, hooks and LFS work exactly as in your terminal.
   status only when something changed, with a fallback read every two minutes. A new worktree of a Claude Code session
   shows up the same way.
 - **Groups:** make groups by hand (work, private, …) – one per repository. Drag a repository by its name onto a group’s
-  header, or tick several in the list behind its “+”; drag a group by its grip to reorder, fold it, rename or remove it.
-  A group’s header switches auto-fetch and auto-pull for all its repositories, fetches and updates them.
+  header, or use the menu of its row (“⋯” or right-click: move to a group or a new one); drag a group’s header to reorder,
+  click it to fold. A group’s menu (“⋯” or right-click, as in FerretSharp) shows its facts and renames it – onto another group’s
+  name merges both –, adds repositories, moves it up or down and removes it. A group’s header switches auto-fetch and
+  auto-pull for all its repositories, fetches and updates them.
 - **Update all:** fetch every repository – or a group’s – and fast-forward those that have only fallen behind, by the
   rules of a pull – a repository with a local change in the way is left alone; the list says what was updated, what
   was up to date and what was left alone, and why.

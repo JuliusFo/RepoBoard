@@ -20,7 +20,8 @@ Ideen und Themen, die nicht zum aktuellen Paket gehören – nach Bereich. Gepla
 ## Gruppen (Fortsetzung von WP-11)
 
 - Reihenfolge der Repos innerhalb einer Gruppe per Ziehen (heute nach Namen).
-- Gruppen ohne Maus verschieben (Tastatur oder „nach oben/unten“ im Kopf).
+- Menü der Repo-Zeile (WP-27) um weitere Einträge erweitern wie FerretSharps Verbindungsmenü (Ordner, Terminal, Editor, Entfernen als Leiste) – die Zeile würde schmaler. Vorschlag (nicht bestätigt).
+- Menü auch für Worktree-Zeilen (heute keins; ein Rechtsklick zeigt das Menü der WebView).
 - Beim Hinzufügen und Scannen gleich eine Gruppe wählen.
 - „Alles aktualisieren“ auch für Worktrees – vom Nutzer erst einmal nicht gewollt (2026-11-30, ADR 0018): ein Fast-Forward änderte Dateien unter einer laufenden Session.
 - Auto-Pull überspringt eine lokale Änderung im Weg wie „Alles aktualisieren“ (heute bricht git ab und meldet es als Fehler, ADR 0003).
