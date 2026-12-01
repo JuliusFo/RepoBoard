@@ -1,5 +1,7 @@
 @* The menu of a group (WP-27, as FerretSharp's group menu, WP-66 there): its name and facts in the head; rename, add
-   repositories, up and down as a bar with captions; removing as a line below. For the repositories in none: taking
+   repositories, up and down as a bar with captions; its color below (decision of the user, 2026-12-01: a palette and
+   "None"; the menu stays open, so the header behind it shows each color as it is chosen); removing as a line below that.
+   For the repositories in none: taking
    repositories out of their groups. Behind "⋯" of the group's header and on a right-click of it. *@
 @inherits BoardComponent
 
@@ -48,6 +50,21 @@
 
 @if (name is not null)
 {
+    var current = Section.Group!.Color;
+    <div class="ctx-section">
+        <div class="ctx-label">@BoardText.GroupMenu_Color</div>
+        <div class="menu-chips group-colors">
+            <button type="button" class="menu-chip" role="menuitemradio" aria-checked="@(current is null ? "true" : "false")"
+                    title="@BoardText.GroupMenu_ColorNoneTitle" @onclick="() => ColorAsync(name, null)">@BoardText.GroupMenu_ColorNone</button>
+            @foreach (var color in GroupColors.All)
+            {
+                var value = color;
+                <button type="button" class="color-swatch" role="menuitemradio" data-color="@GroupColors.Attribute(value)"
+                        aria-checked="@(current == value ? "true" : "false")" title="@GroupColors.Name(value)" aria-label="@GroupColors.Name(value)"
+                        @onclick="() => ColorAsync(name, value)"></button>
+            }
+        </div>
+    </div>
     <MenuEntry Icon="@(Icons.Fragment(Icons.RemoveFromBoard))" Label="@BoardText.GroupMenu_Remove" Title="@BoardText.Group_Remove_Hint" Danger="true"
                OnClick="() => RunAsync(() => Board.RemoveGroupAsync(name, default))" />
 }
@@ -72,6 +89,9 @@
         await OnClose.InvokeAsync();
         await action();
     });
+
+    /// <summary>Stays open: the header behind the menu shows the color, another click tries the next one.</summary>
+    private Task ColorAsync(string group, GroupColor? color) => GuardAsync(() => Board.SetGroupColorAsync(group, color, default));
 
     /// <summary>Closes first, as FerretSharp's "up" and "down": the header moves away from under the open menu.</summary>
     private Task MoveAsync(string group, int step) => RunAsync(() => Board.MoveGroupByAsync(group, step, default));

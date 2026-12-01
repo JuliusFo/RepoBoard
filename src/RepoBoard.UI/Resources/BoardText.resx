@@ -1213,6 +1213,42 @@ Log: {1}</value>
   <data name="GroupMenu_Remove" xml:space="preserve">
     <value>Remove the group</value>
   </data>
+  <data name="GroupMenu_Color" xml:space="preserve">
+    <value>Color</value>
+    <comment>Label above the colors a group header can have</comment>
+  </data>
+  <data name="GroupMenu_ColorNone" xml:space="preserve">
+    <value>None</value>
+    <comment>A group header without a color</comment>
+  </data>
+  <data name="GroupMenu_ColorNoneTitle" xml:space="preserve">
+    <value>No color for the group’s header</value>
+  </data>
+  <data name="GroupColor_Blue" xml:space="preserve">
+    <value>Blue</value>
+  </data>
+  <data name="GroupColor_Green" xml:space="preserve">
+    <value>Green</value>
+  </data>
+  <data name="GroupColor_Orange" xml:space="preserve">
+    <value>Orange</value>
+    <comment>The color</comment>
+  </data>
+  <data name="GroupColor_Red" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="GroupColor_Purple" xml:space="preserve">
+    <value>Purple</value>
+  </data>
+  <data name="GroupColor_Teal" xml:space="preserve">
+    <value>Teal</value>
+  </data>
+  <data name="GroupColor_Pink" xml:space="preserve">
+    <value>Pink</value>
+  </data>
+  <data name="GroupColor_Gray" xml:space="preserve">
+    <value>Gray</value>
+  </data>
   <data name="GroupName_RenameTitle" xml:space="preserve">
     <value>Rename “{0}”</value>
     <comment>{0} = the name of the group</comment>

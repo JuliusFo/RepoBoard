@@ -1,6 +1,6 @@
 @* The header of a group, or of the repositories in none (WP-11, ADR 0018), slim as FerretSharp's group heads (WP-27): a
    click folds it, the header itself drags the group to another place (from 5 px on, so the click stays a click), a
-   right-click or "⋯" opens the group's menu. It is where a dragged group or repository is dropped (data-drop, dom.js). Its
+   right-click or "⋯" opens the group's menu. Its color, if it has one, is a stripe and a tint (data-color). It is where a dragged group or repository is dropped (data-drop, dom.js). Its
    switches and buttons work on every repository in it, whatever the filter shows. *@
 @inherits BoardComponent
 
@@ -10,7 +10,7 @@
     var empty = Section.Members.Count == 0;
     var name = Section.Group?.Name;
 }
-<div class="row group-head @(Section.Open ? "" : "closed") @(name is null ? "" : "draggable")" data-drop="@Drop"
+<div class="row group-head @(Section.Open ? "" : "closed") @(name is null ? "" : "draggable")" data-drop="@Drop" data-color="@GroupColors.Attribute(Section.Group?.Color)"
      title="@(name is null ? BoardText.Group_None_Hint : BoardText.Group_Drag_Hint)"
      @onclick="OnToggle" @oncontextmenu="OnMenu" @oncontextmenu:preventDefault="true" @onpointerdown="OnDragStart">
     @* A button, so folding works with the keyboard and a screen reader hears open or closed (code review WP-11, K5); a click
