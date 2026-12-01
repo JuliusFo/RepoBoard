@@ -21,7 +21,7 @@ public sealed class WindowTheme
     private static readonly Color LightBackground = Color.FromRgb(0xf4, 0xf4, 0xf6);
 
     private Window? _window;
-    private CoreWebView2? _webView;
+    private Microsoft.Web.WebView2.Wpf.WebView2? _webView;
 
     private WindowTheme(bool? sessionOverride) => SessionOverride = sessionOverride;
 
@@ -64,14 +64,19 @@ public sealed class WindowTheme
         {
             if (e.Category == UserPreferenceCategory.General)
             {
-                window.Dispatcher.Invoke(ApplyWindow);
+                window.Dispatcher.Invoke(() =>
+                {
+                    ApplyWindow();
+                    ApplyWebView();
+                });
             }
         };
         SystemEvents.UserPreferenceChanged += handler;
         window.Closed += (_, _) => SystemEvents.UserPreferenceChanged -= handler;
     }
 
-    public void AttachWebView(CoreWebView2 webView)
+    /// <summary>The control, not only its <see cref="CoreWebView2"/>: its background follows a scheme chosen at runtime.</summary>
+    public void AttachWebView(Microsoft.Web.WebView2.Wpf.WebView2 webView)
     {
         _webView = webView;
         ApplyWebView();
@@ -109,7 +114,11 @@ public sealed class WindowTheme
             return;
         }
 
-        _webView.Profile.PreferredColorScheme = SessionOverride switch
+        // The background behind the page – the empty frame when shown from the notification area (ADR 0020) – in the scheme
+        // shown now: WEBVIEW2_DEFAULT_BACKGROUND_COLOR is read once, at the start (code review WP-28).
+        var c = IsDark ? DarkBackground : LightBackground;
+        _webView.DefaultBackgroundColor = System.Drawing.Color.FromArgb(c.R, c.G, c.B);
+        _webView.CoreWebView2.Profile.PreferredColorScheme = SessionOverride switch
         {
             true => CoreWebView2PreferredColorScheme.Dark,
             false => CoreWebView2PreferredColorScheme.Light,
