@@ -35,6 +35,9 @@ param(
     [ValidateSet('Left', 'Right', 'Middle')][string]$Button = 'Left',
     # 2 = double click, 3 = triple click. With -ToX/-ToY: clicks before the drag, whose press then counts on (detail 2…).
     [ValidateRange(1, 3)][int]$Clicks = 1,
+    # With -Clicks 2 or 3 (no drag): milliseconds between releasing and the next press. 60 is faster than a person; about
+    # 200 lets the page redraw in between, as with a real double click (code review WP-27, M1). Below the double-click time.
+    [ValidateRange(10, 450)][int]$GapMs = 60,
     # Drags with the button held from X,Y to ToX,ToY (CSS pixels) in small steps.
     [double]$ToX = [double]::NaN,
     [double]$ToY = [double]::NaN,
@@ -146,7 +149,7 @@ if (-not $MoveOnly) {
     } else {
         for ($i = 0; $i -lt $Clicks; $i++) {
             [RealInput]::Mouse($flags[0], 0, 0); Start-Sleep -Milliseconds 40
-            [RealInput]::Mouse($flags[1], 0, 0); Start-Sleep -Milliseconds 60
+            [RealInput]::Mouse($flags[1], 0, 0); Start-Sleep -Milliseconds $GapMs
         }
     }
 }
