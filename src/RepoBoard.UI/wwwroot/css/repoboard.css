@@ -415,8 +415,10 @@ code { font-family: var(--mono); font-size: 12px; }
 .b-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .b-track { font-size: 11px; color: var(--warn); }
 .b-when { font-size: 11px; color: var(--muted); font-weight: 400; }
-/* Always the last column: with the date hidden on hover, auto-placement moved the actions one column left. */
-.b-actions { display: flex; gap: 2px; grid-column: 4; }
+/* Always the last column (counted from the end, so a new column cannot move it): with the date hidden on hover,
+   auto-placement moved the actions one column left. */
+/* Reversed: "Switch" is first in the DOM, so Tab from it reaches the buttons focus reveals, and shows at the right edge. */
+.b-actions { display: flex; flex-direction: row-reverse; gap: 2px; grid-column: -2; }
 /* Merge and rebase only on the branch under the mouse or in focus (WP-07); "Switch" always. */
 .branch-item .b-more { display: none; }
 .branch-item:hover .b-more, .branch-item:focus-within .b-more { display: inline-flex; }
