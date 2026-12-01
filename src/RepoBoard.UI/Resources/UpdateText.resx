@@ -130,6 +130,10 @@
     <value>Only the notes of {0} are known here; versions released in between, if any, are on GitHub.</value>
     <comment>{0} = the new version</comment>
   </data>
+  <data name="NotesNotAll" xml:space="preserve">
+    <value>Versions older than {0} that came after yours are not listed here; they are on GitHub.</value>
+    <comment>{0} = the oldest version listed in the dialog</comment>
+  </data>
   <data name="AllReleases" xml:space="preserve">
     <value>All releases on GitHub</value>
   </data>

@@ -57,7 +57,13 @@
             }
             @if (!update.NotesComplete)
             {
-                <p class="muted">@TextFormat.Format(UpdateText.NotesOnlyTarget, update.Version)</p>
+                @* Only the target's notes (no feed, the download waits for the restart), or a feed that does not reach back
+                   to the installed version (more than 10 releases skipped). *@
+                <p class="muted">
+                    @(update.Notes.Count > 1
+                        ? TextFormat.Format(UpdateText.NotesNotAll, update.Notes[^1].Version)
+                        : TextFormat.Format(UpdateText.NotesOnlyTarget, update.Version))
+                </p>
             }
             <p><a href="@ProjectSite.Releases" target="_blank" rel="noopener">@UpdateText.AllReleases</a></p>
             @if (Updates.Phase == UpdatePhase.DownloadFailed)
