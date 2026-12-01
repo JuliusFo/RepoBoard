@@ -14,7 +14,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 ### Changed
 
 - A group’s header is slimmer: no grip, rename and remove buttons – the header itself is dragged to reorder, a click still folds it. Renaming and “New group” open a small dialog instead of a field in the header.
-
 - The page is shown by the classic WebView2 window again (from the `Scarlet.AspNetCore.Components.WebView.Wpf` package instead of Microsoft’s), not as a captured picture: hover and clicks show at once, dragging a group or repository works beyond the window. Showing the window from the notification area can show one frame of empty background before the page.
 
 ### Fixed
