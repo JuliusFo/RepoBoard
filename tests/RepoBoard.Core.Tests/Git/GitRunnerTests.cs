@@ -96,12 +96,16 @@ public sealed class GitRunnerTests : IDisposable
     public async Task A_program_a_hook_leaves_running_does_not_hold_the_call()
     {
         var started = DateTime.UtcNow;
-        var result = await new GitRunner().RunAsync(_git.Mine, ["-c", "alias.bg=!sleep 20 & echo started", "bg"],
+        var runner = new GitRunner();
+        var result = await runner.RunAsync(_git.Mine, ["-c", "alias.bg=!sleep 20 & echo started", "bg"],
             GitCallMode.Interactive, TimeSpan.FromSeconds(60), null, Ct);
 
         Assert.True(result.Success, result.Message);
         Assert.Equal("started", result.Output.Trim());
         Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(10), $"{DateTime.UtcNow - started}");
+        // Nor do its readers wait for that program: each kept a pool thread for as long as it ran (code review R3).
+        await Wait.UntilAsync(() => runner.Reading == 0, "the readers of the call ended");
+        Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(15), $"readers ended after {DateTime.UtcNow - started}");
     }
 
     [Theory]

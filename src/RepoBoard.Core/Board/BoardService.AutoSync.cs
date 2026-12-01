@@ -101,7 +101,9 @@ public sealed partial class BoardService
         var behindBefore = repo.Status?.Behind ?? 0;
         // With auto-pull the upstream's remote first and alone: with fetch --all a second remote that did not answer failed
         // the fetch, and the fast-forward never ran (review 1.3.0, A6, reproduced). The others come after it.
-        var remote = repo.Entry.AutoPull ? await git.UpstreamRemoteAsync(repo.Path, ct) : null;
+        // Asked only of a folder that is a repository: without its .git git read the repository around it (review 0.4.0, A6;
+        // code review R3) – RunLockedAsync then says it is none.
+        var remote = repo.Entry.AutoPull && IsRepository(repo.Path) ? await git.UpstreamRemoteAsync(repo.Path, ct) : null;
         var fetched = await RunLockedAsync(repo, SyncText.Op_AutoFetch, network: true,
             c => remote is null ? git.FetchAsync(repo.Path, GitCallMode.Background, c) : git.FetchRemoteAsync(repo.Path, remote, GitCallMode.Background, c),
             () => repo.Status is { HasUpstream: true } s && s.Behind > behindBefore && !repo.Entry.AutoPull
@@ -123,8 +125,10 @@ public sealed partial class BoardService
         }
 
         // The other remotes, for the board – the pull above did not wait for them; a failure is said once (LastAutoError).
-        if (remote is not null && !_closing && (await git.RemotesAsync(repo.Path, ct)).Count > 1
-            && !await RunLockedAsync(repo, SyncText.Op_AutoFetch, network: true, c => git.FetchAsync(repo.Path, GitCallMode.Background, c),
+        // Only those: --all fetched the upstream's remote a second time with every tick (code review R3).
+        if (remote is not null && !_closing
+            && (await git.RemotesAsync(repo.Path, ct)).Where(r => r != remote).ToList() is { Count: > 0 } others
+            && !await RunLockedAsync(repo, SyncText.Op_AutoFetch, network: true, c => git.FetchRemotesAsync(repo.Path, others, GitCallMode.Background, c),
                 null, auto: true, ct))
         {
             return true;

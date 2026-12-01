@@ -60,25 +60,65 @@ public sealed class ScanReader(GitClient git, string? tempRoot = null) : IAsyncD
             return folder;
         }
 
-        folder = Path.Combine(_tempRoot, "RepoBoard-scan-" + Guid.NewGuid().ToString("N"));
+        RemoveOld();
+        folder = Path.Combine(_tempRoot, Prefix + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(folder, "objects"));
         Directory.CreateDirectory(Path.Combine(folder, "refs"));
         File.WriteAllText(Path.Combine(folder, "HEAD"), "ref: refs/heads/main\n");
         return _folder = folder;
     }
 
-    public ValueTask DisposeAsync()
+    private const string Prefix = "RepoBoard-scan-";
+
+    /// <summary>
+    /// Folders of earlier scans an hour old: a scan cut off (git killed, still holding a file) or a crash left them, with a
+    /// copy of a repository's index – every path in it (code review R3).
+    /// </summary>
+    private void RemoveOld()
     {
-        if (_folder is { } folder)
+        try
+        {
+            foreach (var old in Directory.EnumerateDirectories(_tempRoot, Prefix + "*"))
+            {
+                if (Directory.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddHours(-1))
+                {
+                    Delete(old, attempts: 1);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // the temp folder cannot be listed: nothing to clean up here
+        }
+    }
+
+    /// <summary>Deletes <paramref name="folder"/>, a few times: git ended a moment ago and may still hold a file.</summary>
+    private void Delete(string folder, int attempts)
+    {
+        for (var attempt = 1; ; attempt++)
         {
             try
             {
                 SafeDelete.DirectoryBelow(_tempRoot, folder);
+                return;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // A file still open in the temp folder: left for Windows to clean up.
+                if (attempt >= attempts)
+                {
+                    return; // left for the next scan's clean-up
+                }
+
+                Thread.Sleep(100);
             }
+        }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        if (_folder is { } folder)
+        {
+            Delete(folder, attempts: 5);
         }
 
         _index.Dispose();

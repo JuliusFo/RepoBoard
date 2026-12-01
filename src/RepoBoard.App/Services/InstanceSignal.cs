@@ -38,8 +38,13 @@ internal sealed class InstanceSignal : IDisposable
     /// Signals the running instance; false if it does not listen (yet). This process was just started by the user, so it
     /// may hand the right to take the foreground to <paramref name="processId"/> first.
     /// </summary>
-    public static bool Send(AppPaths paths, InstanceRequest request, int? processId)
+    public static bool Send(AppPaths paths, InstanceRequest request, int? processId) => Send(paths, request, processId, out _);
+
+    /// <param name="denied">The running instance is elevated: its event is not ours to open, and waiting for it changes nothing
+    /// (code review R3: a second start waited 40 s in silence before it said so).</param>
+    public static bool Send(AppPaths paths, InstanceRequest request, int? processId, out bool denied)
     {
+        denied = false;
         EventWaitHandle? signal;
         try
         {
@@ -52,6 +57,7 @@ internal sealed class InstanceSignal : IDisposable
         {
             // The running instance is elevated (an admin terminal): its event is not ours to open. Unhandled, this ended the
             // start without a word or a log (review 0.4.0, A33); the caller says "already running".
+            denied = ex is UnauthorizedAccessException;
             return false;
         }
 

@@ -43,4 +43,15 @@ Branch `wp/r3-review-1.3`, 2026-12-01/02, Release 1.4.0 (geplant; der Release l�
   - A13: Nachgestellt mit 16 Zeilen – ein echter Doppelklick auf „1 Repo nach „Tools“ verschieben“ schaltete den Auto-Fetch der Zeile darunter ein; mit dem Schutz nicht mehr, ein einzelner Klick danach wirkt. Bei geöffneter Zeile (Branch löschen) lag unter dem Knopf nur die Fläche.
   - A4: Push mit 15-s-`pre-push`-Hook, „Beenden“ im Infobereich: das Fenster bleibt versteckt, auch nach einem Klick aufs Symbol; RepoBoard endet nach dem Push (≈ 12 s), der Push ist durch. Ein zweiter Start während des Wartens wartet und übernimmt 0,3 s nach dem Ende.
   - B6: Suche „Benachrichtigung“ und „aufräumen“ findet die Zeilen, Label, Hinweis und Knopf aus dem Katalog.
-- Nicht mit echter Eingabe geprüft: Scan (nativer Ordnerdialog; durch Tests abgedeckt), A23 (kein Update-Feed).
+- Nicht mit echter Eingabe geprüft: Scan (nativer Ordnerdialog; durch Tests abgedeckt), A23 (kein Update-Feed). **Offen für A27 vor dem Release** (entschieden war ein E2E auch mit Benachrichtigungen und Update): eine Windows-Benachrichtigung (sieht nur der Nutzer) und ein Update 1.3.0 → 1.4.0 mit gepackter Testversion.
+
+## Nachtrag: Code-Review (2026-12-02)
+
+Ein unabhängiger Reviewer über `29b22c7..84aac08`; keine schweren Befunde, fünf mittlere (drei nachgestellt), sieben kleine. Entscheidung des Nutzers vorab: „Wenn in der zweiten/xten Runde neue Sachen hochkommen, setze bitte deine Empfehlungen um.“ – alle umgesetzt:
+
+1. **M** `GitRunner`: nach der 2-s-Frist hingen die beiden Leser weiter (je ein Pool-Thread, solange das Programm des Hooks lief) – behoben (eigener Abbruch des Lesens), der A18-Test prüft, dass die Leser enden (`GitRunner.Reading`).
+2. **M** `IgnoredAmongAsync`: Teile an den rohen Pfaden gemessen, mit `:(literal,icase)` sprengten ~1500 kurze Pfade die Kommandozeile → Pull/Auto-Pull abgelehnt – behoben, Test mit 2500 Dateien.
+3. **M** `GitlinksAsync`: ein `core.fsmonitor=true` des Nutzers startete je Scan einen Daemon auf dem Hilfsordner – behoben (`-c core.fsmonitor=false`, `core.untrackedCache=false`), Test prüft Argumente und dass der Ordner weg ist.
+4. **M** Scan: `index` ohne Prüfung auf einen Link zu einer Freigabe kopiert – behoben, Fall `index-link`.
+5. **M** Positivliste nur für `http`, `fetch`, `maintenance` – jetzt auch `gc` (`repackFilterTo`), `push`, `index`, `checkout`, `extensions`, `user`; die übrigen Sektionen Schlüssel für Schlüssel durchgesehen und begründet ganz harmlos (Kommentar, ADR 0014).
+6. **K** Doppel-Fetch des Upstream-Remotes mit Auto-Pull – `FetchRemotesAsync` holt nur die übrigen. 7. **K** `UpstreamRemoteAsync` vor der Prüfung „noch ein Repo?“ – behoben. 8. **K** zweiter Start wartete 40 s auch bei erhöht laufender Instanz – meldet es sofort. 9. **K** Temp-Ordner des Scans nach Abbruch – alte werden beim nächsten Scan entfernt, Löschen wiederholt. 10. **K** Doku-Kommentar am falschen Member. 11. **K** Knopftext an `Words[0]` – eigenes Feld `Button`, Eintrag einmal je Render. 12. **K** A27: Benachrichtigungen und Update standen als geprüft – korrigiert, als offen vor dem Release notiert.

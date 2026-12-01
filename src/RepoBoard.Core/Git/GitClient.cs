@@ -80,11 +80,12 @@ public sealed class GitClient(GitRunner runner)
     /// <summary>
     /// The gitlinks (submodule entries, mode 160000) in the index that lies in <paramref name="helperGitDir"/> – a copy of a
     /// scanned repository's, read by git without that repository's settings (review 1.3.0, A2). Null if git cannot read it
-    /// (a split index, a sparse one).
+    /// (a split index, a sparse one). Without the fsmonitor: a <c>core.fsmonitor=true</c> of the user's started a daemon on
+    /// the helper folder with every scan, and the folder stayed (code review R3, reproduced).
     /// </summary>
     public async Task<IReadOnlyList<string>?> GitlinksAsync(string helperGitDir, CancellationToken ct)
     {
-        var result = await runner.RunAsync(helperGitDir, ["--git-dir=" + helperGitDir, "ls-files", "--stage", "-z"],
+        var result = await runner.RunAsync(helperGitDir, ["-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "--git-dir=" + helperGitDir, "ls-files", "--stage", "-z"],
             GitCallMode.Background, GitRunner.LocalTimeout, null, ct);
         return result.Success ? ParseGitlinks(result.Output) : null;
     }
@@ -154,6 +155,15 @@ public sealed class GitClient(GitRunner runner)
         remote.Length > 0 && !remote.StartsWith('-')
             ? Network(repo, mode, ct, "fetch", "--prune", "--", remote)
             : Task.FromResult(GitResult.Failed(SyncText.Blocker_NoUpstream));
+
+    /// <summary>
+    /// Only <paramref name="remotes"/> (<c>--multiple</c>): auto-pull's other remotes after the upstream's own, which
+    /// <c>--all</c> fetched a second time with every tick (code review R3). Nothing to fetch for none.
+    /// </summary>
+    public Task<GitResult> FetchRemotesAsync(string repo, IReadOnlyList<string> remotes, GitCallMode mode, CancellationToken ct) =>
+        remotes.Count == 0 ? Task.FromResult(new GitResult(0, "", ""))
+        : remotes.Any(r => r.Length == 0 || r.StartsWith('-')) ? Task.FromResult(GitResult.Failed(SyncText.Blocker_NoUpstream))
+        : Network(repo, mode, ct, ["fetch", "--prune", "--multiple", "--", .. remotes]);
 
     /// <summary>The remote of HEAD's upstream (<c>branch.&lt;name&gt;.remote</c>, may be a URL or "."); null without one.</summary>
     public async Task<string?> UpstreamRemoteAsync(string repo, CancellationToken ct)
@@ -597,17 +607,20 @@ public sealed class GitClient(GitRunner runner)
     /// </summary>
     public async Task<IReadOnlyList<string>?> IgnoredAmongAsync(string repo, IReadOnlyList<string> paths, CancellationToken ct)
     {
-        // In batches: a commit with thousands of files would pass the command line's limit on Windows (32,767 characters).
+        // Where file names ignore case (Windows), git's checkout writes config.json over an ignored Config.json, but a
+        // pathspec matches by case even with core.ignorecase: :(literal,icase) per path, as the file system compares
+        // (review 1.3.0, A3, reproduced). ls-files starts no hooks, so the magic per path changes nothing else.
+        var icase = Paths.Comparison == StringComparison.OrdinalIgnoreCase;
+        IReadOnlyList<string> specs = icase ? [.. paths.Select(p => ":(literal,icase)" + p)] : paths;
+        // In batches of the arguments as they go to git, prefix included: a commit with thousands of files would pass the
+        // command line's limit on Windows (32,767 characters) – measured on the bare paths, 1500 short ones did (code review R3).
         var ignored = new List<string>();
-        foreach (var batch in Batches(paths, 16_000))
+        foreach (var batch in Batches(specs, 16_000))
         {
-            // Where file names ignore case (Windows), git's checkout writes config.json over an ignored Config.json, but a
-            // pathspec matches by case even with core.ignorecase: :(literal,icase) per path, as the file system compares
-            // (review 1.3.0, A3, reproduced). ls-files starts no hooks, so the magic per path changes nothing else.
-            string[] specs = Paths.Comparison == StringComparison.OrdinalIgnoreCase
-                ? ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", .. batch.Select(p => ":(literal,icase)" + p)]
+            string[] args = icase
+                ? ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", .. batch]
                 : [LiteralPaths, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", .. batch];
-            var result = await Local(repo, ct, specs);
+            var result = await Local(repo, ct, args);
             if (!result.Success)
             {
                 return null;

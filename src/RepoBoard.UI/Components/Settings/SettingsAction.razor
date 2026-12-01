@@ -1,12 +1,15 @@
 @* One row of the settings page that starts something (scan a folder, clean up branches) instead of choosing a value (WP-28).
    Label, hint and the button's text come from SettingsCatalog: the search finds what the row shows (review 1.3.0, B6). *@
 
+@{
+    var entry = SettingsCatalog.Of(Key);
+}
 <div class="settings-row @Filter.HideClass(Key)">
     <div class="settings-label">
-        <span>@Entry.Label</span>
-        <span class="hint">@Entry.Hint</span>
+        <span>@entry.Label</span>
+        <span class="hint">@entry.Hint</span>
     </div>
-    <button class="btn" @onclick="OnClick">@Entry.Words[0]</button>
+    <button class="btn" @onclick="OnClick">@entry.Button</button>
 </div>
 
 @code {
@@ -18,6 +21,4 @@
 
     [Parameter, EditorRequired]
     public EventCallback OnClick { get; set; }
-
-    private SettingsEntry Entry => SettingsCatalog.Of(Key);
 }

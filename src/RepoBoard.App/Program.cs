@@ -55,12 +55,13 @@ internal static class Program
             var deadline = Environment.TickCount64 + (long)SecondStartWait.TotalMilliseconds;
             while (!InstanceLock.TryAcquire(paths, Environment.ProcessId, out instance, out var running))
             {
-                if (InstanceSignal.Send(paths, InstanceRequest.Show, running))
+                if (InstanceSignal.Send(paths, InstanceRequest.Show, running, out var denied))
                 {
                     return 0;
                 }
 
-                if (Environment.TickCount64 > deadline)
+                // An elevated instance does not end by waiting: said at once, not after SecondStartWait (code review R3).
+                if (denied || Environment.TickCount64 > deadline)
                 {
                     MessageBox.Show(TextFormat.Format(BoardText.App_AlreadyRunning, paths.Root), "RepoBoard", MessageBoxButton.OK, MessageBoxImage.Information);
                     return 0;

@@ -328,7 +328,14 @@ public static class RepoScanner
         // .gitmodules read by git too: path = "s"ub is sub for git (review 1.3.0, A2).
         var paths = new List<string>();
         var settings = await reader.ConfigAsync(gitmodules, ct);
-        var gitlinks = await reader.GitlinksAsync(gitDir, ct);
+        // An index that is a link to a share is named, not copied – copying it signed in to that host (code review R3).
+        var index = System.IO.Path.Combine(gitDir, "index");
+        if (LinkedToShare(index))
+        {
+            found.Add(RepoRuns.GitDirOnShare);
+        }
+
+        var gitlinks = LinkedToShare(index) ? [] : await reader.GitlinksAsync(gitDir, ct);
         if (settings is null || gitlinks is null)
         {
             found.Add(RepoRuns.OtherSettings); // git could not read it: not judged, so not harmless
@@ -637,8 +644,14 @@ public static class RepoScanner
             : HarmlessHttp.Contains(name) ? null : RepoRuns.OtherSettings,
         // fetch.bundleURI fetches from wherever it names – a share signs in on every fetch (review 1.3.0, A1).
         "fetch" => HarmlessFetch.Contains(name) ? null : RepoRuns.OtherSettings,
-        // gc.recentObjectsHook runs a program on the gc --auto a fetch may start.
-        "gc" => name == "recentobjectshook" ? RepoRuns.OtherSettings : null,
+        // A positive list too (code review R3): gc.recentObjectsHook runs a program on the gc --auto a fetch may start,
+        // gc.repackFilterTo writes the repacked objects wherever it names.
+        "gc" => HarmlessGc.Contains(name) ? null : RepoRuns.OtherSettings,
+        "push" => HarmlessPush.Contains(name) ? null : RepoRuns.OtherSettings,
+        "index" => HarmlessIndex.Contains(name) ? null : RepoRuns.OtherSettings,
+        "checkout" => name is "defaultremote" or "guess" or "workers" or "thresholdforparallelism" ? null : RepoRuns.OtherSettings,
+        "extensions" => HarmlessExtensions.Contains(name) ? null : RepoRuns.OtherSettings,
+        "user" => name is "name" or "email" or "signingkey" or "useconfigonly" ? null : RepoRuns.OtherSettings,
         "maintenance" => name is "auto" or "strategy" or "enabled" or "schedule" or "autodetach" ? null : RepoRuns.OtherSettings,
         "remote" => name switch
         {
@@ -657,9 +670,11 @@ public static class RepoScanner
             "url" or "pushurl" or "storage" => IsShareUrl(value) ? RepoRuns.OtherSettings : null,
             _ => HarmlessLfs.Contains(name) ? null : RepoRuns.OtherSettings,
         },
-        "extensions" or "user" or "gui" or "pull" or "push" or "color" or "advice"
-            or "status" or "log" or "init" or "index" or "pack" or "rerere" or "receive" or "checkout"
-            or "difftool" or "mergetool" => null, // the tools run only with git difftool/mergetool, which RepoBoard never calls
+        // Gone through key by key (review 1.3.0, decision 2; code review R3): no key of these runs a program, names a path or
+        // a host for the commands RepoBoard runs – pull, gui, init and the tools are not run at all (RepoBoard fetches and
+        // merges; git difftool/mergetool, git gui and git init it never calls), the rest only shapes output, packing or rerere.
+        "gui" or "pull" or "color" or "advice" or "status" or "log" or "init" or "pack" or "rerere" or "receive"
+            or "difftool" or "mergetool" => null,
         "merge" or "diff" => name is "ff" or "renames" or "renamelimit" or "conflictstyle" or "tool" or "algorithm" ? null : RepoRuns.OtherSettings,
         _ => RepoRuns.OtherSettings,
     };
@@ -690,6 +705,25 @@ public static class RepoScanner
     // extraHeader, emptyAuth, followRedirects, sslBackend … – the user ticks those knowingly.
     private static readonly HashSet<string> HarmlessHttp =
         ["postbuffer", "lowspeedlimit", "lowspeedtime", "version", "maxrequests", "minsessions"];
+
+    private static readonly HashSet<string> HarmlessGc =
+    [
+        "auto", "autopacklimit", "autodetach", "prune", "pruneexpire", "worktreepruneexpire", "reflogexpire",
+        "reflogexpireunreachable", "rerereresolved", "rerereunresolved", "packrefs", "aggressivedepth", "aggressivewindow",
+        "bigpackthreshold", "writecommitgraph", "logexpiry", "cruftpacks", "maxcruftsize",
+    ];
+
+    private static readonly HashSet<string> HarmlessPush =
+    [
+        "default", "followtags", "autosetupremote", "recursesubmodules", "pushoption", "negotiate", "usebitmaps",
+        "useforceifincludes", "gpgsign",
+    ];
+
+    private static readonly HashSet<string> HarmlessIndex =
+        ["version", "threads", "sparse", "skiphash", "recordendofindexentries", "recordoffsettable"];
+
+    private static readonly HashSet<string> HarmlessExtensions =
+        ["worktreeconfig", "objectformat", "compatobjectformat", "refstorage", "partialclone", "preciousobjects", "noop"];
 
     private static readonly HashSet<string> HarmlessFetch =
     [

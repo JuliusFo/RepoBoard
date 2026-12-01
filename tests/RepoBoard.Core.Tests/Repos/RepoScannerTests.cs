@@ -90,6 +90,9 @@ public sealed class RepoScannerTests : IAsyncDisposable
     [InlineData("[http \"https://example.invalid\"]\n\tproxy = http://example.invalid:8080\n", RepoRuns.OtherSettings)]
     [InlineData("[fetch]\n\tbundleURI = //host/share/b\n", RepoRuns.OtherSettings)]
     [InlineData("[gc]\n\trecentObjectsHook = calc\n", RepoRuns.OtherSettings)]
+    // Code review R3: a positive list in gc too – repackFilterTo writes the repacked objects wherever it names.
+    [InlineData("[gc]\n\trepackFilter = blob:none\n\trepackFilterTo = //host/share/x\n", RepoRuns.OtherSettings)]
+    [InlineData("[push]\n\tsomethingNew = //host/share/x\n", RepoRuns.OtherSettings)]
     // Review 1.3.0, A8 (reproduced): git joins quoted pieces – "/"/host/share is //host/share.
     [InlineData("[core]\n\texcludesFile = \"/\"/host/share/x\n", RepoRuns.OtherSettings)]
     [InlineData("[core]\n\tworktree = \"/\"/host/share/w\n", RepoRuns.OtherSettings)]
@@ -397,11 +400,12 @@ public sealed class RepoScannerTests : IAsyncDisposable
     [InlineData("submodule-gitdir")]
     [InlineData("worktree-link")]
     [InlineData("alternates-link")]
+    [InlineData("index-link")] // code review R3: git reads the index (a copy), the copy read through the link
     public async Task Every_way_to_a_share_is_named_and_not_read(string way)
     {
         // A .git written as git writes it with a share in a file; a link where a folder or file of the repository would be.
         var share = OperatingSystem.IsWindows() ? @"\\host.invalid\share\x" : "//host.invalid/share/x";
-        Assert.SkipUnless(OperatingSystem.IsWindows() || way is "hooks" or "gitmodules" or "submodule-link" or "worktree-link" or "alternates-link",
+        Assert.SkipUnless(OperatingSystem.IsWindows() || way is "hooks" or "gitmodules" or "submodule-link" or "worktree-link" or "alternates-link" or "index-link",
             "Shares in a git file are written as \\\\host\\share on Windows.");
         var repo = _folder.Combine("scan", "r");
         var git = Path.Combine(repo, ".git");
@@ -434,6 +438,10 @@ public sealed class RepoScannerTests : IAsyncDisposable
                     Repo("r");
                     Directory.CreateDirectory(Path.Combine(git, "worktrees"));
                     Directory.CreateSymbolicLink(Path.Combine(git, "worktrees", "x"), share);
+                    break;
+                case "index-link":
+                    Repo("r");
+                    File.CreateSymbolicLink(Path.Combine(git, "index"), share);
                     break;
                 case "alternates-link": // code review R2: a relative alternate through a link
                     Repo("r");
@@ -547,8 +555,11 @@ public sealed class RepoScannerTests : IAsyncDisposable
         Assert.All(runner.Calls, call =>
         {
             Assert.False(call.Directory.StartsWith(_folder.Combine("scan"), StringComparison.OrdinalIgnoreCase), call.Directory);
-            Assert.StartsWith("--git-dir=" + call.Directory, call.Args[0]);
+            Assert.Contains("--git-dir=" + call.Directory, call.Args);
         });
+        // The index without the user's fsmonitor: it started a daemon on the helper folder, which then stayed (code review R3).
+        Assert.All(runner.Calls.Where(c => c.Args.Contains("ls-files")), call => Assert.Contains("core.fsmonitor=false", call.Args));
+        Assert.All(runner.Calls, call => Assert.False(Directory.Exists(call.Directory), call.Directory)); // its folder went with it
         Assert.Contains(RepoRuns.OtherSettings, found.Single(c => c.Path == one).Runs); // an index git cannot read
     }
 

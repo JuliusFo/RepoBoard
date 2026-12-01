@@ -468,6 +468,28 @@ public sealed class AutoSyncTests : IDisposable
     }
 
     /// <summary>
+    /// Code review R3 (reproduced): with :(literal,icase) in front of each path the batches were measured on the bare paths,
+    /// and an upstream with 2500 short files passed the command line's limit – the check failed, the pull was refused.
+    /// </summary>
+    [Fact]
+    public async Task An_upstream_with_thousands_of_files_is_checked_and_pulled()
+    {
+        var repo = await AddMineAsync(autoPull: false);
+        Directory.CreateDirectory(Path.Combine(_git.Theirs, "i"));
+        for (var n = 0; n < 2500; n++)
+        {
+            File.WriteAllText(Path.Combine(_git.Theirs, "i", $"{n:0000}.svg"), "<svg/>");
+        }
+
+        GitSandbox.Git(_git.Theirs, "add", "-A");
+        GitSandbox.Git(_git.Theirs, "commit", "-q", "-m", "icons");
+        GitSandbox.Git(_git.Theirs, "push");
+
+        Assert.True(await _board.PullAsync(repo, Ct), repo.Error);
+        Assert.True(File.Exists(Path.Combine(_git.Mine, "i", "2499.svg")));
+    }
+
+    /// <summary>
     /// Review 1.3.0, A5: a click that waited for the gate while an auto-pull brought the commits counted them a second time
     /// – HEAD was read before the wait. Read inside the gate, the click brings nothing new.
     /// </summary>
