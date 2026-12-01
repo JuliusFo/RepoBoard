@@ -10,9 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 - `THIRD-PARTY-NOTICES.txt` next to `RepoBoard.exe` (installer and portable zip): the components RepoBoard ships and their licenses.
 - Group menus as in FerretSharp: “⋯” or a right-click on a group’s header shows how many of its repositories have changes, are behind or sync on their own, and renames the group, adds repositories, moves it up or down (also without a mouse) and removes it. Renaming a group onto another’s name merges both after saying so.
 - A repository’s menu (“⋯” or a right-click on its row): move it into another group, out of its group, or into a new one.
+- Settings as a page of their own, as in FerretSharp: the sections at the left, a search over every setting, Esc or “Back to the board” returns.
+- Color scheme (as Windows, light, dark – switches at once) and language (as Windows, English, Deutsch – after a restart) in the settings. `--theme` and `--lang` still win for their session.
 
 ### Changed
 
+- The settings menu at the top right is gone: the gear opens the settings page. The auto-sync interval moved from the top bar into the settings (Auto-sync), next to the pause.
 - A group’s header is slimmer: no grip, rename and remove buttons – the header itself is dragged to reorder, a click still folds it. Renaming and “New group” open a small dialog instead of a field in the header.
 - The page is shown by the classic WebView2 window again (from the `Scarlet.AspNetCore.Components.WebView.Wpf` package instead of Microsoft’s), not as a captured picture: hover and clicks show at once, dragging a group or repository works beyond the window. Showing the window from the notification area can show one frame of empty background before the page.
 
@@ -25,6 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 - The workarounds for the captured picture (waiting for the GPU copy, restarting the capture, holding the mouse while dragging) and `RepoBoard.App.Tests`, which tested only them, are removed. `Measure-PictureDelay.ps1` sees an opened row again; `Invoke-RealClick.ps1 -ViaX/-ViaY` drags out of the window and back.
 - A test checks that every shipped package stands with its version in `THIRD-PARTY-NOTICES.txt`.
+- `Start-TestInstance.ps1 -Lang none -Theme none` starts a test instance without `--lang` and `--theme`, so the saved settings apply.
 
 ## [1.1.0] - 2026-11-30
 
