@@ -24,3 +24,12 @@ Auftrag des Nutzers (2026-12-01): den Update-Mechanismus von FerretSharp überne
 - `NotesNotAll` nur im Test: der Fall braucht mehr als 10 übersprungene Releases auf GitHub.
 - Wirkt erst beim Update **von** einem Release, das diese Änderung enthält – den Dialog zeigt die installierte Version.
 - FerretSharp hat dieselbe Lücke (Portable, mehr als 10 Releases ohne Hinweis); dort nicht geändert.
+- „Vollständig“ heißt vollständig, soweit der Feed reicht: Fehlt einem Release auf GitHub die `releases.win.json` (von Hand veröffentlicht, `vpk upload` gescheitert), überspringt `GitBase.GetReleaseFeed` es still – dessen Notizen fehlen ohne Hinweis. `release.yml` veröffentlicht erst nach einem erfolgreichen `vpk upload`.
+- `FeedRecorder` und die Wahl zwischen Feed und Deltas in `CheckAsync` haben keinen automatischen Test (`RepoBoard.App` hat kein Testprojekt); der E2E lief gegen `SimpleFileSource`. Der Weg über GitHub (je Release ein Feed, zusammengefügt) zeigt sich erst beim ersten echten Update von einem Release mit dieser Änderung: dann prüfen, dass alle übersprungenen Versionen erscheinen.
+
+## Nachtrag: Code-Review (2026-12-01)
+Reviewer-Agent, Stand `abd3f40`: kein S-, kein M-Befund. Entscheidung des Nutzers: „Alle drei“.
+- K1 `AppUpdate.From`: Doku nannte noch die Deltas als Quelle → behoben (Feed über `FromFeed`, Deltas als Rückfall).
+- K2 Release ohne `releases.win.json` fehlt still → kein Code, in der Doku von `FromFeed` und oben unter „Offen“ festgehalten.
+- K3 kein Test für `FeedRecorder` → kein eigenes Testprojekt, oben unter „Offen“ festgehalten.
+- Vorher schon da, nicht geändert: Velopacks Prüfung nimmt keinen `CancellationToken` (abgefangen über `WaitAsync` und `_found` je Version); scheitert der Download einer `releases.win.json`, scheitert die ganze Prüfung.
