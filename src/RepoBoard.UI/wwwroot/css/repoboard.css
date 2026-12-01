@@ -329,8 +329,10 @@ code { font-family: var(--mono); font-size: 12px; }
 .files-head.with-action { display: flex; align-items: center; gap: 6px; }
 .files-head.with-action > span { margin-right: auto; }
 .files-head .btn.small { height: 20px; font-weight: 400; }
-.file .f-discard { display: none; height: 20px; flex: none; padding: 0 4px; }
-.file:hover .f-discard, .file:focus-within .f-discard { display: inline-flex; }
+/* Hidden, not gone: it keeps its room, so the path does not shrink on hover and put discard under the mouse aiming at
+   the path's end. Hidden it takes no Tab; focus on the path shows it, and Tab reaches it next. */
+.file .f-discard { visibility: hidden; height: 20px; flex: none; padding: 0 4px; }
+.file:hover .f-discard, .file:focus-within .f-discard { visibility: visible; }
 
 /* The stash (WP-06): below the commit box, the list scrolls on its own. */
 .stash { margin-top: 8px; display: flex; flex-direction: column; min-height: 0; }
@@ -422,13 +424,19 @@ code { font-family: var(--mono); font-size: 12px; }
 .b-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .b-track { font-size: 11px; color: var(--warn); }
 .b-when { font-size: 11px; color: var(--muted); font-weight: 400; }
-.b-actions { display: flex; gap: 2px; }
+/* Always the last column (counted from the end, so a new column cannot move it): with the date hidden on hover,
+   auto-placement moved the actions one column left. */
+/* Reversed: "Switch" is first in the DOM, so Tab from it reaches the buttons focus reveals, and shows at the right edge. */
+.b-actions { display: flex; flex-direction: row-reverse; gap: 2px; grid-column: -2; }
 /* Merge and rebase only on the branch under the mouse or in focus (WP-07); "Switch" always. */
 .branch-item .b-more { display: none; }
 .branch-item:hover .b-more, .branch-item:focus-within .b-more { display: inline-flex; }
-/* Their buttons need the room: in German at 1440 px the name shrank to nothing (review 0.5.0, A26). */
-.branch-item:hover .b-track, .branch-item:hover .b-when,
-.branch-item:focus-within .b-track, .branch-item:focus-within .b-when { display: none; }
+/* Delete stands apart at the left of the actions, away from "Switch" at the right edge. */
+.b-actions .b-delete { margin-right: 8px; }
+/* Their buttons need the room: in German at 1440 px the name shrank to nothing (review 0.5.0, A26). The current branch
+   has no buttons and keeps its tracking and date. */
+.branch-item:not(.current):hover .b-track, .branch-item:not(.current):hover .b-when,
+.branch-item:not(.current):focus-within .b-track, .branch-item:not(.current):focus-within .b-when { display: none; }
 
 .log { overflow: auto; flex: 1; }
 /* A row of the history (WP-09): no border or padding above and below, so the graph's lines meet the next row's. */

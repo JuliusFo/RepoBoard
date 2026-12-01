@@ -11,6 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 - A group’s header stands apart from the repositories in it: its own background in both color schemes, a stronger line below and a bolder name.
 - Push is off when there is nothing to push (no local commits ahead of the upstream, a detached HEAD, no commit yet); its tooltip says why. A branch never pushed, one whose upstream is gone on the remote and one that pushes to another remote than it pulls from (a fork with `remote.pushDefault` or `pushRemote`) can still be pushed.
 
+### Fixed
+
+- Hovering a branch no longer puts the delete button where “Switch” was: “Switch” keeps its place at the right edge, merge, rebase and delete appear to its left, delete set apart.
+- Hovering a changed file no longer puts “Discard” where the path ended: the button keeps its room, the path does not shrink.
+- Hovering the current branch keeps its tracking and date: it has no buttons that need the room.
+
 ## [1.2.0] - 2026-12-01
 
 ### Added

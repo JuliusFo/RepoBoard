@@ -23,6 +23,7 @@ Zustand und testbare Logik: `ui-state.md`; CSS: `ui-css.md`; WPF-Host: `app-host
 - Tooltips immer als `title`-Attribut (auch an deaktivierten Knöpfen), keine eigenen Tooltip-Komponenten.
 - Ein `string`-Parameter einer Komponente bekommt seinen Wert mit `@`: `Error="@_error"`. Ohne `@` übergibt Razor den Text wörtlich – nur bei Parametern anderer Typen ist `Diff="_diff"` ein Ausdruck. Der Diff zeigte so „_error“, und es baute ohne Warnung (E2E Review 0.4.0).
 - Jeder sichtbare Text aus `BoardText` (bzw. Core-Sätze direkt aus `SyncText`), nie im Markup festgeschrieben.
+- Knöpfe, die erst beim Hover erscheinen, kommen **links** vom festen Knopf dazu; der Knopf, den die Maus ansteuert, bleibt stehen – sonst rutschte in der Branch-Liste „Löschen“ unter die Maus, die auf „Wechseln“ zielte (Hinweis des Nutzers, 2026-12-01). Im DOM steht der feste Knopf trotzdem zuerst (`flex-direction: row-reverse`): Tab springt sonst von ihm in die nächste Zeile, an den Knöpfen vorbei, die erst sein Fokus zeigt (Code-Review des Fixes). Rückwärts (Shift+Tab) erreicht man sie nur über den festen Knopf, nicht aus der nächsten Zeile – gewollt, eine Richtung genügt (Entscheidung des Nutzers, 2026-12-01). Vorschlag (nicht bestätigt): gefährliche Knöpfe stehen dabei abgesetzt am weitesten vom festen Knopf weg.
 
 ## Blazor im WPF-Host (WebView2)
 - **Kein `@ondblclick`:** der Host reicht beim zweiten Klick das Mouse-down doppelt weiter, `dblclick` feuert nie. Doppelklick über `@onclick` mit `e.Detail >= 2`.
