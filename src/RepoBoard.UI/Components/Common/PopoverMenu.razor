@@ -5,10 +5,11 @@
 @inject IJSRuntime JS
 
 @* Events stay in the menu and its backdrop (FerretSharp WP-66): a menu inside a row passed clicks to the row (opens it or
-   folds the group), a press to the row's dragging, a right-click to the row's own menu, Esc and ↑ ↓ to the page. *@
-<div class="popover-backdrop" @onclick="CloseAsync" @onclick:stopPropagation="true" @oncontextmenu="CloseAsync" @oncontextmenu:preventDefault="true"
+   folds the group), a press to the row's dragging, a right-click to the row's own menu, Esc and ↑ ↓ to the page.
+   The empty titles stop the tooltip of the row or header the menu sits in (code review WP-27, K1). *@
+<div class="popover-backdrop" title="" @onclick="CloseAsync" @onclick:stopPropagation="true" @oncontextmenu="CloseAsync" @oncontextmenu:preventDefault="true"
      @oncontextmenu:stopPropagation="true" @onpointerdown:stopPropagation="true"></div>
-<div id="@_id" class="popover ctx-menu" style="@Position" role="menu" aria-label="@Label" tabindex="-1" @onkeydown="OnKeyDown" @onkeydown:stopPropagation="true"
+<div id="@_id" class="popover ctx-menu" title="" style="@Position" role="menu" aria-label="@Label" tabindex="-1" @onkeydown="OnKeyDown" @onkeydown:stopPropagation="true"
      @oncontextmenu:preventDefault="true" @oncontextmenu:stopPropagation="true" @onclick:stopPropagation="true" @onpointerdown:stopPropagation="true">
     @ChildContent
 </div>

@@ -10,7 +10,7 @@
 }
 <div class="ctx-head-block">
     <div class="ctx-head">
-        <span class="ctx-name">@(name is null ? BoardText.Group_None : VisibleText.Of(name))</span>
+        <span class="ctx-name" title="@(name is null ? null : VisibleText.Of(name))">@(name is null ? BoardText.Group_None : VisibleText.Of(name))</span>
     </div>
     <div class="ctx-facts">
         <span class="ctx-fact">@TextFormat.Plural(Section.Members.Count, BoardText.Group_Count_HintOne, BoardText.Group_Count_HintOther)</span>
