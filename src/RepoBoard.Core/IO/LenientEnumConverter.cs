@@ -15,12 +15,21 @@ public sealed class LenientEnumConverter<T> : JsonConverter<T>
     /// <summary>What an unknown name reads as: no member has it, so <c>Enum.IsDefined</c> is false.</summary>
     private static readonly T Unknown = (T)Enum.ToObject(typeof(T), -1);
 
-    public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch
+    public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        JsonTokenType.String => Enum.TryParse<T>(reader.GetString(), ignoreCase: true, out var value) && Enum.IsDefined(value) ? value : Unknown,
-        JsonTokenType.Number when reader.TryGetInt32(out var number) => (T)Enum.ToObject(typeof(T), number),
-        _ => Unknown,
-    };
+        switch (reader.TokenType)
+        {
+            case JsonTokenType.String:
+                return Enum.TryParse<T>(reader.GetString(), ignoreCase: true, out var value) && Enum.IsDefined(value) ? value : Unknown;
+            case JsonTokenType.Number when reader.TryGetInt32(out var number):
+                return (T)Enum.ToObject(typeof(T), number);
+            default:
+                // An object or a list is read to its end: a converter that stops early makes the whole file broken (second
+                // pass of the code review WP-28).
+                reader.Skip();
+                return Unknown;
+        }
+    }
 
     public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
     {

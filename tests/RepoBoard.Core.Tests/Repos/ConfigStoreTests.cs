@@ -121,14 +121,16 @@ public sealed class ConfigStoreTests : IDisposable
 
     /// <summary>
     /// Code review WP-28: a name the enum does not know (<c>"de"</c> as on the command line) takes the default of that
-    /// setting – before, it made the whole file broken, and the board started empty.
+    /// setting – before, it made the whole file broken, and the board started empty. An object or a list in its place too.
     /// </summary>
-    [Fact]
-    public async Task An_unknown_name_of_a_setting_takes_its_default_and_keeps_the_list()
+    [Theory]
+    [InlineData("\"loud\"", "\"auto\"", "\"de\"")]
+    [InlineData("null", "{ \"mode\": \"dark\" }", "[ \"de\" ]")]
+    public async Task An_unknown_value_of_a_setting_takes_its_default_and_keeps_the_list(string notifications, string colorScheme, string language)
     {
         var path = _folder.Combine("a").Replace("\\", "\\\\", StringComparison.Ordinal);
         File.WriteAllText(_store.File, $$"""
-            { "version": 2, "settings": { "notifications": "loud", "colorScheme": "auto", "language": "de", "closeToTray": false },
+            { "version": 2, "settings": { "notifications": {{notifications}}, "colorScheme": {{colorScheme}}, "language": {{language}}, "closeToTray": false },
               "repos": [ { "path": "{{path}}" } ] }
             """);
 
