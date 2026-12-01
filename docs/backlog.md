@@ -16,6 +16,7 @@ Ideen und Themen, die nicht zum aktuellen Paket gehören – nach Bereich. Gepla
 - Beim Zeigen aus dem Infobereich ist ein Bild leer (Themenfarbe, etwa 6–14 ms; WebView2 setzt die Seite beim Verstecken auf `hidden`, WP-26, ADR 0020; vom Nutzer hingenommen, 2026-12-01). Idee, falls es doch stört (Vorschlag, nicht bestätigt): das Fenster beim Zeigen erst nach dem ersten Bild der Seite aufdecken (DWM-Cloaking) – greift in Infobereich und Alt+Tab ein, vorher prüfen.
 - `App.OnExit` wartet ohne Zeitlimit darauf, dass der Host stoppt (`GetAwaiter().GetResult()`); FerretSharp wartet höchstens 8 s. Hängt ein Dienst beim Entsorgen, endet der Prozess nie (Code-Review ADR 0019, vorher schon da).
 - Ein Push ohne Remote `origin` (anderer Name) setzt keinen Upstream – Remote wählen lassen.
+- Push-Knopf aus, obwohl ein Push etwas schickte (Code-Review `fix/group-heads-and-push`): ein Fork nur über `remote.origin.pushurl` (Upstream und Push-Ziel heißen beide `origin`, `PushesElsewhere` vergleicht die Namen) und `push.followTags` mit neuem Tag auf einem gepushten Commit. Wenn es auftritt: das Ziel per `ls-remote` vergleichen oder Push dort anlassen.
 
 ## Gruppen (Fortsetzung von WP-11)
 
