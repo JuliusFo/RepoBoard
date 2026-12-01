@@ -65,7 +65,7 @@ public static class SettingsCatalog
             new(SettingKey.CloseToTray, SettingsPart.General, SettingsText.CloseToTray, SettingsText.CloseToTray_Hint, []),
             new(SettingKey.Autostart, SettingsPart.General, SettingsText.Autostart, SettingsText.Autostart_Hint, []),
             new(SettingKey.Notifications, SettingsPart.General, SettingsText.Notifications, SettingsText.Notifications_Hint, Labels(SettingsOptions.Notifications)),
-            new(SettingKey.AutoSyncInterval, SettingsPart.AutoSync, SettingsText.Interval, SettingsText.Interval_Hint, []),
+            new(SettingKey.AutoSyncInterval, SettingsPart.AutoSync, SettingsText.Interval, SettingsText.Interval_Hint, Labels(SettingsOptions.AutoSyncIntervals)),
             new(SettingKey.AutoSyncPause, SettingsPart.AutoSync, SettingsText.Pause, SettingsText.Pause_Hint, []),
             new(SettingKey.Scan, SettingsPart.Repos, SettingsText.Scan, BoardText.Scan_Hint, [BoardText.Scan]),
             new(SettingKey.CleanUpBranches, SettingsPart.Branches, SettingsText.CleanUp, BoardText.Branches_CleanUpAll_Hint, [BoardText.Branches_CleanUp]),

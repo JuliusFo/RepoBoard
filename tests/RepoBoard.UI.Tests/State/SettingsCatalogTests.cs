@@ -36,6 +36,7 @@ public sealed class SettingsCatalogTests
     /// </summary>
     [Theory]
     [InlineData("dunkel", new[] { SettingKey.ColorScheme })] // an option of the choice
+    [InlineData("15 min", new[] { SettingKey.AutoSyncInterval })] // code review WP-28: the intervals' options too
     [InlineData("DEUTSCH", new[] { SettingKey.Language })]
     [InlineData("infobereich", new[] { SettingKey.CloseToTray, SettingKey.Autostart })]
     [InlineData("zuruck", new SettingKey[0])] // in no row: nothing matches
