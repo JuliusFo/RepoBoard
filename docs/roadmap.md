@@ -87,3 +87,26 @@ Branch `wp/23-heatmap`.
 Branch `wp/24-maintenance`.
 - Größe je Repo (`.git`, Worktree), `git maintenance` ein/aus, `gc`, Hinweise zu LFS (fehlende Objekte, große Dateien ohne LFS).
 - Offen: nur anzeigen oder auch ausführen?
+
+## Technik
+
+#### WP-26 WebView ohne Aufnahme (HWND-WebView2)
+Branch `wp/26-hwnd-webview`, ADR 0020 (Vorschlag). Auftrag des Nutzers: „Ja, Paket vorbereiten“ (2026-12-01), nachdem die Spike-Testversion über RDP „gut funktioniert“ hat. Zuschnitt und Plan sind Vorschläge von Claude (nicht bestätigt).
+- **Braucht** den Fix `fix-webview-rdp-and-restart.md` (PR #25). Der Branch zweigt von dessen Stand ab und kommt nach dem Merge auf `main`.
+- **Plan:**
+  1. Paketwechsel wie im Spike: `Scarlet.AspNetCore.Components.WebView.Wpf` 1.2.2, `Microsoft.AspNetCore.Components.WebView` selbst gepinnt, WebView2 1.0.4314.35.
+  2. Aufnahme-Code entfernen (`WebViewCapture`, `CopyFence`, `CaptureRestartPlan`, `HoldMouseWhileDragging`, Neustart-Haken in `App`/`MainWindow`) samt Tests.
+  3. Das leere erste Bild beim Zeigen aus dem Infobereich untersuchen.
+  4. Doku: ADR 0001 (Stack), ADR 0009/0019 als ersetzt, `CLAUDE.md` §3, `.claude/rules/app-host.md`, `docs/architecture.md`, Backlog-Einträge zur Aufnahme, `CHANGELOG.md`.
+- **Prüfliste** (Konsole und RDP, Testinstanz mit `--data-dir`):
+  - Start, Maximieren/Verkleinern, Minimieren/Wiederherstellen, Infobereich zeigen/verstecken;
+  - Ruhezustand, Sperren/Entsperren, RDP trennen und verbinden;
+  - DPI- und Monitorwechsel;
+  - Hover/Klick (`Measure-Click`), Tippen, Ziehen (auch aus dem Fenster heraus), Tab-Fokus und Alt+Tab, Auswahlfelder;
+  - helles/dunkles Theme ohne weißes Aufblitzen;
+  - Neustart nach einem Update (Testpaket, nie mit packId `RepoBoard`).
+- **Offen:**
+  - Den GPU-Schalter über RDP und `--rdp-software` behalten, oder entfernen (Option fällt weg)?
+  - Gilt das leere erste Bild als hinnehmbar, falls es sich nicht beheben lässt?
+  - Ist ein einzelner Maintainer als Abhängigkeit akzeptabel (Rückweg: Revert)?
+  - Wann folgt FerretSharp (eigener ADR, Airspace dort prüfen)?
