@@ -102,20 +102,23 @@ export function placeBelow(element) {
 
 /**
  * The keys of a menu (WP-27, from FerretSharp's menuKeys without the filter field): the menu takes the focus, so Escape
- * reaches it; ↑ ↓ move the focus through its enabled entries, Enter and Space click the focused one as browsers do. The
- * menu stays in the window as its height becomes known: at `top` if it fits, else as far up as needed.
+ * reaches it; ↑ ↓ – and Tab, Shift+Tab, which stay in the menu (code review WP-27, K4: Tab went on to the row's buttons
+ * behind it, Enter ran them) – move the focus through its enabled entries, Enter and Space click the focused one as
+ * browsers do. The menu stays in the window as its height becomes known: at `top` if it fits, else as far up as needed.
  */
 export function menuKeys(id, top) {
   const menu = document.getElementById(id);
   if (!menu) return;
   menu.focus();
   menu.addEventListener('keydown', e => {
-    if (e.isComposing || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+    const forward = e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey);
+    const back = e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey);
+    if (e.isComposing || (!forward && !back)) return;
+    e.preventDefault();
     const entries = [...menu.querySelectorAll('button:not(:disabled)')].filter(element => element.getClientRects().length > 0);
     if (entries.length === 0) return;
-    e.preventDefault();
     const at = entries.indexOf(document.activeElement);
-    const next = e.key === 'ArrowDown' ? (at + 1) % entries.length : at <= 0 ? entries.length - 1 : at - 1;
+    const next = forward ? (at + 1) % entries.length : at <= 0 ? entries.length - 1 : at - 1;
     entries[next].focus();
     entries[next].scrollIntoView({ block: 'nearest' });
   });
@@ -124,3 +127,4 @@ export function menuKeys(id, top) {
     menu.style.top = Math.max(8, Math.min(top, window.innerHeight - height - 8)) + 'px';
   }).observe(menu);
 }
+
