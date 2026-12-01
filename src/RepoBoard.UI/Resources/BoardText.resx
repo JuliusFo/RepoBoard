@@ -1094,7 +1094,7 @@ Log: {1}</value>
     <value>New group</value>
   </data>
   <data name="Group_New_Hint" xml:space="preserve">
-    <value>Adds a group of repositories – drag a repository by its name onto the group’s header, or use the + of the header</value>
+    <value>Adds a group of repositories – drag a repository by its name onto the group’s header, or use the menu of the row or of the group (⋯ or right-click)</value>
   </data>
   <data name="Group_NamePlaceholder" xml:space="preserve">
     <value>Name of the group</value>
@@ -1107,14 +1107,14 @@ Log: {1}</value>
     <value>Removes the group – its repositories stay on the board, in no group</value>
   </data>
   <data name="Group_Drag_Hint" xml:space="preserve">
-    <value>Drag onto another group’s header to move the group there</value>
+    <value>A click folds it; dragged onto another group’s header, it moves there; a right-click opens its menu</value>
   </data>
   <data name="Group_None" xml:space="preserve">
     <value>No group</value>
     <comment>Header of the repositories that are in no group</comment>
   </data>
   <data name="Group_None_Hint" xml:space="preserve">
-    <value>The repositories in no group – drop one here to take it out of its group</value>
+    <value>The repositories in no group – drop one here to take it out of its group; a right-click opens the menu</value>
   </data>
   <data name="Group_Count_HintOne" xml:space="preserve">
     <value>{0} repository</value>
@@ -1194,5 +1194,111 @@ Log: {1}</value>
   <data name="Toggle_Mixed" xml:space="preserve">
     <value>{0} – on for some</value>
     <comment>{0} = the switch’s own title; said when only some of a group’s repositories have it on</comment>
+  </data>
+  <data name="Group_Menu_Hint" xml:space="preserve">
+    <value>Actions of the group – also on a right-click of its header</value>
+  </data>
+  <data name="GroupMenu_Changes" xml:space="preserve">
+    <value>{0} with changes</value>
+    <comment>{0} = how many repositories of the group have local changes</comment>
+  </data>
+  <data name="GroupMenu_Behind" xml:space="preserve">
+    <value>{0} behind</value>
+    <comment>{0} = how many repositories of the group are behind their upstream</comment>
+  </data>
+  <data name="GroupMenu_AutoSync" xml:space="preserve">
+    <value>Auto-fetch in {0}</value>
+    <comment>{0} = how many repositories of the group have auto-fetch on</comment>
+  </data>
+  <data name="GroupMenu_Rename" xml:space="preserve">
+    <value>Rename the group …</value>
+  </data>
+  <data name="GroupMenu_AssignCaption" xml:space="preserve">
+    <value>Add repos</value>
+    <comment>Caption below an icon in the group menu: put repositories into the group</comment>
+  </data>
+  <data name="GroupMenu_MoveUp" xml:space="preserve">
+    <value>Move the group up</value>
+  </data>
+  <data name="GroupMenu_MoveUpCaption" xml:space="preserve">
+    <value>Up</value>
+    <comment>Caption below an icon: move the group one place up</comment>
+  </data>
+  <data name="GroupMenu_MoveDown" xml:space="preserve">
+    <value>Move the group down</value>
+  </data>
+  <data name="GroupMenu_MoveDownCaption" xml:space="preserve">
+    <value>Down</value>
+    <comment>Caption below an icon: move the group one place down</comment>
+  </data>
+  <data name="GroupMenu_IsFirst" xml:space="preserve">
+    <value>It is the first group already</value>
+  </data>
+  <data name="GroupMenu_IsLast" xml:space="preserve">
+    <value>It is the last group already</value>
+  </data>
+  <data name="GroupMenu_TakeOutCaption" xml:space="preserve">
+    <value>Take out</value>
+    <comment>Caption below an icon: take repositories out of their groups</comment>
+  </data>
+  <data name="GroupMenu_NothingToTakeOut" xml:space="preserve">
+    <value>No repository is in a group</value>
+  </data>
+  <data name="GroupMenu_Remove" xml:space="preserve">
+    <value>Remove the group</value>
+  </data>
+  <data name="GroupName_RenameTitle" xml:space="preserve">
+    <value>Rename “{0}”</value>
+    <comment>{0} = the name of the group</comment>
+  </data>
+  <data name="GroupName_NewFor" xml:space="preserve">
+    <value>{0} goes into the group; a group of that name takes it in.</value>
+    <comment>{0} = the name of the repository</comment>
+  </data>
+  <data name="GroupName_MergesOne" xml:space="preserve">
+    <value>The group “{1}” exists: both are merged, {0} repository moves into it.</value>
+    <comment>{0} = number of repositories (1), {1} = the name of the other group</comment>
+  </data>
+  <data name="GroupName_MergesOther" xml:space="preserve">
+    <value>The group “{1}” exists: both are merged, {0} repositories move into it.</value>
+    <comment>{0} = number of repositories, {1} = the name of the other group</comment>
+  </data>
+  <data name="GroupName_Merge" xml:space="preserve">
+    <value>Merge</value>
+    <comment>Button: merge two groups</comment>
+  </data>
+  <data name="GroupName_Exists" xml:space="preserve">
+    <value>The group “{0}” exists: the repository goes into it.</value>
+    <comment>{0} = the name of the group</comment>
+  </data>
+  <data name="GroupName_Move" xml:space="preserve">
+    <value>Move</value>
+    <comment>Button: move the repository into the group</comment>
+  </data>
+  <data name="GroupName_Create" xml:space="preserve">
+    <value>Create</value>
+    <comment>Button: create the group</comment>
+  </data>
+  <data name="RepoMenu_Hint" xml:space="preserve">
+    <value>More for this repository – also on a right-click of its row</value>
+  </data>
+  <data name="RepoMenu_GroupHint" xml:space="preserve">
+    <value>The group it is in</value>
+  </data>
+  <data name="RepoMenu_MoveToGroup" xml:space="preserve">
+    <value>Move to group</value>
+  </data>
+  <data name="RepoMenu_MoveToTitle" xml:space="preserve">
+    <value>Moves it into “{0}”</value>
+    <comment>{0} = the name of the group</comment>
+  </data>
+  <data name="RepoMenu_TakeOutTitle" xml:space="preserve">
+    <value>Takes it out of its group; it stays on the board</value>
+  </data>
+  <data name="RepoMenu_NewGroup" xml:space="preserve">
+    <value>New group …</value>
+  </data>
+  <data name="RepoMenu_NewGroupTitle" xml:space="preserve">
+    <value>Makes a group for it – or puts it into the group of the name you type</value>
   </data>
 </root>

@@ -44,3 +44,10 @@ Mit vielen Repos (unter `C:\Dev-Repos` dutzende, dazu Worktrees) ist eine nach N
 ## Folgen
 - Ein Downgrade auf 1.0 zeigt ein leeres Board mit dem Hinweis auf die neuere Datei, bis die neue Version wieder läuft.
 - Neue Regeln für Gruppen (Intervall, Branches für Auto-Pull) gehören zu WP-12 und können an `RepoGroup` anknüpfen.
+
+## Nachtrag: Menüs wie in FerretSharp (WP-27, 2026-12-01)
+
+Wunsch des Nutzers: die Gruppenverwaltung wie in FerretSharp (WP-66 dort), damit sich beide Programme ähnlich anfühlen. Den Plan hat er freigegeben („Ja, umsetzen“); Einzelheiten der Umsetzung sind **Vorschlag (nicht bestätigt)**, Protokoll: `docs/work-packages/wp-27-group-menus.md`.
+- **Entschieden (Plan):** Gruppenkopf schlank – der Kopf selbst wird gezogen, „⋯“ und Rechtsklick öffnen das Gruppenmenü (Fakten, Umbenennen, Repos holen, nach oben/unten, entfernen); Schalter, Fetch und „Aktualisieren“ bleiben im Kopf. Umbenennen im Dialog, ein vorhandener Name legt nach einem Hinweis zusammen. Die Repo-Zeile hat ein Menü mit „In Gruppe verschieben“. „Neue Gruppe“ unter der Tabelle, leere Gruppen und die Liste zum Anhaken bleiben.
+- Ersetzt damit oben: „eine Gruppe zieht man am Griff“ (jetzt am Kopf, ab 5 px über `dragAfter`), das „+“ im Kopf (jetzt „Repos holen …“ im Menü) und „die Reihenfolge der Gruppen geht nur per Ziehen“ (jetzt auch „Nach oben/unten“).
+- Zusammenlegen: die Zielgruppe behält Schreibweise, Platz und Zuklapp-Zustand; nur mit der Zustimmung aus dem Dialog (`mayMerge`) – eine Gruppe des Namens, die erst danach entstand, lehnt den Namen ab.

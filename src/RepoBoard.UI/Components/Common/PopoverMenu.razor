@@ -1,0 +1,61 @@
+@* The frame of every menu (WP-27, from FerretSharp's PopoverMenu; what ModalFrame is for dialogs): a backdrop that closes on
+   a click or another right-click, the menu at the mouse kept inside the window, the focus on it – ↑ ↓ go through its
+   entries, Esc closes. A right-click menu uses it through ContextMenuHost, a "⋯" through MenuButton. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* Events stay in the menu and its backdrop (FerretSharp WP-66): a menu inside a row passed clicks to the row (opens it or
+   folds the group), a press to the row's dragging, a right-click to the row's own menu, Esc and ↑ ↓ to the page.
+   The empty titles stop the tooltip of the row or header the menu sits in (code review WP-27, K1). *@
+<div class="popover-backdrop" title="" @onclick="CloseAsync" @onclick:stopPropagation="true" @oncontextmenu="CloseAsync" @oncontextmenu:preventDefault="true"
+     @oncontextmenu:stopPropagation="true" @onpointerdown:stopPropagation="true"></div>
+<div id="@_id" class="popover ctx-menu" title="" style="@Position" role="menu" aria-label="@Label" tabindex="-1" @onkeydown="OnKeyDown" @onkeydown:stopPropagation="true"
+     @oncontextmenu:preventDefault="true" @oncontextmenu:stopPropagation="true" @onclick:stopPropagation="true" @onpointerdown:stopPropagation="true">
+    @ChildContent
+</div>
+
+@code {
+    private readonly string _id = "menu-" + Guid.NewGuid().ToString("N");
+
+    /// <summary>Where it opens, and the window's size.</summary>
+    [Parameter, EditorRequired] public MenuPlacement At { get; set; } = null!;
+
+    /// <summary>Read by screen readers (the repository's or the group's name).</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    [Parameter] public double Width { get; set; } = 320;
+
+    /// <summary>For the first placement; dom.js menuKeys corrects it once rendered.</summary>
+    [Parameter] public double EstimatedHeight { get; set; } = 230;
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private DomModule? _dom;
+
+    private DomModule Dom => _dom ??= new(JS);
+
+    private string Position
+    {
+        get
+        {
+            var (left, top) = At.Clamped(Width, EstimatedHeight);
+            return FormattableString.Invariant($"position: fixed; left: {left:0}px; top: {top:0}px; width: {Width:0}px;");
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Dom.InvokeAsync<object?>("menuKeys", _id, Math.Max(MenuPlacement.Margin, At.Y));
+        }
+    }
+
+    private Task OnKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? CloseAsync() : Task.CompletedTask;
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+
+    public ValueTask DisposeAsync() => Dom.DisposeAsync();
+}

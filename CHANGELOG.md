@@ -8,9 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 ### Added
 
 - `THIRD-PARTY-NOTICES.txt` next to `RepoBoard.exe` (installer and portable zip): the components RepoBoard ships and their licenses.
+- Group menus as in FerretSharp: “⋯” or a right-click on a group’s header shows how many of its repositories have changes, are behind or sync on their own, and renames the group, adds repositories, moves it up or down (also without a mouse) and removes it. Renaming a group onto another’s name merges both after saying so.
+- A repository’s menu (“⋯” or a right-click on its row): move it into another group, out of its group, or into a new one.
 
 ### Changed
 
+- A group’s header is slimmer: no grip, rename and remove buttons – the header itself is dragged to reorder, a click still folds it. Renaming and “New group” open a small dialog instead of a field in the header.
 - The page is shown by the classic WebView2 window again (from the `Scarlet.AspNetCore.Components.WebView.Wpf` package instead of Microsoft’s), not as a captured picture: hover and clicks show at once, dragging a group or repository works beyond the window. Showing the window from the notification area can show one frame of empty background before the page.
 
 ### Fixed

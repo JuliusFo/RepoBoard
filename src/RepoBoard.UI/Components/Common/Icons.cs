@@ -25,9 +25,17 @@ internal static class Icons
     public static readonly MarkupString RemoveFromBoard = Svg(
         """<path d="M11 12H3"/><path d="M16 6H3"/><path d="M16 18H3"/><path d="m19 10-4 4"/><path d="m15 10 4 4"/>""");
 
-    /// <summary>Lucide <c>grip-vertical</c>: the handle a group is dragged by (WP-11; from FerretSharp's <c>Icons.cs</c>).</summary>
-    public static readonly MarkupString Grip = Svg(
-        """<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>""");
+    /// <summary>Lucide <c>ellipsis</c>: a menu of more actions (WP-27; from FerretSharp's <c>Icons.cs</c>).</summary>
+    public static readonly MarkupString More = Svg(
+        """<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>""");
+
+    /// <summary>Lucide <c>arrow-up</c>: moves an entry up – a group in the board's order (WP-27; from FerretSharp's <c>Icons.cs</c>).</summary>
+    public static readonly MarkupString ArrowUp = Svg(
+        """<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>""");
+
+    /// <summary>Lucide <c>arrow-down</c>: moves an entry down (WP-27; from FerretSharp's <c>Icons.cs</c>).</summary>
+    public static readonly MarkupString ArrowDown = Svg(
+        """<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>""");
 
     /// <summary>Lucide <c>pencil</c>: rename (a group, WP-11; from FerretSharp's <c>Icons.cs</c>).</summary>
     public static readonly MarkupString Rename = Svg(
@@ -114,6 +122,12 @@ internal static class Icons
     /// <summary>Lucide <c>undo-2</c>: discards the unstaged changes of a file (WP-06) – they go into the stash list, a new file to the recycle bin.</summary>
     public static readonly MarkupString Undo = Svg(
         """<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>""");
+
+    /// <summary>
+    /// An icon as a fragment, for a component's parameter (QuickAction, MenuEntry; WP-27): markup stays in this file
+    /// (<c>ArchitectureTests.Markup_comes_only_from_the_icons</c>).
+    /// </summary>
+    public static RenderFragment Fragment(MarkupString icon) => builder => builder.AddContent(0, icon);
 
     private static MarkupString Svg(string paths) =>
         new($"""<svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{paths}</svg>""");

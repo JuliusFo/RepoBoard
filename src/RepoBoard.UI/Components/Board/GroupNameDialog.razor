@@ -1,0 +1,99 @@
+@* A group's name to type (WP-27, as FerretSharp's GroupNameDialog): renaming a group – a name another group has merges both
+   after saying so –, a new group, or "New group …" of a repository's menu (a name a group has takes it in). Enter saves,
+   Esc cancels; why a name is refused stays below the field. *@
+@inherits BoardComponent
+
+@{
+    var rename = Group is { } from && !string.IsNullOrWhiteSpace(_name) ? Board.PlanRename(from, _name).Plan : null;
+    var existing = Group is null && RepoGroup.Clean(_name) is { } cleaned ? Board.Groups.FirstOrDefault(g => RepoGroup.Names.Equals(g.Name, cleaned)) : null;
+    var canSave = RepoGroup.Clean(_name) is not null && rename?.IsUnchanged != true && (Group is null || rename is not null) && !_saving;
+    _shown = rename;
+}
+<ModalFrame Label="@Title" OnCancel="OnClose" InitialFocus="() => FocusQuietlyAsync(_input)">
+    <header>
+        <span>@Title</span>
+        <button class="btn icon-only ghost" title="@BoardText.Dialog_Close" @onclick="OnClose">@Icons.Close</button>
+    </header>
+    <div class="dialog-body group-name-body">
+        @if (Repo is { } repo)
+        {
+            <p class="muted">@TextFormat.Format(BoardText.GroupName_NewFor, VisibleText.Of(repo.Name))</p>
+        }
+        <input @ref="_input" class="field" value="@_name" maxlength="@RepoGroup.MaxNameLength" placeholder="@BoardText.Group_NamePlaceholder"
+               aria-label="@BoardText.Group_NamePlaceholder" autocomplete="off"
+               @oninput="e => { _name = (string?)e.Value ?? string.Empty; _problem = null; }" @onkeydown="OnKeyDown" />
+        @if (rename is { Merges: true })
+        {
+            <div class="note warn" role="alert">
+                @TextFormat.Plural(rename.Repos, BoardText.GroupName_MergesOne, BoardText.GroupName_MergesOther, VisibleText.Of(rename.To))
+            </div>
+        }
+        else if (existing is not null && Repo is not null)
+        {
+            <div class="note">@TextFormat.Format(BoardText.GroupName_Exists, VisibleText.Of(existing.Name))</div>
+        }
+        @if (_problem is { } problem)
+        {
+            <div class="note failed" role="alert">@VisibleText.Of(problem)</div>
+        }
+    </div>
+    <footer>
+        <span class="spacer"></span>
+        <button class="btn ghost" @onclick="OnClose">@BoardText.Dialog_Cancel</button>
+        <button class="btn primary" disabled="@(!canSave)" @onclick="SaveAsync">
+            @(rename is { Merges: true } ? BoardText.GroupName_Merge
+                : Group is not null ? BoardText.Group_Rename
+                : Repo is not null ? BoardText.GroupName_Move
+                : BoardText.GroupName_Create)
+        </button>
+    </footer>
+</ModalFrame>
+
+@code {
+    /// <summary>The group to rename; null for a new one.</summary>
+    [Parameter] public string? Group { get; set; }
+
+    /// <summary>The repository that goes into the new group ("New group …" of its menu); null for an empty group.</summary>
+    [Parameter] public RepoState? Repo { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private ElementReference _input;
+    private string _name = "";
+    private string? _problem;
+    private bool _saving;
+
+    /// <summary>The plan the dialog showed last: only a merge it named may happen on the click.</summary>
+    private GroupRename? _shown;
+
+    private string Title => Group is { } group ? TextFormat.Format(BoardText.GroupName_RenameTitle, VisibleText.Of(group)) : BoardText.Group_New;
+
+    protected override void OnInitialized() => _name = Group ?? "";
+
+    private Task OnKeyDown(KeyboardEventArgs e) => e.Key == "Enter" ? SaveAsync() : Task.CompletedTask;
+
+    private Task SaveAsync() => GuardAsync(async () =>
+    {
+        if (_saving || RepoGroup.Clean(_name) is null)
+        {
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            // A merge only after the dialog said so (_shown): a group of that name made meanwhile refuses the name instead.
+            _problem = Group is { } from ? await Board.RenameGroupAsync(from, _name, mayMerge: _shown is { Merges: true }, default)
+                : Repo is { } repo ? await Board.SetNewGroupAsync(repo, _name, default)
+                : await Board.AddGroupAsync(_name, default);
+            if (_problem is null)
+            {
+                await OnClose.InvokeAsync();
+            }
+        }
+        finally
+        {
+            _saving = false;
+        }
+    });
+}

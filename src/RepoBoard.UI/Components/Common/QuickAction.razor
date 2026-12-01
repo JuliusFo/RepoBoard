@@ -1,0 +1,27 @@
+@* One action of a QuickBar (WP-27, from FerretSharp's QuickAction): an icon with a caption below, its name and what it does
+   in the tooltip, disabled with the reason. *@
+
+<button type="button" class="quick-btn" role="menuitem" disabled="@(Unavailable is not null)" title="@Tooltip" aria-label="@Label" @onclick="OnClick">
+    @Icon
+    <span class="quick-caption">@Caption</span>
+</button>
+
+@code {
+    [Parameter, EditorRequired] public RenderFragment Icon { get; set; } = null!;
+
+    /// <summary>The action's name: first line of the tooltip.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>A word or two below the icon.</summary>
+    [Parameter, EditorRequired] public string Caption { get; set; } = "";
+
+    /// <summary>What the action does: second line of the tooltip.</summary>
+    [Parameter] public string? Title { get; set; }
+
+    /// <summary>Why the action is not possible here; null if it is.</summary>
+    [Parameter] public string? Unavailable { get; set; }
+
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    private string Tooltip => (Unavailable ?? Title) is { Length: > 0 } second ? Label + Environment.NewLine + second : Label;
+}

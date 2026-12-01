@@ -9,6 +9,7 @@ Ideen und Themen, die nicht zum aktuellen Paket gehören – nach Bereich. Gepla
 - Kopfzeile: seit WP-11 passt sie bei 1440 px auf Deutsch knapp in eine Zeile (Scannen im Menü, „Alle fetchen“ als Symbol, Entscheidung des Nutzers); der Update-Knopf (WP-10) oder „Auto-Sync pausiert“ schieben die Knöpfe rechts in eine zweite Zeile. Ein weiterer Knopf dort braucht wieder Platz.
 - Installer und Updates unsigniert (WP-10, ADR 0007): SmartScreen warnt; Signieren wie in FerretSharp (Kosten, SignPath) im Blick behalten.
 - Theme und Sprache folgen Windows; eine Einstellungsseite fehlt (ADR 0005). Passt zu WP-12 oder WP-16, falls dort Einstellungen dazukommen.
+- **Einstellungen wie in FerretSharp** (Wunsch des Nutzers, 2026-12-01, eventuell eigenes Paket): statt des Popovers `SettingsMenu` eine Einstellungsseite wie FerretSharps `SettingsPage` – Abschnitte links zum Springen, Suche über alle Einstellungen (`SettingsCatalog`), je Abschnitt eine Komponente (`SettingsChoice`, Hinweistexte). Kandidaten für Abschnitte: Allgemein (Schließen in den Infobereich, Autostart, Benachrichtigungen), Auto-Sync (Pause), Repos (Ordner scannen), Branches (Aufräumen), Updates; dazu Theme und Sprache (Zeile darüber). Nach dem Paket „Gruppen wie FerretSharp“ angehen, das die Menü-Bausteine aus FerretSharp mitbringt.
 - Schwärzen in git-Meldungen (`GitSecrets`, vor v0.1.0) erkennt Tokens ohne festes Präfix nur in einer URL: ein Azure-DevOps-PAT oder ein anderes Geheimnis, das ein Server frei in eine `remote:`-Zeile schreibt, bliebe sichtbar. Weitere Muster ergänzen, wenn eines auftaucht.
 - Repos ohne Dateiwächter (Netzlaufwerk, inotify-Grenze, Fehler) liest der Takt weiter alle 20 s (ADR 0011): bei sehr vielen solchen Repos messen.
 - Aus FerretSharp noch nicht übernommen: `UiHangWatch` (UI-Hänger mit Stacks) und `WebViewCrashGuard` (abgestürzter Renderer lädt die Seite neu). Der Größenfehler der Aufnahme („Bild eine Größe hinterher“, `WebViewSizeWatch`) ist mit ADR 0020 weg (WP-26).
@@ -19,7 +20,8 @@ Ideen und Themen, die nicht zum aktuellen Paket gehören – nach Bereich. Gepla
 ## Gruppen (Fortsetzung von WP-11)
 
 - Reihenfolge der Repos innerhalb einer Gruppe per Ziehen (heute nach Namen).
-- Gruppen ohne Maus verschieben (Tastatur oder „nach oben/unten“ im Kopf).
+- Menü der Repo-Zeile (WP-27) um weitere Einträge erweitern wie FerretSharps Verbindungsmenü (Ordner, Terminal, Editor, Entfernen als Leiste) – die Zeile würde schmaler. Vorschlag (nicht bestätigt).
+- Menü auch für Worktree-Zeilen (heute keins; ein Rechtsklick zeigt das Menü der WebView).
 - Beim Hinzufügen und Scannen gleich eine Gruppe wählen.
 - „Alles aktualisieren“ auch für Worktrees – vom Nutzer erst einmal nicht gewollt (2026-11-30, ADR 0018): ein Fast-Forward änderte Dateien unter einer laufenden Session.
 - Auto-Pull überspringt eine lokale Änderung im Weg wie „Alles aktualisieren“ (heute bricht git ab und meldet es als Fehler, ADR 0003).
