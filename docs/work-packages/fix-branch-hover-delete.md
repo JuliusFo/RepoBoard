@@ -32,6 +32,8 @@ Der Nutzer: „Alle vier“.
 3. K – Protokoll und Prüfung mit echter Maus fehlten: diese Datei, Zeile im Index, E2E oben.
 4. K – Regel stand unter „Blazor im WPF-Host“: nach „Bausteine“ verschoben.
 
+Zweiter Durchgang: alle vier Fixes bestätigt. Neu: 5. K – Shift+Tab aus der nächsten Zeile erreicht die Hover-Knöpfe nicht (vorher rückwärts Mergen und Rebasen). Der Nutzer: „Nur Regel ergänzen“ – kein Code, die Regel nennt es als gewollt.
+
 Vorher schon da, nicht behoben (offen, ob in den Backlog):
 - „Verwerfen“ in der Dateiliste erscheint beim Hover am rechten Ende der Zeile, der Pfad schrumpft: ein Klick auf das Ende eines langen Pfads kann „Verwerfen“ treffen (Verdacht; fragt nach, ADR 0016).
 - Hover über die aktuelle Branch-Zeile blendet Tracking und Datum aus, obwohl dort keine Knöpfe erscheinen.
