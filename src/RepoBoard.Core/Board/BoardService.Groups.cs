@@ -216,6 +216,25 @@ public sealed partial class BoardService
         await SavedAsync(null, ct);
     }
 
+    /// <summary>Gives <paramref name="group"/> a color of the palette, or none with null; kept in the configuration.</summary>
+    public async Task SetGroupColorAsync(string group, GroupColor? color, CancellationToken ct)
+    {
+        if (color is { } value && !Enum.IsDefined(value))
+        {
+            throw new ArgumentOutOfRangeException(nameof(color), color, null);
+        }
+
+        lock (_groupsLock)
+        {
+            if (IndexOf(group) is var index and >= 0)
+            {
+                _groups = _groups.SetItem(index, _groups[index] with { Color = color });
+            }
+        }
+
+        await SavedAsync(null, ct);
+    }
+
     /// <summary>Puts <paramref name="repo"/> into <paramref name="group"/> (out of any other: one at most); null takes it out.</summary>
     public Task SetGroupAsync(RepoState repo, string? group, CancellationToken ct) => SetGroupAsync([repo], group, ct);
 

@@ -162,6 +162,32 @@ public sealed class ConfigStoreTests : IDisposable
     }
 
     /// <summary>
+    /// A group's color (decision of the user, 2026-12-01): written as its name, left out when there is none; a name the
+    /// palette does not know, a number outside it, an object or a list in its place reads as none and keeps the group.
+    /// </summary>
+    [Fact]
+    public async Task A_groups_color_is_written_as_its_name_and_an_unknown_one_reads_as_none()
+    {
+        await _store.SaveAsync(new BoardConfig { Groups = [new RepoGroup("Work", Color: GroupColor.Purple), new RepoGroup("Private")] }, Ct);
+        var written = await File.ReadAllTextAsync(_store.File, Ct);
+        Assert.Contains("\"color\": \"purple\"", written, StringComparison.Ordinal);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(written, "\"color\""));
+
+        File.WriteAllText(_store.File, """
+            { "version": 2, "groups": [ { "name": "A", "color": "magenta" }, { "name": "B", "color": 99 }, { "name": "C", "color": { "r": 1 } },
+              { "name": "D", "color": [ "red" ] }, { "name": "E", "color": "TEAL" }, { "name": "F", "color": 0 }, { "name": "G", "color": null } ] }
+            """);
+
+        var load = await _store.LoadAsync(Ct);
+
+        Assert.Null(load.Problem);
+        Assert.Equal(
+            [null, null, null, null, GroupColor.Teal, GroupColor.Blue, null],
+            load.Config.Groups.Select(g => g.Color));
+        Assert.Equal(["A", "B", "C", "D", "E", "F", "G"], load.Config.Groups.Select(g => g.Name));
+    }
+
+    /// <summary>
     /// WP-11: a file of RepoBoard 1.0 (version 1) reads as one without groups and is saved as version 2 – which RepoBoard 1.0
     /// then reads as newer and never saves over, so the groups are not lost by going back.
     /// </summary>

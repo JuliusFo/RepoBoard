@@ -12,7 +12,11 @@ public sealed record RepoEntry(string Path, bool AutoFetch = false, bool AutoPul
 /// <summary>A group of repositories the user made by hand (WP-11, ADR 0018); its place in the list is its place on the board.</summary>
 /// <param name="Name">Unique on the board, compared without case (<see cref="Names"/>).</param>
 /// <param name="Collapsed">Its repositories are hidden under its header.</param>
-public sealed record RepoGroup(string Name, bool Collapsed = false)
+/// <param name="Color">The color of its header, one of a fixed palette; null for none (decision of the user, 2026-12-01).</param>
+public sealed record RepoGroup(
+    string Name,
+    bool Collapsed = false,
+    [property: JsonConverter(typeof(LenientEnumConverter<GroupColor>))] GroupColor? Color = null)
 {
     public const int MaxNameLength = 60;
 
@@ -25,6 +29,23 @@ public sealed record RepoGroup(string Name, bool Collapsed = false)
         var cleaned = new string((name ?? "").Where(c => !char.IsControl(c)).ToArray()).Trim();
         return cleaned.Length is 0 or > MaxNameLength ? null : cleaned;
     }
+}
+
+/// <summary>
+/// The palette a group's color comes from (decision of the user, 2026-12-01: eight fixed colors, no free choice – each is a
+/// token with a light and a dark value, checked for contrast). The names are the values in the configuration and the
+/// <c>data-color</c> of the header – do not rename.
+/// </summary>
+public enum GroupColor
+{
+    Blue,
+    Green,
+    Orange,
+    Red,
+    Purple,
+    Teal,
+    Pink,
+    Gray,
 }
 
 /// <summary>When auto-sync shows a Windows notification (ADR 0006).</summary>
@@ -98,7 +119,11 @@ public sealed record AppSettings
 /// <summary>The content of <see cref="AppPaths.ConfigFile"/>.</summary>
 public sealed record BoardConfig
 {
-    /// <summary>2: groups (WP-11). A file of version 1 reads as one without groups; RepoBoard 1.0 does not save over version 2.</summary>
+    /// <summary>
+    /// 2: groups (WP-11). A file of version 1 reads as one without groups; RepoBoard 1.0 does not save over version 2. A
+    /// group's color (after 1.2) did not raise it: an older RepoBoard reads the file and only drops the colors when it saves –
+    /// with version 3 it could not save the board at all.
+    /// </summary>
     public const int CurrentVersion = 2;
 
     /// <summary>The intervals offered for auto-sync, in minutes.</summary>
