@@ -53,6 +53,7 @@ Einzelheiten im Protokoll.
 
 ## Folgen und Risiken
 
+- **Lizenz:** Der Fork ist Apache-2.0; `THIRD-PARTY-NOTICES.txt` liegt neben `RepoBoard.exe` im Paket (Entscheidung des Nutzers, 2026-12-01), ein Test hält die Liste vollständig.
 - **Ein Maintainer.** Der Fork muss jeder .NET-Version von `BlazorWebView` folgen. Bleibt er stehen, ist der Rückweg ein Revert dieses Pakets; die Umgehungen bleiben in der Git-Historie. Beim Heben des Forks seine Release-Notizen lesen und die Prüfliste aus WP-26 abarbeiten.
 - **Leeres erstes Bild** beim Zeigen aus dem Infobereich: ein Bild in Themenfarbe (siehe Ergebnis), bekannte Grenze.
 - **GPU-Schalter über RDP** (ADR 0019): Die Seite rendert der WebView2-Prozess, nicht WPF. Ob der Schalter und `--rdp-software` noch etwas bringen, zeigt erst ein Vergleich über RDP (offene Frage).

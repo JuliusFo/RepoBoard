@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+### Added
+
+- `THIRD-PARTY-NOTICES.txt` next to `RepoBoard.exe` (installer and portable zip): the components RepoBoard ships and their licenses.
+
 ### Changed
 
 - The page is shown by the classic WebView2 window again (from the `Scarlet.AspNetCore.Components.WebView.Wpf` package instead of Microsoft’s), not as a captured picture: hover and clicks show at once, dragging a group or repository works beyond the window. Showing the window from the notification area can show one frame of empty background before the page.
@@ -17,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 ### Internal
 
 - The workarounds for the captured picture (waiting for the GPU copy, restarting the capture, holding the mouse while dragging) and `RepoBoard.App.Tests`, which tested only them, are removed. `Measure-PictureDelay.ps1` sees an opened row again; `Invoke-RealClick.ps1 -ViaX/-ViaY` drags out of the window and back.
+- A test checks that every shipped package stands with its version in `THIRD-PARTY-NOTICES.txt`.
 
 ## [1.1.0] - 2026-11-30
 

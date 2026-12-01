@@ -24,7 +24,6 @@ Aus `docs/roadmap.md` übernommen. Zuschnitt und Plan sind Vorschläge von Claud
   - Gilt das leere erste Bild als hinnehmbar, falls es sich nicht beheben lässt?
   - Ist ein einzelner Maintainer als Abhängigkeit akzeptabel (Rückweg: Revert)?
   - Wann folgt FerretSharp (eigener ADR, Airspace dort prüfen)?
-- Lizenz: Der Fork ist Apache-2.0 und steht jetzt im `README.md` (Abschnitt License). Installer und Portable-Zip enthalten wie bisher keine Lizenztexte der Pakete; Apache-2.0 verlangt beim Weitergeben eine Kopie der Lizenz – ein `THIRD-PARTY-NOTICES` im Paket wäre sauber (Vorschlag, nicht bestätigt).
 
 ## Gebaut
 - **Pakete** (`Directory.Packages.props`, `RepoBoard.App.csproj`): `Scarlet.AspNetCore.Components.WebView.Wpf` 1.2.2 statt `Microsoft.AspNetCore.Components.WebView.Wpf` 10.0.120. Der Fork behält Namespace und Assemblynamen (`Microsoft.AspNetCore.Components.WebView.Wpf`): XAML und `AddWpfBlazorWebView` bleiben. Den Kern `Microsoft.AspNetCore.Components.WebView` pinnt RepoBoard auf **10.0.14** (wie `Components.Web`; Microsofts WPF-Paket zog nur die Mindestversion 10.0.0, der Fork referenziert 9.0.22). WebView2 1.0.4314.35 (Mindestversion des Forks, darunter NU1109). Pin-Kommentare neu.
@@ -33,6 +32,7 @@ Aus `docs/roadmap.md` übernommen. Zuschnitt und Plan sind Vorschläge von Claud
 - **Bleibt:** `DisplayWatch` (Kommentar ohne den Bezug auf das Control), `WindowTheme` (über `CoreWebView2`, `WEBVIEW2_DEFAULT_BACKGROUND_COLOR` wirkt auch beim HWND-Control), GPU-Schalter über RDP und `--rdp-software` (offene Frage). `ArchitectureTests` unverändert: Der Host darf weiter Prozesse starten, sonst betrifft ihn nichts.
 - **TFM** `net10.0-windows10.0.19041.0` bleibt (Kommentar angepasst): Der Rückweg bleibt ein Revert.
 - **Kommentare:** `dom.js` und `.claude/rules/ui.md` – Ziehen bleibt bei Pointer-Events (gleicher Code wie FerretSharp), die Maus hält das HWND-Control selbst.
+- **`THIRD-PARTY-NOTICES.txt`** (Entscheidung des Nutzers, 2026-12-01: „Ja, THIRD-PARTY-NOTICES ins Paket legen.“): Der Fork ist Apache-2.0 – wie schon Serilog – und verlangt beim Weitergeben eine Kopie der Lizenz; Installer und Zip enthielten bisher keine Lizenztexte. Die Datei liegt in der Wurzel des Repos, `RepoBoard.App.csproj` kopiert sie neben `RepoBoard.exe` (Build und Publish, also auch in `vpk pack`; im Publish-Ordner geprüft). Inhalt: alle ausgelieferten Komponenten (Fork, Serilog, Velopack, WebView2, .NET mit ASP.NET-Core- und Extensions-Paketen, C#/WinRT, Lucide) mit Lizenz und Copyright, danach die vollen Texte (Apache-2.0, MIT von .NET und Velopack, WebView2-Lizenz und -NOTICE aus dem Paket, ISC). Der Fork hat keine eigene Copyright-Zeile, dort steht der Autor laut Paket. Die Hinweise **innerhalb** von .NET, ASP.NET Core, WPF und Windows Forms sind verlinkt, nicht kopiert (zusammen rund 190 KB, versionsabhängig; Vorschlag, nicht bestätigt). `ThirdPartyNoticesTests` (Core) verlangt jedes Paket aus `Directory.Packages.props` außer der Gruppe „Tests“ mit Version in der Datei; Gegenprobe: eine falsche Version von `Serilog.Sinks.File` macht ihn rot. README (License) verweist darauf.
 - **E2E-Werkzeuge:** `Measure-PictureDelay.ps1` vergleicht jeden Streifen in 16 Zellen (seit WP-11 öffnen die Details der ersten Zeile über dem Platz der zweiten mit fast gleicher mittlerer Helligkeit – jeder Klick galt als verloren); `Invoke-RealClick.ps1 -ViaX/-ViaY` für ein Ziehen, das das Fenster verlässt.
 
 ## Untersucht: leeres erstes Bild beim Zeigen aus dem Infobereich
@@ -66,4 +66,3 @@ Testinstanz per `Start-TestInstance.ps1` mit `--data-dir` im Scratch-Ordner, sec
 - Ein leeres Bild (ein Frame, Themenfarbe) beim Zeigen aus dem Infobereich hinnehmbar?
 - Ein einzelner Maintainer als Abhängigkeit (Rückweg: Revert dieses Pakets)?
 - Wann folgt FerretSharp (eigener ADR, Airspace dort prüfen)?
-- Lizenz: Der Fork ist Apache-2.0 und steht jetzt im `README.md` (Abschnitt License). Installer und Portable-Zip enthalten wie bisher keine Lizenztexte der Pakete; Apache-2.0 verlangt beim Weitergeben eine Kopie der Lizenz – ein `THIRD-PARTY-NOTICES` im Paket wäre sauber (Vorschlag, nicht bestätigt).
