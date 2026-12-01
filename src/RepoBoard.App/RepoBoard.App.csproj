@@ -4,8 +4,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <!-- BlazorWebView's WebView2CompositionControl needs the WinRT projection; with net10.0-windows it crashes at start
-         (FerretSharp ADR 0004). -->
+    <!-- Microsoft's BlazorWebView (WebView2CompositionControl) needed the WinRT projection; with net10.0-windows it crashed
+         at start (FerretSharp ADR 0004). Kept with the HWND-based fork (ADR 0020): the way back stays a revert. -->
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <RootNamespace>RepoBoard.App</RootNamespace>
@@ -26,6 +26,12 @@
     <Using Remove="System.Drawing" />
   </ItemGroup>
 
+  <!-- The licenses of the components in the package (Apache-2.0 asks for a copy with every distribution); next to
+       RepoBoard.exe in the build, the portable zip and the installed app. ThirdPartyNoticesTests keeps the list complete. -->
+  <ItemGroup>
+    <None Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Program, window and notification-area icon; drawn by tools/icon/New-AppIcon.ps1. -->
   <ItemGroup>
     <Resource Include="RepoBoard.ico" />
@@ -38,16 +44,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Wpf" />
+    <PackageReference Include="Scarlet.AspNetCore.Components.WebView.Wpf" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Serilog.Extensions.Hosting" />
     <PackageReference Include="Serilog.Sinks.File" />
     <PackageReference Include="Velopack" />
-  </ItemGroup>
-
-  <!-- CopyFence and the WebView2 members WebViewCapture reaches by reflection (ADR 0009). -->
-  <ItemGroup>
-    <InternalsVisibleTo Include="RepoBoard.App.Tests" />
   </ItemGroup>
 
   <ItemGroup>

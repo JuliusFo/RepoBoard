@@ -38,6 +38,10 @@ param(
     # Drags with the button held from X,Y to ToX,ToY (CSS pixels) in small steps.
     [double]$ToX = [double]::NaN,
     [double]$ToY = [double]::NaN,
+    # With -ToX/-ToY: passes this point on the way (CSS pixels, may lie outside the window: a drag that leaves the window
+    # and comes back, WP-26). Only the start and the end must lie in the test instance.
+    [double]$ViaX = [double]::NaN,
+    [double]$ViaY = [double]::NaN,
     # With -ToX/-ToY: keeps the button down this long at the end before releasing (auto-scroll near an edge).
     [int]$HoldMs = 0,
     # Only moves the mouse there (hover).
@@ -109,6 +113,12 @@ if ([RealInput]::GetForegroundWindow() -ne $window) { throw 'Windows refused to 
 $start = ScreenPoint $X $Y
 $drag = -not [double]::IsNaN($ToX)
 $end = if ($drag) { ScreenPoint $ToX $ToY }
+$via = $null
+if ($drag -and -not [double]::IsNaN($ViaX)) {
+    $via = New-Object RealInput+POINT
+    $via.X = [int][Math]::Round($ViaX * $Dpr); $via.Y = [int][Math]::Round($ViaY * $Dpr)
+    [RealInput]::ClientToScreen($window, [ref]$via) | Out-Null
+}
 $flags = @{ Left = 0x0002, 0x0004; Right = 0x0008, 0x0010; Middle = 0x0020, 0x0040 }[$Button]
 
 [RealInput]::MoveTo($start)
@@ -122,11 +132,14 @@ if (-not $MoveOnly) {
             [RealInput]::Mouse($flags[1], 0, 0); Start-Sleep -Milliseconds 60
         }
         [RealInput]::Mouse($flags[0], 0, 0)
-        for ($i = 1; $i -le 10; $i++) {
-            $p = New-Object RealInput+POINT
-            $p.X = $start.X + [int](($end.X - $start.X) * $i / 10); $p.Y = $start.Y + [int](($end.Y - $start.Y) * $i / 10)
-            [RealInput]::MoveTo($p)
-            Start-Sleep -Milliseconds 30
+        $legs = @(if ($via) { @($start, $via), @($via, $end) } else { , @($start, $end) })
+        foreach ($leg in $legs) {
+            for ($i = 1; $i -le 10; $i++) {
+                $p = New-Object RealInput+POINT
+                $p.X = $leg[0].X + [int](($leg[1].X - $leg[0].X) * $i / 10); $p.Y = $leg[0].Y + [int](($leg[1].Y - $leg[0].Y) * $i / 10)
+                [RealInput]::MoveTo($p)
+                Start-Sleep -Milliseconds 30
+            }
         }
         if ($HoldMs -gt 0) { Start-Sleep -Milliseconds $HoldMs }
         [RealInput]::Mouse($flags[1], 0, 0)
@@ -147,6 +160,6 @@ if ($Key) {
     [RealInput]::Key($vk, $false); Start-Sleep -Milliseconds 40; [RealInput]::Key($vk, $true)
 }
 Start-Sleep -Milliseconds 150
-$what = if ($MoveOnly) { 'Moved' } elseif ($drag) { "Dragged ($Button, $($Clicks - 1) click(s) before) to ($($end.X), $($end.Y)) from" } else { "$Button x$Clicks at" }
+$what = if ($MoveOnly) { 'Moved' } elseif ($drag) { "Dragged ($Button, $($Clicks - 1) click(s) before) to ($($end.X), $($end.Y))$(if ($via) { " via ($($via.X), $($via.Y))" }) from" } else { "$Button x$Clicks at" }
 $extra = @(if ($Shift) { "with Shift" }) + @(if ($Key) { "then $Key" })
 "$what ($($start.X), $($start.Y)) $($extra -join ' '); test instance still in front: $([RealInput]::GetForegroundWindow() -eq $window)"

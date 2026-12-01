@@ -9,10 +9,8 @@ namespace RepoBoard.App.Services;
 /// <summary>
 /// Logs what the graphics output runs on and when it changes: at the start remote session (RDP), render tier, monitors
 /// and the primary screen; later every change of the display settings and every switch of the Windows session (RDP
-/// connected/disconnected, locked). On a change of the display settings the WebView's control locks its image without a
-/// limit (FerretSharp ADR 0038) – a hang right after such a line points there. Started before the main window exists: the
-/// handlers of system events run in the order they were added, so the line is written before the control's handler can
-/// hang. From FerretSharp (ADR 0019).
+/// connected/disconnected, locked): a drawing fault in the WebView after sleep, RDP or a monitor change can be matched with
+/// these lines. From FerretSharp (ADR 0019); the capture it was written for is gone with ADR 0020.
 /// </summary>
 public sealed class DisplayWatch(ILogger<DisplayWatch> logger) : IDisposable
 {

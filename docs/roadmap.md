@@ -87,3 +87,7 @@ Branch `wp/23-heatmap`.
 Branch `wp/24-maintenance`.
 - Größe je Repo (`.git`, Worktree), `git maintenance` ein/aus, `gc`, Hinweise zu LFS (fehlende Objekte, große Dateien ohne LFS).
 - Offen: nur anzeigen oder auch ausführen?
+
+## Technik
+
+WP-26 (WebView ohne Aufnahme, HWND-WebView2) ist gebaut, ADR 0020 akzeptiert (2026-12-01); wartet auf den Merge nach PR #25: `docs/work-packages/wp-26-hwnd-webview.md`.

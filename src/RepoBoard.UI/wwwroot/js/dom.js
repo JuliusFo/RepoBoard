@@ -1,5 +1,6 @@
 // Small DOM helpers Blazor cannot do on its own. Dragging taken from FerretSharp (dom.js, WP-50/WP-66 there): pointer
-// events, not HTML5 drag and drop – the WebView sits in a composition control, which passes no OLE drag on.
+// events, not HTML5 drag and drop – FerretSharp's WebView sits in a composition control, which passes no OLE drag on;
+// RepoBoard's HWND-based WebView2 (ADR 0020) keeps the same code.
 
 /**
  * Drags something onto a drop target while the pointer is down (a group's header, WP-11): the target under the pointer –

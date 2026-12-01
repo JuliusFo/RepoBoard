@@ -1,6 +1,7 @@
 <Project>
 
-  <!-- Same versions as FerretSharp (ADR 0001): raise them there and here together. -->
+  <!-- Same versions as FerretSharp (ADR 0001): raise them there and here together. A package the app ships (every group but
+       "Tests") stands with its version in THIRD-PARTY-NOTICES.txt - ThirdPartyNoticesTests fails otherwise (WP-26). -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <!-- A version here also holds for a package that only comes in transitively. -->
@@ -9,11 +10,15 @@
 
   <ItemGroup Label="UI">
     <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="10.0.14" />
-    <PackageVersion Include="Microsoft.AspNetCore.Components.WebView.Wpf" Version="10.0.120" />
-    <!-- BlazorWebView brings 1.0.3179.45, whose composition control never rebuilds its Direct3D devices: after sleep the
-         picture froze (FerretSharp ADR 0038). Pinned to a version that recovers after a display change. WebViewCapture
-         reaches private members of this version (ADR 0009, 0019): after raising it, run RepoBoard.App.Tests and the checks there. -->
-    <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4258.31" />
+    <!-- BlazorWebView for WPF from ScarletKuro's fork (ADR 0020): Microsoft's package shows the page through the
+         composition control, whose captured picture lagged and froze (ADR 0009, 0019). The fork uses the HWND-based WebView2
+         control. Before raising it: read its release notes and run the checklist in docs/work-packages/wp-26-hwnd-webview.md. -->
+    <PackageVersion Include="Scarlet.AspNetCore.Components.WebView.Wpf" Version="1.2.2" />
+    <!-- The fork references the core at 9.0.22: held at the servicing version of Components.Web, so fixes in the core do not
+         wait for the fork. -->
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebView" Version="10.0.14" />
+    <!-- The fork's minimum (lower: NU1109). -->
+    <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
   </ItemGroup>
 
   <ItemGroup Label="Installer and updates">

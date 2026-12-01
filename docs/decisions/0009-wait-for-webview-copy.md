@@ -1,6 +1,6 @@
 # ADR 0009: Jedes WebView-Bild erst zeigen, wenn es da ist
 
-- Status: akzeptiert (Entscheidung des Nutzers, 2026-11-21)
+- Status: akzeptiert (Entscheidung des Nutzers, 2026-11-21). **Nachtrag 2026-12-01:** ersetzt durch ADR 0020 (akzeptiert 2026-12-01) – mit dem HWND-WebView2 gibt es kein aufgenommenes Bild mehr; `CopyFence`, `WebViewCapture` und `RepoBoard.App.Tests` sind in WP-26 entfernt.
 - Datum: 2026-11-21
 - Fix: `fix/webview-copy-fence` (Protokoll `docs/work-packages/fix-webview-copy-fence.md`)
 - Bezug: FerretSharp ADR 0039 (`docs/decisions/0039-wait-for-webview-copy.md` dort, vom Nutzer akzeptiert), Teil „Bilder nicht mehr verwerfen“ aus FerretSharp ADR 0038
