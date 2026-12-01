@@ -1,6 +1,6 @@
 # Klein: Update-Dialog mit den Notizen aller Versionen seit der installierten (`feat/update-notes-from-feed`)
 
-Branch `feat/update-notes-from-feed`, 2026-12-01, noch nicht released.
+Branch `feat/update-notes-from-feed`, 2026-12-01, Release 1.3.0.
 
 Auftrag des Nutzers (2026-12-01): den Update-Mechanismus von FerretSharp übernehmen, „insbesondere, dass angezeigt wird, was sich zwischen der User-Version und der Remote-Version geändert hat, nicht nur seit dem letzten Update“.
 

@@ -1,6 +1,6 @@
 # Feature: Reihenfolge der Repos
 
-Branch `feat/repo-order`, 2026-12-01, noch nicht veröffentlicht (CHANGELOG › Unreleased). Nachtrag zu ADR 0018.
+Branch `feat/repo-order`, 2026-12-01, Release 1.3.0. Nachtrag zu ADR 0018.
 
 Frage des Nutzers: lassen sich Repos innerhalb einer Gruppe verschieben? Bisher nicht – innerhalb einer Gruppe nach Namen sortiert (Backlog-Eintrag aus WP-11).
 

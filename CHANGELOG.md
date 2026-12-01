@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-01
+
 ### Added
 
 - Your own order of the repositories: drag a repository by its name onto another one’s row – a line shows whether it goes above or below, and it joins that row’s group – or use “Up” and “Down” in its menu. “Sort by name” in a group’s menu (also “No group”) puts a group back in the order of names; without groups, “Sort all by name” is in a repository’s menu. Dropped onto its own group’s header, a repository goes last there. A repository put into a group goes last there, a new one last in “No group”. The order is kept in `config.json` as the order of its repositories; it reads as before, since that was sorted by name. An older RepoBoard sorts by name again when it saves.

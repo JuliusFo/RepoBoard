@@ -1,6 +1,6 @@
 # Fix: Gruppenköpfe heben sich ab, Push aus ohne Commits (`fix/group-heads-and-push`)
 
-Branch `fix/group-heads-and-push`, 2026-12-01, nach Release 1.2.0.
+Branch `fix/group-heads-and-push`, 2026-12-01, Release 1.3.0.
 
 Beobachtung des Nutzers (2026-12-01, Bildschirmfoto): „Die Gruppenköpfe heben sich fast nicht von den Repos ab; ich kann Push drücken, auch wenn gar keine lokalen Commits da sind.“ Entscheidung des Nutzers: „Ja, beides“ umsetzen.
 

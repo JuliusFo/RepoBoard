@@ -1,6 +1,6 @@
 # Feature: Farbe je Gruppe
 
-Branch `feat/group-colors`, 2026-12-01, noch nicht veröffentlicht (CHANGELOG › Unreleased). Nachtrag zu ADR 0018.
+Branch `feat/group-colors`, 2026-12-01, Release 1.3.0. Nachtrag zu ADR 0018.
 
 Frage des Nutzers nach PR #31 (eigene Hintergrund-Tokens für die Gruppenköpfe): kann jede Gruppe optional eine eigene Farbe bekommen?
 

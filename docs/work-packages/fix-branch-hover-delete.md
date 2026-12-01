@@ -1,6 +1,6 @@
 # Fix: Beim Hover liegt „Löschen“ unter der Maus (`claude/branch-selection-delete-icon-c14a1a`)
 
-Branch `claude/branch-selection-delete-icon-c14a1a`, 2026-12-01, PR JuliusFo/RepoBoard#32.
+Branch `claude/branch-selection-delete-icon-c14a1a`, 2026-12-01, PR JuliusFo/RepoBoard#32, Release 1.3.0.
 
 Hinweis des Nutzers (2026-12-01, mit Bildschirmfoto): In der Branch-Liste steht „Wechseln“ am rechten Rand. Fährt die Maus darauf, erscheinen Mergen, Rebasen und das Löschen-Symbol – und das Symbol liegt genau dort, wo die Maus ist. „Die Gefahr ist groß, dass man einen Branch löscht.“ (Löschen fragt seit WP-08 nach, ADR 0017; ein Fehlklick löschte also nie direkt.)
 
