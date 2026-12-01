@@ -27,6 +27,17 @@ public enum UpdateOutcome
 /// <param name="Text">What happened, for the list: commits pulled, the reason it was skipped, git's message.</param>
 public sealed record UpdateResult(RepoState Repo, UpdateOutcome Outcome, string Text);
 
+/// <summary>What renaming a group does (WP-27, <see cref="BoardService.PlanRename"/>).</summary>
+/// <param name="From">The group as the board shows it.</param>
+/// <param name="To">Its new name – with <paramref name="Merges"/>, the other group's own spelling.</param>
+/// <param name="Merges">Another group has the name: the repositories go into it, and this group is gone.</param>
+/// <param name="Repos">How many repositories go with it.</param>
+public sealed record GroupRename(string From, string To, bool Merges, int Repos)
+{
+    /// <summary>The name it has already, spelled the same: nothing to save.</summary>
+    public bool IsUnchanged => !Merges && string.Equals(From, To, StringComparison.Ordinal);
+}
+
 public sealed partial class BoardService
 {
     // ---------- groups (WP-11, ADR 0018) ----------
@@ -46,7 +57,7 @@ public sealed partial class BoardService
         string? problem;
         lock (_groupsLock)
         {
-            problem = NameProblem(name, except: null, out var cleaned);
+            problem = NameProblem(name, out var cleaned);
             if (problem is null)
             {
                 _groups = _groups.Add(new RepoGroup(cleaned!));
@@ -56,20 +67,82 @@ public sealed partial class BoardService
         return await SavedAsync(problem, ct);
     }
 
-    /// <summary>Renames <paramref name="group"/> and moves its repositories with it; null if renamed, else why not.</summary>
-    public async Task<string?> RenameGroupAsync(string group, string name, CancellationToken ct)
+    /// <summary>
+    /// What renaming <paramref name="group"/> to <paramref name="name"/> would do (WP-27, as FerretSharp's group rename): the
+    /// dialog shows it before the click. Null with the reason for a name that is no group name; null without one for a group
+    /// that is gone.
+    /// </summary>
+    public (GroupRename? Plan, string? Problem) PlanRename(string group, string name)
+    {
+        if (RepoGroup.Clean(name) is not { } cleaned)
+        {
+            return (null, TextFormat.Format(SyncText.Group_NameInvalid, RepoGroup.MaxNameLength));
+        }
+
+        var groups = _groups;
+        if (groups.FirstOrDefault(g => RepoGroup.Names.Equals(g.Name, group)) is not { } from)
+        {
+            return (null, null);
+        }
+
+        // Another group of that name: merged into it, under its own spelling and at its place.
+        var other = groups.FirstOrDefault(g => RepoGroup.Names.Equals(g.Name, cleaned) && !RepoGroup.Names.Equals(g.Name, group));
+        return (new GroupRename(from.Name, other?.Name ?? cleaned, other is not null, InGroup(from.Name).Count), null);
+    }
+
+    /// <summary>
+    /// Renames <paramref name="group"/> and moves its repositories with it; null if renamed, else why not. A name another group
+    /// has merges both – the repositories into that group, which keeps its place and state – only with
+    /// <paramref name="mayMerge"/>, the answer to the dialog that said so (WP-27): a group of that name that appeared after the
+    /// dialog showed the plan refuses the name instead.
+    /// </summary>
+    public async Task<string?> RenameGroupAsync(string group, string name, bool mayMerge, CancellationToken ct)
     {
         string? problem;
         lock (_groupsLock)
         {
-            problem = NameProblem(name, except: group, out var cleaned);
-            if (problem is null && IndexOf(group) is var index and >= 0)
+            (var plan, problem) = PlanRename(group, name);
+            if (plan is { Merges: true } && !mayMerge)
             {
-                _groups = _groups.SetItem(index, _groups[index] with { Name = cleaned! });
-                foreach (var repo in InGroup(group))
+                problem = TextFormat.Format(SyncText.Group_NameTaken, plan.To);
+            }
+            else if (plan is not null)
+            {
+                foreach (var repo in InGroup(plan.From))
                 {
-                    repo.Entry = repo.Entry with { Group = cleaned };
+                    repo.Entry = repo.Entry with { Group = plan.To };
                 }
+
+                var index = IndexOf(plan.From);
+                _groups = plan.Merges ? _groups.RemoveAt(index) : _groups.SetItem(index, _groups[index] with { Name = plan.To });
+            }
+        }
+
+        return await SavedAsync(problem, ct);
+    }
+
+    /// <summary>
+    /// Puts <paramref name="repo"/> into the group named <paramref name="name"/> – "New group …" of its menu (WP-27): a name
+    /// a group has takes it in, as FerretSharp does; another starts a new group at the end. Null if done, else why not.
+    /// </summary>
+    public async Task<string?> SetNewGroupAsync(RepoState repo, string name, CancellationToken ct)
+    {
+        string? problem = null;
+        lock (_groupsLock)
+        {
+            if (RepoGroup.Clean(name) is not { } cleaned)
+            {
+                problem = TextFormat.Format(SyncText.Group_NameInvalid, RepoGroup.MaxNameLength);
+            }
+            else if (!repo.IsWorktree)
+            {
+                var existing = _groups.FirstOrDefault(g => RepoGroup.Names.Equals(g.Name, cleaned));
+                if (existing is null)
+                {
+                    _groups = _groups.Add(new RepoGroup(cleaned));
+                }
+
+                repo.Entry = repo.Entry with { Group = existing?.Name ?? cleaned };
             }
         }
 
@@ -105,6 +178,24 @@ public sealed partial class BoardService
                 var moved = _groups[from];
                 var rest = _groups.RemoveAt(from);
                 _groups = rest.Insert(Math.Clamp(index, 0, rest.Count), moved);
+            }
+        }
+
+        await SavedAsync(null, ct);
+    }
+
+    /// <summary>
+    /// "Up" (-1) or "down" (+1) in a group's menu (WP-27): worked out on the list as it is when it is its turn, so quick
+    /// clicks add up (FerretSharp, review of WP-66).
+    /// </summary>
+    public async Task MoveGroupByAsync(string group, int step, CancellationToken ct)
+    {
+        lock (_groupsLock)
+        {
+            if (IndexOf(group) is var from and >= 0)
+            {
+                var moved = _groups[from];
+                _groups = _groups.RemoveAt(from).Insert(Math.Clamp(from + step, 0, _groups.Count - 1), moved);
             }
         }
 
@@ -172,7 +263,7 @@ public sealed partial class BoardService
 
     private int IndexOf(string group) => _groups.FindIndex(g => RepoGroup.Names.Equals(g.Name, group));
 
-    private string? NameProblem(string name, string? except, out string? cleaned)
+    private string? NameProblem(string name, out string? cleaned)
     {
         cleaned = RepoGroup.Clean(name);
         if (cleaned is null)
@@ -182,7 +273,7 @@ public sealed partial class BoardService
 
         var taken = cleaned;
         // The group's own spelling: "work" typed is refused as "Work", the name the board shows.
-        return _groups.FirstOrDefault(g => RepoGroup.Names.Equals(g.Name, taken) && !RepoGroup.Names.Equals(g.Name, except)) is { } other
+        return _groups.FirstOrDefault(g => RepoGroup.Names.Equals(g.Name, taken)) is { } other
             ? TextFormat.Format(SyncText.Group_NameTaken, other.Name)
             : null;
     }

@@ -64,8 +64,8 @@ public sealed class BoardGroupTests : IDisposable
         await board.SetGroupAsync(Repo(board, "a"), "Work", Ct);
         await board.SetGroupAsync(Repo(board, "b"), "Private", Ct);
 
-        Assert.Null(await board.RenameGroupAsync("Work", "work", Ct)); // only the case: still the same group
-        Assert.Null(await board.RenameGroupAsync("work", "Job", Ct));
+        Assert.Null(await board.RenameGroupAsync("Work", "work", mayMerge: false, Ct)); // only the case: still the same group
+        Assert.Null(await board.RenameGroupAsync("work", "Job", mayMerge: false, Ct));
         await board.RemoveGroupAsync("Private", Ct);
 
         var reloaded = await ReloadAsync();
@@ -87,7 +87,7 @@ public sealed class BoardGroupTests : IDisposable
         name = name == "toolong" ? new string('x', RepoGroup.MaxNameLength + 1) : name;
 
         var added = await board.AddGroupAsync(name, Ct);
-        var renamed = await board.RenameGroupAsync("Other", name, Ct);
+        var renamed = await board.RenameGroupAsync("Other", name, mayMerge: false, Ct);
 
         var expected = name == "taken"
             ? TextFormat.Format(SyncText.Group_NameTaken, "Taken") // as the board shows it
@@ -95,6 +95,68 @@ public sealed class BoardGroupTests : IDisposable
         Assert.Equal(expected, added);
         Assert.Equal(expected, renamed);
         Assert.Equal(["Taken", "Other"], (await ReloadAsync()).Groups.Select(g => g.Name));
+    }
+
+    /// <summary>
+    /// A name another group has merges both (WP-27, as FerretSharp): the dialog shows the plan, the click allows it, and the
+    /// group merged into keeps its spelling, place and state. Without the dialog's yes the name is refused.
+    /// </summary>
+    [Fact]
+    public async Task Renaming_onto_another_groups_name_merges_them_only_when_allowed()
+    {
+        var board = await BoardAsync();
+        await board.AddGroupAsync("Work", Ct);
+        await board.AddGroupAsync("Private", Ct);
+        await board.AddGroupAsync("Tools", Ct);
+        await board.SetGroupAsync(Repo(board, "a"), "Work", Ct);
+        await board.SetGroupAsync(Repo(board, "b"), "Private", Ct);
+        await board.SetGroupCollapsedAsync("Private", true, Ct);
+
+        Assert.Equal((new GroupRename("Work", "Private", Merges: true, Repos: 1), null), board.PlanRename("Work", " private "));
+        Assert.True(board.PlanRename("Work", "Work").Plan!.IsUnchanged);
+        Assert.Equal((null, null), board.PlanRename("Gone", "Private"));
+        Assert.Equal(TextFormat.Format(SyncText.Group_NameTaken, "Private"), await board.RenameGroupAsync("Work", "private", mayMerge: false, Ct));
+
+        Assert.Null(await board.RenameGroupAsync("Work", "private", mayMerge: true, Ct));
+
+        var reloaded = await ReloadAsync();
+        Assert.Equal([new RepoGroup("Private", Collapsed: true), new RepoGroup("Tools")], reloaded.Groups);
+        Assert.Equal(["Private", "Private", null], reloaded.Repos.Select(r => r.Entry.Group));
+    }
+
+    /// <summary>"Up" and "down" of a group's menu (WP-27): two quick clicks both count, the ends stay ends.</summary>
+    [Fact]
+    public async Task Up_and_down_move_a_group_one_place_and_quick_clicks_add_up()
+    {
+        var board = await BoardAsync();
+        foreach (var name in new[] { "A", "B", "C" })
+        {
+            await board.AddGroupAsync(name, Ct);
+        }
+
+        await Task.WhenAll(board.MoveGroupByAsync("C", -1, Ct), board.MoveGroupByAsync("C", -1, Ct));
+        await board.MoveGroupByAsync("C", -1, Ct); // first already
+        await board.MoveGroupByAsync("A", 1, Ct);
+
+        Assert.Equal(["C", "B", "A"], (await ReloadAsync()).Groups.Select(g => g.Name));
+        await board.MoveGroupByAsync("A", 1, Ct); // last already
+        Assert.Equal(["C", "B", "A"], board.Groups.Select(g => g.Name));
+    }
+
+    /// <summary>"New group …" of a repository's menu (WP-27): a new name starts a group at the end, a known one takes it in.</summary>
+    [Fact]
+    public async Task A_new_group_for_a_repository_is_made_or_found_by_its_name()
+    {
+        var board = await BoardAsync();
+        await board.AddGroupAsync("Tools", Ct);
+
+        Assert.Null(await board.SetNewGroupAsync(Repo(board, "a"), " Work ", Ct));
+        Assert.Null(await board.SetNewGroupAsync(Repo(board, "b"), "work", Ct));
+        Assert.Equal(TextFormat.Format(SyncText.Group_NameInvalid, RepoGroup.MaxNameLength), await board.SetNewGroupAsync(Repo(board, "c"), " ", Ct));
+
+        var reloaded = await ReloadAsync();
+        Assert.Equal(["Tools", "Work"], reloaded.Groups.Select(g => g.Name));
+        Assert.Equal(["Work", "Work", null], reloaded.Repos.Select(r => r.Entry.Group));
     }
 
     /// <summary>A group removed while the row's menu was open takes nothing: the repository stays where it was.</summary>
