@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-01
+
 ### Added
 
 - `THIRD-PARTY-NOTICES.txt` next to `RepoBoard.exe` (installer and portable zip): the components RepoBoard ships and their licenses.

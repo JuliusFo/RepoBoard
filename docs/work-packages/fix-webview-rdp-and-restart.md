@@ -1,6 +1,6 @@
 # Fix: Bild verrutscht nach Start/Minimieren, Text hinkt (GPU über RDP, Neustart der Aufnahme)
 
-Branch `claude/repoboard-ui-alignment-fix-d1d774`, 2026-11-30. ADR 0019.
+Branch `claude/repoboard-ui-alignment-fix-d1d774`, 2026-11-30, Release 1.2.0. ADR 0019.
 
 Meldung des Nutzers: Nach dem Start oder nach Minimieren/Maximieren sind die UI-Elemente verrutscht, Text kommt nur langsam an – „genau dasselbe haben wir in FerretSharp schon behoben“. Hinweis des Nutzers: FerretSharp schaltet zusätzlich die Hardware-Beschleunigung ein.
 

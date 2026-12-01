@@ -1,6 +1,6 @@
 # WP-27: Gruppenverwaltung wie in FerretSharp
 
-Branch `wp/27-group-menus`, 2026-12-01, noch ohne Release. Nachtrag zu ADR 0018.
+Branch `wp/27-group-menus`, 2026-12-01, Release 1.2.0. Nachtrag zu ADR 0018.
 
 Wunsch des Nutzers (2026-12-01): „Können wir die Gruppen-Verwaltung wie in FerretSharp machen, damit sich die beiden Programme ähnlich anfühlen?“ Vorbild ist FerretSharp WP-66 (Verbindungsgruppen, `docs/work-packages/wp-66-connection-groups.md` dort). Der zweite Gedanke des Nutzers – die Einstellungen wie in FerretSharp – steht als eigenes Paket im Backlog.
 

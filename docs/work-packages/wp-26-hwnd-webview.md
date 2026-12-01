@@ -1,6 +1,6 @@
 # WP-26: WebView ohne Aufnahme (HWND-WebView2)
 
-Branch `wp/26-hwnd-webview`, 2026-12-01, noch ohne Release. ADR 0020 (akzeptiert, 2026-12-01).
+Branch `wp/26-hwnd-webview`, 2026-12-01, Release 1.2.0. ADR 0020 (akzeptiert, 2026-12-01).
 
 Auftrag des Nutzers: „Ja, Paket vorbereiten“ und „Ja, umsetzen“ (2026-12-01), nachdem die Spike-Testversion über RDP „gut funktioniert“ hat. Der Branch zweigt vom Stand von PR #25 (`fix-webview-rdp-and-restart.md`) ab und kommt nach dessen Merge auf `main` (Rebase).
 
