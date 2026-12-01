@@ -4,7 +4,7 @@
 
 <section class="settings-section">
     <h2>@SettingsText.Part_Appearance</h2>
-    <SettingsChoice TValue="ColorScheme" Filter="Filter" Key="SettingKey.ColorScheme" Label="@SettingsText.ColorScheme" Hint="@SettingsText.ColorScheme_Hint"
+    <SettingsChoice TValue="ColorScheme" Filter="Filter" Key="SettingKey.ColorScheme"
                     Options="SettingsOptions.ColorSchemes" Value="Settings.ColorScheme" OnChange="SetColorScheme" />
     @if (Appearance.ThemeOverride is { } forced)
     {
@@ -12,7 +12,7 @@
             @TextFormat.Format(SettingsText.ColorScheme_Forced, $"{SettingsCatalog.ThemeOption}={forced}")
         </div>
     }
-    <SettingsChoice TValue="UiLanguage" Filter="Filter" Key="SettingKey.Language" Label="@SettingsText.Language" Hint="@SettingsText.Language_Hint"
+    <SettingsChoice TValue="UiLanguage" Filter="Filter" Key="SettingKey.Language"
                     Options="SettingsOptions.Languages" Value="Settings.Language" LangOf="SettingsOptions.LangOf"
                     OnChange="language => GuardAsync(() => Board.UpdateSettingsAsync(s => s with { Language = language }, default))" />
     @switch (SettingsOptions.LanguageNoteOf(Settings.Language, CultureInfo.CurrentUICulture, Appearance))

@@ -5,7 +5,7 @@
 
 @{
     var rename = Group is { } from && !string.IsNullOrWhiteSpace(_name) ? Board.PlanRename(from, _name).Plan : null;
-    var existing = Group is null && RepoGroup.Clean(_name) is { } cleaned ? Board.Groups.FirstOrDefault(g => RepoGroup.Names.Equals(g.Name, cleaned)) : null;
+    var existing = Group is null && RepoGroup.Clean(_name) is { } cleaned ? RepoGroup.Find(Board.Groups, cleaned) : null;
     var canSave = RepoGroup.Clean(_name) is not null && rename?.IsUnchanged != true && (Group is null || rename is not null) && !_saving;
     _shown = rename;
 }

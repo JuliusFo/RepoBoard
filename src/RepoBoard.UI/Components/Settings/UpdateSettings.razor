@@ -12,10 +12,10 @@
     </div>
     @if (Updates.Phase != UpdatePhase.NotInstalled)
     {
-        <SettingsChoice TValue="bool" Filter="Filter" Key="SettingKey.CheckForUpdates" Label="@UpdateText.CheckAutomatically" Hint="@UpdateText.CheckAutomatically_Hint"
+        <SettingsChoice TValue="bool" Filter="Filter" Key="SettingKey.CheckForUpdates"
                         Options="SettingsOptions.OnOff" Value="Settings.CheckForUpdates"
                         OnChange="on => GuardAsync(() => Board.UpdateSettingsAsync(s => s with { CheckForUpdates = on }, default))" />
-        <SettingsChoice TValue="int" Filter="Filter" Key="SettingKey.UpdateCheckInterval" Label="@UpdateText.Interval" Hint="@UpdateText.Interval_Hint"
+        <SettingsChoice TValue="int" Filter="Filter" Key="SettingKey.UpdateCheckInterval"
                         Options="SettingsOptions.UpdateIntervals" Value="Settings.UpdateCheckHours" Disabled="!Settings.CheckForUpdates"
                         OnChange="hours => GuardAsync(() => Board.UpdateSettingsAsync(s => s with { UpdateCheckHours = hours }, default))" />
         <div class="settings-note update-status @(Updates.Phase is UpdatePhase.CheckFailed or UpdatePhase.DownloadFailed ? "error" : "") @Filter.HideClass(SettingKey.CheckForUpdates)">

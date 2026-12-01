@@ -280,7 +280,7 @@
         _search = "";
         _settingsOpen = false; // the row is on the board, behind the settings page (WP-28)
         // A folded group would hide the row (WP-11).
-        if (repo.Entry.Group is { } group && Board.Groups.Any(g => g.Collapsed && RepoGroup.Names.Equals(g.Name, group)))
+        if (repo.Entry.Group is { } group && RepoGroup.Find(Board.Groups, group) is { Collapsed: true })
         {
             await Board.SetGroupCollapsedAsync(group, false, default);
         }
@@ -334,8 +334,7 @@
     /// </summary>
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        var repos = Sections().SelectMany(s => s.Shown).ToList();
-        var shown = repos.Concat(repos.SelectMany(r => BoardFilter.VisibleWorktrees(r, _worktreesOpen.Contains(r), _filter, _search))).ToHashSet();
+        var shown = BoardSections.ShownRows(Sections(), _worktreesOpen.Contains, _filter, _search);
         var hidden = _expanded.Where(r => !shown.Contains(r)).ToList();
         return hidden.Count == 0 ? Task.CompletedTask : GuardAsync(async () =>
         {

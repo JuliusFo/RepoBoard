@@ -197,13 +197,14 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
         Notify();
     }
 
-    /// <summary>Auto-pull without auto-fetch makes no sense: switching one keeps the pair consistent (ADR 0003).</summary>
-    public Task SetAutoFetchAsync(RepoState repo, bool on, CancellationToken ct) =>
-        UpdateEntryAsync(repo, repo.Entry with { AutoFetch = on, AutoPull = on && repo.Entry.AutoPull }, ct);
+    /// <summary>
+    /// Auto-pull without auto-fetch makes no sense: switching one keeps the pair consistent (ADR 0003). One rule for one
+    /// repository and for a group's switch (review 1.3.0, B3).
+    /// </summary>
+    public Task SetAutoFetchAsync(RepoState repo, bool on, CancellationToken ct) => SetAutoFetchAsync([repo], on, ct);
 
-    /// <inheritdoc cref="SetAutoFetchAsync"/>
-    public Task SetAutoPullAsync(RepoState repo, bool on, CancellationToken ct) =>
-        UpdateEntryAsync(repo, repo.Entry with { AutoPull = on, AutoFetch = on || repo.Entry.AutoFetch }, ct);
+    /// <inheritdoc cref="SetAutoFetchAsync(RepoState, bool, CancellationToken)"/>
+    public Task SetAutoPullAsync(RepoState repo, bool on, CancellationToken ct) => SetAutoPullAsync([repo], on, ct);
 
     public async Task SetAutoSyncMinutesAsync(int minutes, CancellationToken ct)
     {
@@ -266,13 +267,6 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
 
         _autoSyncPaused = paused;
         Log(AppPaths.AppFolderName, paused ? SyncText.AutoSync_Paused : SyncText.AutoSync_Resumed, ActivityKind.Info);
-        Notify();
-    }
-
-    private async Task UpdateEntryAsync(RepoState repo, RepoEntry entry, CancellationToken ct)
-    {
-        SetEntry(repo, entry);
-        await SaveAsync(ct);
         Notify();
     }
 

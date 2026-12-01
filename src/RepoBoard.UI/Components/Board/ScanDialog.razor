@@ -48,8 +48,6 @@
 
     [Parameter] public EventCallback OnClose { get; set; }
 
-
-
     private Task AddAsync() => GuardAsync(async () =>
     {
         var chosen = Selection.Selected;

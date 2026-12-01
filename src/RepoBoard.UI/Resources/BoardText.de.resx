@@ -39,9 +39,6 @@
   <data name="FetchAll" xml:space="preserve">
     <value>Alle fetchen</value>
   </data>
-  <data name="FetchAll_Hint" xml:space="preserve">
-    <value>git fetch --all --prune in allen Repos</value>
-  </data>
   <data name="Scan" xml:space="preserve">
     <value>Ordner scannen</value>
   </data>

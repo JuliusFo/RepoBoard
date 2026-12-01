@@ -8,7 +8,7 @@
 @{
     var name = Section.Group?.Name;
     var facts = BoardSections.Facts(Section.Members);
-    var index = name is null ? -1 : Board.Groups.ToList().FindIndex(g => RepoGroup.Names.Equals(g.Name, name));
+    var index = RepoGroup.IndexIn(Board.Groups, name);
 }
 <div class="ctx-head-block">
     <div class="ctx-head">

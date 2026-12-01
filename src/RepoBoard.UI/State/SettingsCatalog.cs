@@ -81,6 +81,13 @@ public static class SettingsCatalog
         return entries;
     }
 
+    /// <summary>
+    /// The entry of <paramref name="key"/>: a row of the page shows its label, hint and button from here, so the search
+    /// finds what the row shows – the texts stood twice, and a new hint in the row left the search with the old words
+    /// (review 1.3.0, B6).
+    /// </summary>
+    public static SettingsEntry Of(SettingKey key) => Entries(installed: true).First(e => e.Key == key);
+
     private static string[] Labels<T>(IReadOnlyList<(T Value, string Label)> options) => [.. options.Select(o => o.Label)];
 }
 

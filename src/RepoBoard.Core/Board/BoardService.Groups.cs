@@ -54,13 +54,13 @@ public sealed partial class BoardService
     /// </summary>
     public (GroupRename? Plan, string? Problem) PlanRename(string group, string name)
     {
-        if (RepoGroup.Clean(name) is not { } cleaned)
+        if (InvalidName(name, out var cleaned) is { } invalid)
         {
-            return (null, TextFormat.Format(SyncText.Group_NameInvalid, RepoGroup.MaxNameLength));
+            return (null, invalid);
         }
 
         var groups = _groups;
-        if (groups.FirstOrDefault(g => RepoGroup.Names.Equals(g.Name, group)) is not { } from)
+        if (RepoGroup.Find(groups, group) is not { } from)
         {
             return (null, null);
         }
@@ -117,13 +117,13 @@ public sealed partial class BoardService
         string? problem = null;
         lock (_groupsLock)
         {
-            if (RepoGroup.Clean(name) is not { } cleaned)
+            if (InvalidName(name, out var cleaned) is { } invalid)
             {
-                problem = TextFormat.Format(SyncText.Group_NameInvalid, RepoGroup.MaxNameLength);
+                problem = invalid;
             }
             else if (!repo.IsWorktree)
             {
-                var existing = _groups.FirstOrDefault(g => RepoGroup.Names.Equals(g.Name, cleaned));
+                var existing = RepoGroup.Find(_groups, cleaned);
                 if (existing is null)
                 {
                     _groups = _groups.Add(new RepoGroup(cleaned));
@@ -254,7 +254,7 @@ public sealed partial class BoardService
     {
         lock (_groupsLock)
         {
-            var name = group is null ? null : _groups.FirstOrDefault(g => RepoGroup.Names.Equals(g.Name, group))?.Name;
+            var name = RepoGroup.Find(_groups, group)?.Name;
             if (group is not null && name is null)
             {
                 return;
@@ -358,7 +358,7 @@ public sealed partial class BoardService
         Notify();
     }
 
-    private int IndexOf(string group) => _groups.FindIndex(g => RepoGroup.Names.Equals(g.Name, group));
+    private int IndexOf(string group) => RepoGroup.IndexIn(_groups, group);
 
     private static bool IsIn(RepoState repo, string? group) =>
         group is null ? repo.Entry.Group is null : RepoGroup.Names.Equals(repo.Entry.Group, group);
@@ -383,17 +383,25 @@ public sealed partial class BoardService
         return at < 0 || rest.Count == list.Count ? list : rest.Insert(at + (after ? 1 : 0), repo);
     }
 
+    /// <summary>Why <paramref name="name"/> is no group name; null with <paramref name="cleaned"/> set if it is one.</summary>
+    private static string? InvalidName(string name, out string cleaned)
+    {
+        cleaned = RepoGroup.Clean(name) ?? "";
+        return cleaned.Length == 0 ? TextFormat.Format(SyncText.Group_NameInvalid, RepoGroup.MaxNameLength) : null;
+    }
+
     private string? NameProblem(string name, out string? cleaned)
     {
-        cleaned = RepoGroup.Clean(name);
-        if (cleaned is null)
+        if (InvalidName(name, out var valid) is { } invalid)
         {
-            return TextFormat.Format(SyncText.Group_NameInvalid, RepoGroup.MaxNameLength);
+            cleaned = null;
+            return invalid;
         }
 
+        cleaned = valid;
         var taken = cleaned;
         // The group's own spelling: "work" typed is refused as "Work", the name the board shows.
-        return _groups.FirstOrDefault(g => RepoGroup.Names.Equals(g.Name, taken)) is { } other
+        return RepoGroup.Find(_groups, taken) is { } other
             ? TextFormat.Format(SyncText.Group_NameTaken, other.Name)
             : null;
     }
