@@ -1,6 +1,6 @@
 # WP-28: Einstellungsseite wie in FerretSharp
 
-Branch `wp/28-settings-page`, 2026-12-01, noch ohne Release. Nachtrag zu ADR 0005.
+Branch `wp/28-settings-page`, 2026-12-01, Release 1.2.0. Nachtrag zu ADR 0005.
 
 Wunsch des Nutzers (2026-12-01, im Backlog seit WP-27): die Einstellungen wie in FerretSharp. Vorbild ist FerretSharps `SettingsPage` (WP-34 dort: Bereichsliste und Suche; R6b: je Abschnitt eine Komponente, `SettingsChoice`).
 
