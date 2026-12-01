@@ -1,0 +1,43 @@
+@* Settings › Appearance (WP-28): the color scheme switches at once, the language from the next start (as FerretSharp). *@
+@inherits BoardComponent
+@inject IAppearance Appearance
+
+<section class="settings-section">
+    <h2>@SettingsText.Part_Appearance</h2>
+    <SettingsChoice TValue="ColorScheme" Filter="Filter" Key="SettingKey.ColorScheme" Label="@SettingsText.ColorScheme" Hint="@SettingsText.ColorScheme_Hint"
+                    Options="SettingsOptions.ColorSchemes" Value="Settings.ColorScheme" OnChange="SetColorScheme" />
+    @if (Appearance.ThemeOverride is { } forced)
+    {
+        <div class="settings-note @Filter.HideClass(SettingKey.ColorScheme)">
+            @TextFormat.Format(SettingsText.ColorScheme_Forced, $"{SettingsCatalog.ThemeOption}={forced}")
+        </div>
+    }
+    <SettingsChoice TValue="UiLanguage" Filter="Filter" Key="SettingKey.Language" Label="@SettingsText.Language" Hint="@SettingsText.Language_Hint"
+                    Options="SettingsOptions.Languages" Value="Settings.Language" LangOf="SettingsOptions.LangOf"
+                    OnChange="language => GuardAsync(() => Board.UpdateSettingsAsync(s => s with { Language = language }, default))" />
+    @switch (SettingsOptions.LanguageNoteOf(Settings.Language, CultureInfo.CurrentUICulture, Appearance))
+    {
+        case LanguageNote.AfterRestart:
+            <div class="settings-note @Filter.HideClass(SettingKey.Language)">@SettingsText.Language_AfterRestart</div>
+            break;
+        case LanguageNote.Forced:
+            <div class="settings-note @Filter.HideClass(SettingKey.Language)">
+                @TextFormat.Format(SettingsText.Language_Forced, $"{SettingsCatalog.LanguageOption}={Appearance.LanguageOverride}")
+            </div>
+            break;
+    }
+</section>
+
+@code {
+    /// <summary>From the shell (ui.md: a child without parameters is not rendered with it).</summary>
+    [Parameter, EditorRequired] public AppSettings Settings { get; set; } = null!;
+
+    [Parameter, EditorRequired] public SettingsFilter Filter { get; set; } = null!;
+
+    /// <summary>Shown first, then saved: a file that cannot be written leaves the scheme for this session (as FerretSharp).</summary>
+    private Task SetColorScheme(ColorScheme scheme) => GuardAsync(async () =>
+    {
+        await Appearance.ApplyAsync(scheme);
+        await Board.UpdateSettingsAsync(s => s with { ColorScheme = scheme }, default);
+    });
+}

@@ -33,15 +33,6 @@
   <data name="Filter_Problems" xml:space="preserve">
     <value>Probleme</value>
   </data>
-  <data name="Interval_Label" xml:space="preserve">
-    <value>Auto-Sync alle</value>
-  </data>
-  <data name="Interval_Hint" xml:space="preserve">
-    <value>Wie oft Repos mit Auto-Fetch oder Auto-Pull synchronisiert werden</value>
-  </data>
-  <data name="Interval_Minutes" xml:space="preserve">
-    <value>{0} min</value>
-  </data>
   <data name="Refresh_Hint" xml:space="preserve">
     <value>Status aller Repos neu lesen</value>
   </data>
@@ -317,18 +308,6 @@ Log: {1}</value>
   </data>
   <data name="Resume" xml:space="preserve">
     <value>Fortsetzen</value>
-  </data>
-  <data name="Settings_Hint" xml:space="preserve">
-    <value>Einstellungen</value>
-  </data>
-  <data name="Settings_CloseToTray" xml:space="preserve">
-    <value>Beim Schließen im Infobereich weiterlaufen</value>
-  </data>
-  <data name="Settings_Autostart" xml:space="preserve">
-    <value>Mit Windows starten (im Infobereich)</value>
-  </data>
-  <data name="Settings_Notifications" xml:space="preserve">
-    <value>Benachrichtigungen</value>
   </data>
   <data name="Notify_PullsAndProblems" xml:space="preserve">
     <value>Auto-Pulls und Probleme</value>
@@ -833,9 +812,6 @@ Log: {1}</value>
   <data name="Branches_CleanUp_Hint" xml:space="preserve">
     <value>Branches finden, die erledigt aussehen (Upstream gelöscht, gemergt, per Squash gemergt), und löschen</value>
   </data>
-  <data name="Branches_CleanUpAll" xml:space="preserve">
-    <value>Branches aller Repos</value>
-  </data>
   <data name="Branches_CleanUpAll_Hint" xml:space="preserve">
     <value>In allen Repos die Branches finden, die erledigt aussehen (Upstream gelöscht, gemergt, per Squash gemergt), und löschen</value>
   </data>
@@ -1042,12 +1018,6 @@ Log: {1}</value>
   </data>
   <data name="FetchAll_IconHint" xml:space="preserve">
     <value>Alle fetchen: git fetch --all --prune in allen Repos</value>
-  </data>
-  <data name="Settings_Repos" xml:space="preserve">
-    <value>Repos</value>
-  </data>
-  <data name="Settings_Scan" xml:space="preserve">
-    <value>Repos in einem Ordner finden</value>
   </data>
   <data name="Toggle_Mixed" xml:space="preserve">
     <value>{0} – bei einigen an</value>

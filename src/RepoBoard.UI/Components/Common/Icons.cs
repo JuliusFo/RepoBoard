@@ -123,6 +123,38 @@ internal static class Icons
     public static readonly MarkupString Undo = Svg(
         """<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>""");
 
+    /// <summary>Lucide <c>palette</c>: the section "appearance" of the settings (WP-28, from FerretSharp).</summary>
+    public static readonly MarkupString Appearance = Svg(
+        """<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>""");
+
+    /// <summary>Lucide <c>house</c>: the section "general" of the settings (WP-28, from FerretSharp).</summary>
+    public static readonly MarkupString General = Svg(
+        """<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>""");
+
+    /// <summary>Lucide <c>history</c>: the section "auto-sync" of the settings – fetch and pull again and again (WP-28, from FerretSharp).</summary>
+    public static readonly MarkupString AutoSync = Svg(
+        """<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>""");
+
+    /// <summary>Lucide <c>database</c>: the section "repositories" of the settings (WP-28, from FerretSharp).</summary>
+    public static readonly MarkupString Repositories = Svg(
+        """<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>""");
+
+    /// <summary>Lucide <c>circle-arrow-up</c>: the section "updates" of the settings (WP-28, from FerretSharp).</summary>
+    public static readonly MarkupString Updates = Svg(
+        """<circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4"/><path d="M12 16V8"/>""");
+
+    /// <summary>The icon of a section of the settings (WP-28); the branches have their own, <see cref="Branch"/>.</summary>
+    public static MarkupString For(State.SettingsPart part) => part switch
+    {
+        State.SettingsPart.Appearance => Appearance,
+        State.SettingsPart.General => General,
+        State.SettingsPart.AutoSync => AutoSync,
+        State.SettingsPart.Repos => Repositories,
+        State.SettingsPart.Branches => Branch,
+        State.SettingsPart.Updates => Updates,
+        _ => throw new ArgumentOutOfRangeException(nameof(part), part, null),
+    };
+
     /// <summary>
     /// An icon as a fragment, for a component's parameter (QuickAction, MenuEntry; WP-27): markup stays in this file
     /// (<c>ArchitectureTests.Markup_comes_only_from_the_icons</c>).

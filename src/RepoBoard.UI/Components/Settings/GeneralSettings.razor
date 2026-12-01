@@ -1,0 +1,38 @@
+@* Settings › General (WP-28; before in the settings menu, ADR 0006): what closing does, start with Windows, notifications. *@
+@inherits BoardComponent
+@inject IAutostart Autostart
+
+<section class="settings-section">
+    <h2>@SettingsText.Part_General</h2>
+    <SettingsChoice TValue="bool" Filter="Filter" Key="SettingKey.CloseToTray" Label="@SettingsText.CloseToTray" Hint="@SettingsText.CloseToTray_Hint"
+                    Options="SettingsOptions.OnOff" Value="Settings.CloseToTray"
+                    OnChange="on => GuardAsync(() => Board.UpdateSettingsAsync(s => s with { CloseToTray = on }, default))" />
+    <SettingsChoice TValue="bool" Filter="Filter" Key="SettingKey.Autostart" Label="@SettingsText.Autostart" Hint="@SettingsText.Autostart_Hint"
+                    Options="SettingsOptions.OnOff" Value="_autostart" OnChange="SetAutostart" />
+    <SettingsChoice TValue="NotificationLevel" Filter="Filter" Key="SettingKey.Notifications" Label="@SettingsText.Notifications" Hint="@SettingsText.Notifications_Hint"
+                    Options="SettingsOptions.Notifications" Value="Settings.Notifications"
+                    OnChange="level => GuardAsync(() => Board.UpdateSettingsAsync(s => s with { Notifications = level }, default))" />
+</section>
+
+@code {
+    [Parameter, EditorRequired] public AppSettings Settings { get; set; } = null!;
+
+    [Parameter, EditorRequired] public SettingsFilter Filter { get; set; } = null!;
+
+    private bool _autostart;
+
+    /// <summary>The start entry is read each time the section shows: the user can switch it off in the Task Manager meanwhile.</summary>
+    protected override void OnInitialized() => Guard(() => _autostart = Autostart.IsOn);
+
+    private void SetAutostart(bool on) => Guard(() =>
+    {
+        try
+        {
+            Autostart.Set(on);
+        }
+        finally
+        {
+            _autostart = Autostart.IsOn;
+        }
+    });
+}

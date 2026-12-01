@@ -25,7 +25,7 @@ public partial class MainWindow : Window
         theme.Attach(this);
         WebView.BlazorWebViewInitialized += (_, e) =>
         {
-            theme.AttachWebView(e.WebView.CoreWebView2);
+            theme.AttachWebView(e.WebView);
             // The page's language is the UI's, so a screen reader reads German as German (review 0.4.0, A30). From the host:
             // the page's CSP allows no inline script.
             var language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;

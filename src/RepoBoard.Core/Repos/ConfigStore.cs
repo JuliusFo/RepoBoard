@@ -44,6 +44,25 @@ public sealed class ConfigStore(string file, TimeProvider time)
         }
     }
 
+    /// <summary>
+    /// The saved settings before the app starts (WP-28: the UI language is set before anything renders), without the side
+    /// effects of <see cref="LoadAsync"/>: a file that cannot be used gives the defaults and is left alone – the board's load
+    /// keeps a copy and reports it. Never throws: it runs in <c>Program.Main</c> before the log exists, where an exception
+    /// ended RepoBoard without a word (code review WP-28: a path with a NUL character made <c>Normalize</c> throw).
+    /// </summary>
+    public static async Task<AppSettings> ReadSettingsAsync(string file, CancellationToken ct)
+    {
+        try
+        {
+            var read = await VersionedJsonFile.ReadAsync<BoardConfig>(file, BoardConfig.CurrentVersion, JsonFiles.Options, ct, normalize: Normalize);
+            return read.State == JsonFileState.Ok ? read.Document!.Settings : new AppSettings();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return new AppSettings();
+        }
+    }
+
     public Task SaveAsync(BoardConfig config, CancellationToken ct) =>
         AtomicJsonFile.WriteAsync(file, config with { Version = BoardConfig.CurrentVersion }, JsonFiles.Options, ct);
 
@@ -76,6 +95,8 @@ public sealed class ConfigStore(string file, TimeProvider time)
                 {
                     Notifications = Enum.IsDefined(settings.Notifications) ? settings.Notifications : new AppSettings().Notifications,
                     UpdateCheckHours = AppSettings.UpdateCheckIntervals.Contains(settings.UpdateCheckHours) ? settings.UpdateCheckHours : AppSettings.DefaultUpdateCheckHours,
+                    ColorScheme = Enum.IsDefined(settings.ColorScheme) ? settings.ColorScheme : ColorScheme.System,
+                    Language = Enum.IsDefined(settings.Language) ? settings.Language : UiLanguage.System,
                 }
                 : new AppSettings(),
         };

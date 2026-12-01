@@ -4,6 +4,7 @@ using System.Windows;
 using RepoBoard.App.Services;
 using RepoBoard.Core;
 using RepoBoard.Core.IO;
+using RepoBoard.Core.Repos;
 using RepoBoard.Core.Resources;
 using RepoBoard.UI.Resources;
 using Velopack;
@@ -26,9 +27,6 @@ internal static class Program
             .OnBeforeUninstallFastCallback(_ => RegistryAutostart.RemoveAllOf(Environment.ProcessPath))
             .Run();
 
-        // The UI culture only synchronously, before any await: it belongs to the execution context, and a change inside an
-        // async method is undone when it returns – Blazor would render in the Windows language again (FerretSharp ui.md).
-        CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentUICulture = CommandLine.UiCulture(args, CultureInfo.CurrentUICulture);
         var paths = DataFolder(args);
         if (CommandLine.Has(args, CommandLine.Exit))
         {
@@ -36,6 +34,13 @@ internal static class Program
             // because of us (Review WP-02). 1 = nothing listens on this data folder.
             return InstanceSignal.Send(paths, InstanceRequest.Exit, null) ? 0 : 1;
         }
+
+        // The UI culture only synchronously, before any await: it belongs to the execution context, and a change inside an
+        // async method is undone when it returns – Blazor would render in the Windows language again (FerretSharp ui.md).
+        // The saved language comes first (WP-28): read without side effects, the board's load reports a file it cannot use.
+        var settings = Task.Run(() => ConfigStore.ReadSettingsAsync(paths.ConfigFile, CancellationToken.None)).GetAwaiter().GetResult();
+        var windowsLanguage = CultureInfo.CurrentUICulture;
+        CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentUICulture = CommandLine.UiCulture(args, settings.Language, windowsLanguage);
 
         InstanceLock? instance = null;
         try
@@ -76,7 +81,7 @@ internal static class Program
                 AppContext.SetSwitch(DisplayWatch.HardwareAccelerationInRdp, true);
             }
 
-            var app = new App(paths, args);
+            var app = new App(paths, args, windowsLanguage);
             app.InitializeComponent();
             return app.Run();
         }

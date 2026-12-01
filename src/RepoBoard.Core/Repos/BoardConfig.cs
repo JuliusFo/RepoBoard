@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using RepoBoard.Core.IO;
+
 namespace RepoBoard.Core.Repos;
 
 /// <summary>One repository on the board and its auto-sync switches.</summary>
@@ -36,6 +39,24 @@ public enum NotificationLevel
     PullsAndProblems,
 }
 
+/// <summary>Light or dark (WP-28). The names are the values in the configuration – do not rename.</summary>
+public enum ColorScheme
+{
+    /// <summary>As Windows: the default, also for a configuration saved before WP-28.</summary>
+    System,
+    Light,
+    Dark,
+}
+
+/// <summary>The language of the user interface (WP-28, ADR 0005). The names are the values in the configuration – do not rename.</summary>
+public enum UiLanguage
+{
+    /// <summary>As Windows: German on a German Windows, English everywhere else. The default, also before WP-28.</summary>
+    System,
+    English,
+    German,
+}
+
 /// <summary>
 /// How the app behaves beside the board (ADR 0006). Start with Windows is not here: the Run entry in the registry is the
 /// truth, the user can switch it off in the Task Manager.
@@ -45,6 +66,7 @@ public sealed record AppSettings
     /// <summary>Closing the window keeps RepoBoard (and auto-sync) running in the notification area.</summary>
     public bool CloseToTray { get; init; } = true;
 
+    [JsonConverter(typeof(LenientEnumConverter<NotificationLevel>))]
     public NotificationLevel Notifications { get; init; } = NotificationLevel.PullsAndProblems;
 
     /// <summary>The hint "keeps running in the notification area" came once.</summary>
@@ -63,6 +85,14 @@ public sealed record AppSettings
 
     /// <summary>The newest version a Windows notification announced: each version once, not at every start.</summary>
     public string? UpdateNotified { get; init; }
+
+    /// <summary>Light or dark; <c>--theme</c> overrides it for one session (WP-28).</summary>
+    [JsonConverter(typeof(LenientEnumConverter<ColorScheme>))]
+    public ColorScheme ColorScheme { get; init; }
+
+    /// <summary>The UI language from the next start on; <c>--lang</c> overrides it for one session (WP-28, ADR 0005).</summary>
+    [JsonConverter(typeof(LenientEnumConverter<UiLanguage>))]
+    public UiLanguage Language { get; init; }
 }
 
 /// <summary>The content of <see cref="AppPaths.ConfigFile"/>.</summary>

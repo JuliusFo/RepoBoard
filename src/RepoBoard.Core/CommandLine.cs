@@ -1,4 +1,5 @@
 using System.Globalization;
+using RepoBoard.Core.Repos;
 
 namespace RepoBoard.Core;
 
@@ -69,10 +70,25 @@ public static class CommandLine
         args.FirstOrDefault(a => a.StartsWith(option, StringComparison.OrdinalIgnoreCase))?[option.Length..];
 
     /// <summary>
-    /// The UI language (ADR 0005): <c>--lang</c>, otherwise German on a German Windows and English everywhere else.
+    /// The UI language (ADR 0005): <c>--lang</c>, otherwise the saved <paramref name="setting"/> (WP-28), otherwise German
+    /// on a German Windows and English everywhere else. Only the neutral culture: numbers and dates keep Windows' format.
     /// </summary>
-    public static CultureInfo UiCulture(IEnumerable<string> args, CultureInfo windows) =>
-        (ValueOf(args, Language)?.ToLowerInvariant() ?? windows.TwoLetterISOLanguageName) == "de"
-            ? CultureInfo.GetCultureInfo("de")
-            : CultureInfo.GetCultureInfo("en");
+    public static CultureInfo UiCulture(IEnumerable<string> args, UiLanguage setting, CultureInfo windows) =>
+        LanguageOverride(args) ?? CultureOf(setting, windows);
+
+    /// <summary>The culture <paramref name="setting"/> shows on a Windows in <paramref name="windows"/>, without <c>--lang</c>.</summary>
+    public static CultureInfo CultureOf(UiLanguage setting, CultureInfo windows) => setting switch
+    {
+        UiLanguage.German => CultureInfo.GetCultureInfo("de"),
+        UiLanguage.English => CultureInfo.GetCultureInfo("en"),
+        _ => windows.TwoLetterISOLanguageName == "de" ? CultureInfo.GetCultureInfo("de") : CultureInfo.GetCultureInfo("en"),
+    };
+
+    /// <summary>The language <c>--lang=en|de</c> forces for this session; null without it or with another value.</summary>
+    public static CultureInfo? LanguageOverride(IEnumerable<string> args) => ValueOf(args, Language)?.ToLowerInvariant() switch
+    {
+        "de" => CultureInfo.GetCultureInfo("de"),
+        "en" => CultureInfo.GetCultureInfo("en"),
+        _ => null,
+    };
 }

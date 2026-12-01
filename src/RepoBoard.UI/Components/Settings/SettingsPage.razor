@@ -1,0 +1,159 @@
+@* The settings as a page of their own (WP-28, decision of the user, as FerretSharp's SettingsPage): the sections at the left to
+   jump to and a search over every setting, one section at the right – with a search every section with a match. It lies
+   over the board, which stays as it was (inert behind it, rows and scroll position kept); "Back" or Esc return to it. *@
+@inherits UpdateComponent
+
+<div class="settings-page" role="region" aria-label="@SettingsText.Title" @onkeydown="OnKeyDown">
+    <div class="page-head">
+        <h1>@SettingsText.Title</h1>
+        <span class="grow"></span>
+        <button class="btn ghost" @onclick="OnBack">@SettingsText.Back</button>
+    </div>
+
+    <div class="settings-layout">
+        <nav class="settings-nav" aria-label="@SettingsText.Sections">
+            <label class="search settings-search">
+                @Icons.Search
+                <input placeholder="@SettingsText.Search" aria-label="@SettingsText.Search" @bind="Query" @bind:event="oninput" @ref="_search" />
+            </label>
+            @foreach (var (part, label) in SettingsCatalog.Parts)
+            {
+                var value = part;
+                var current = !Filter.IsActive && _part == value;
+                <button class="settings-nav-item @(current ? "active" : "") @(Filter.IsActive && !ShowSection(value) ? "dim" : "")"
+                        aria-current="@(current ? "page" : null)" @onclick="() => Select(value)">@Icons.For(value)<span>@label</span></button>
+            }
+        </nav>
+
+        <div class="settings-content">
+            @if (Filter.IsEmpty)
+            {
+                <div class="settings-note settings-no-match">@TextFormat.Format(SettingsText.NoMatch, Filter.Search.Query)</div>
+            }
+            @if (ShowSection(SettingsPart.Appearance))
+            {
+                <AppearanceSettings Settings="Settings" Filter="Filter" />
+            }
+            @if (ShowSection(SettingsPart.General))
+            {
+                <GeneralSettings Settings="Settings" Filter="Filter" />
+            }
+            @if (ShowSection(SettingsPart.AutoSync))
+            {
+                <AutoSyncSettings Minutes="Minutes" Paused="Paused" Filter="Filter" />
+            }
+            @if (ShowSection(SettingsPart.Repos))
+            {
+                @* Rarely needed once the board is set up: not in the top bar (decision of the user, 2026-11-30, WP-11). The empty board offers it too. *@
+                <section class="settings-section">
+                    <h2>@SettingsText.Part_Repos</h2>
+                    <SettingsAction Filter="Filter" Key="SettingKey.Scan" Label="@SettingsText.Scan" Hint="@BoardText.Scan_Hint" Button="@BoardText.Scan" OnClick="OnScan" />
+                </section>
+            }
+            @if (ShowSection(SettingsPart.Branches))
+            {
+                @* Clean-up over every repository (WP-08): not in the top bar, which is already too wide at 1440 px (decision of the user). *@
+                <section class="settings-section">
+                    <h2>@SettingsText.Part_Branches</h2>
+                    <SettingsAction Filter="Filter" Key="SettingKey.CleanUpBranches" Label="@SettingsText.CleanUp" Hint="@BoardText.Branches_CleanUpAll_Hint"
+                                    Button="@BoardText.Branches_CleanUp" OnClick="OnCleanUpBranches" />
+                </section>
+            }
+            @if (ShowSection(SettingsPart.Updates))
+            {
+                <UpdateSettings Settings="Settings" Filter="Filter" />
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>From the shell (ui.md: a child without parameters is not rendered with it).</summary>
+    [Parameter, EditorRequired] public AppSettings Settings { get; set; } = null!;
+
+    [Parameter, EditorRequired] public int Minutes { get; set; }
+
+    [Parameter, EditorRequired] public bool Paused { get; set; }
+
+    [Parameter, EditorRequired] public EventCallback OnBack { get; set; }
+
+    /// <summary>"Find repositories in a folder" (WP-11): the shell asks for the folder and shows what it found over the page.</summary>
+    [Parameter, EditorRequired] public EventCallback OnScan { get; set; }
+
+    /// <summary>"Clean up …" of every repository's branches (WP-08): the shell opens the dialog.</summary>
+    [Parameter, EditorRequired] public EventCallback OnCleanUpBranches { get; set; }
+
+    /// <summary>The section shown without a search; kept while the app runs, so the page opens where it was left (as FerretSharp).</summary>
+    private static SettingsPart s_part = SettingsPart.Appearance;
+
+    private SettingsPart _part = s_part;
+    private string _query = "";
+    private SettingsFilter? _filter;
+    private bool _filterInstalled;
+    private ElementReference _search;
+
+    /// <summary>The search text; a new one works the filter out again.</summary>
+    private string Query
+    {
+        get => _query;
+        set
+        {
+            _query = value;
+            _filter = null;
+        }
+    }
+
+    /// <summary>
+    /// What shows for the query, worked out once per query – and again when the installation state changes: "Check
+    /// automatically" is only on the page of an installed RepoBoard.
+    /// </summary>
+    private SettingsFilter Filter
+    {
+        get
+        {
+            var installed = Updates.Phase != UpdatePhase.NotInstalled;
+            if (_filter is null || installed != _filterInstalled)
+            {
+                _filterInstalled = installed;
+                _filter = new(new SettingsSearch(_query), SettingsCatalog.Entries(installed));
+            }
+
+            return _filter;
+        }
+    }
+
+    private bool ShowSection(SettingsPart part) => Filter.ShowsSection(part, _part);
+
+    /// <summary>A click in the list shows that section and ends a search.</summary>
+    private void Select(SettingsPart part)
+    {
+        _part = s_part = part;
+        Query = "";
+    }
+
+    /// <summary>Typing searches at once: the search field takes the keyboard when the page opens.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await FocusQuietlyAsync(_search);
+        }
+    }
+
+    /// <summary>Esc ends a search first, then goes back to the board.</summary>
+    private Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key != "Escape")
+        {
+            return Task.CompletedTask;
+        }
+
+        if (Filter.IsActive)
+        {
+            Query = "";
+            return Task.CompletedTask;
+        }
+
+        return OnBack.InvokeAsync();
+    }
+}

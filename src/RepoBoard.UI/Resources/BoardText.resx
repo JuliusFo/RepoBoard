@@ -33,16 +33,6 @@
   <data name="Filter_Problems" xml:space="preserve">
     <value>Problems</value>
   </data>
-  <data name="Interval_Label" xml:space="preserve">
-    <value>Auto-sync every</value>
-  </data>
-  <data name="Interval_Hint" xml:space="preserve">
-    <value>How often repositories with auto-fetch or auto-pull are synced</value>
-  </data>
-  <data name="Interval_Minutes" xml:space="preserve">
-    <value>{0} min</value>
-    <comment>{0} = minutes</comment>
-  </data>
   <data name="Refresh_Hint" xml:space="preserve">
     <value>Read the status of all repositories again</value>
   </data>
@@ -340,19 +330,6 @@ Log: {1}</value>
   <data name="Resume" xml:space="preserve">
     <value>Resume</value>
     <comment>Button: resume the paused auto-sync</comment>
-  </data>
-  <data name="Settings_Hint" xml:space="preserve">
-    <value>Settings</value>
-  </data>
-  <data name="Settings_CloseToTray" xml:space="preserve">
-    <value>Keep running in the notification area when the window is closed</value>
-  </data>
-  <data name="Settings_Autostart" xml:space="preserve">
-    <value>Start with Windows (in the notification area)</value>
-  </data>
-  <data name="Settings_Notifications" xml:space="preserve">
-    <value>Notifications</value>
-    <comment>Label of the choice when Windows notifications are shown</comment>
   </data>
   <data name="Notify_PullsAndProblems" xml:space="preserve">
     <value>Auto-pulls and problems</value>
@@ -935,10 +912,6 @@ Log: {1}</value>
   <data name="Branches_CleanUp_Hint" xml:space="preserve">
     <value>Find the branches that look done (upstream deleted, merged, squash-merged) and delete them</value>
   </data>
-  <data name="Branches_CleanUpAll" xml:space="preserve">
-    <value>Branches of all repositories</value>
-    <comment>Row of the settings menu before the button “Clean up …”: branch clean-up over every repository on the board</comment>
-  </data>
   <data name="Branches_CleanUpAll_Hint" xml:space="preserve">
     <value>Find the branches of every repository that look done (upstream deleted, merged, squash-merged) and delete them</value>
   </data>
@@ -1183,13 +1156,6 @@ Log: {1}</value>
   </data>
   <data name="FetchAll_IconHint" xml:space="preserve">
     <value>Fetch all: git fetch --all --prune in every repository</value>
-  </data>
-  <data name="Settings_Repos" xml:space="preserve">
-    <value>Repositories</value>
-    <comment>Heading in the settings menu</comment>
-  </data>
-  <data name="Settings_Scan" xml:space="preserve">
-    <value>Find repositories in a folder</value>
   </data>
   <data name="Toggle_Mixed" xml:space="preserve">
     <value>{0} – on for some</value>

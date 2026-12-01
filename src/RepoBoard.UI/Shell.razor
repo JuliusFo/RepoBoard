@@ -1,4 +1,6 @@
-@* The one page (decision of the user: everything on one page): toolbar, filter chips, the table of all repositories, the activity log. *@
+@* The one page (decision of the user: everything on one page): toolbar, filter chips, the table of all repositories, the activity log.
+   The settings lie over it as a page of their own (WP-28, decision of the user): over toolbar and table, the board stays
+   behind, inert; the activity log stays in view. *@
 @inherits BoardComponent
 @implements IAsyncDisposable
 @inject TimeProvider Time
@@ -6,133 +8,137 @@
 @inject Microsoft.JSInterop.IJSRuntime JS
 
 <div class="app">
-    <header class="topbar">
-        <div class="brand">Repo<span>Board</span></div>
-        <label class="search">
-            @Icons.Search
-            <input placeholder="@BoardText.Search_Placeholder" @bind="_search" @bind:event="oninput" />
-        </label>
-        <nav class="chips">
-            @foreach (var kind in BoardFilter.Kinds)
-            {
-                var count = BoardFilter.Count(Board.Repos, kind);
-                <button class="chip @(kind == _filter ? "active" : "")" @onclick="() => _filter = kind">
-                    @Label(kind) <b>@count</b>
-                </button>
-            }
-        </nav>
-        @* Moves to a second line as a whole when the window is too narrow for one (WP-11): nothing is ever cut off. *@
-        <div class="tools">
-            <UpdateIndicator />
-            @if (Board.AutoSyncPaused)
-            {
-                <span class="paused" title="@BoardText.Paused_Hint">
-                    @BoardText.Paused
-                    <button class="btn small" @onclick="() => Guard(() => Board.SetAutoSyncPaused(false))">@Icons.Resume @BoardText.Resume</button>
-                </span>
-            }
-            <label class="interval" title="@BoardText.Interval_Hint">
-                @BoardText.Interval_Label
-                <select value="@Board.AutoSyncMinutes" @onchange="e => GuardAsync(() => Board.SetAutoSyncMinutesAsync(int.Parse((string)e.Value!, System.Globalization.CultureInfo.InvariantCulture), default))">
-                    @foreach (var minutes in BoardConfig.Intervals)
+    @* The board and the settings page share the space above the activity log, which stays in view (code review WP-28: errors of
+       the page, such as a failed autostart, show there). *@
+    <div class="workspace">
+        <div class="board-area" inert="@_settingsOpen" aria-hidden="@(_settingsOpen ? "true" : null)">
+            <header class="topbar">
+                <div class="brand">Repo<span>Board</span></div>
+                <label class="search">
+                    @Icons.Search
+                    <input placeholder="@BoardText.Search_Placeholder" @bind="_search" @bind:event="oninput" />
+                </label>
+                <nav class="chips">
+                    @foreach (var kind in BoardFilter.Kinds)
                     {
-                        <option value="@minutes">@TextFormat.Format(BoardText.Interval_Minutes, minutes)</option>
+                        var count = BoardFilter.Count(Board.Repos, kind);
+                        <button class="chip @(kind == _filter ? "active" : "")" @onclick="() => _filter = kind">
+                            @Label(kind) <b>@count</b>
+                        </button>
                     }
-                </select>
-            </label>
-            <button class="btn icon-only" title="@BoardText.Refresh_Hint" @onclick="() => GuardAsync(() => Board.RefreshAllAsync(default))">@Icons.Refresh</button>
-            @* Fetch all as an icon and the scan in the settings menu: the line fits 1440 px again with "Update all" (decision of the
-               user, 2026-11-30, WP-11). *@
-            <button class="btn icon-only" title="@BoardText.FetchAll_IconHint" aria-label="@BoardText.FetchAll" @onclick="FetchAll">@Icons.Fetch</button>
-            <button class="btn" title="@BoardText.UpdateAll_Hint" disabled="@(Board.Repos.Count == 0)"
-                    @onclick="() => _update = new(BoardText.UpdateAll_Title, Board.Repos)">@Icons.Pull @BoardText.UpdateAll</button>
-            <button class="btn primary" title="@BoardText.Add_Hint" @onclick="Add">@Icons.Plus @BoardText.Add</button>
-            <SettingsMenu Settings="Board.Settings" Paused="Board.AutoSyncPaused" OnCleanUpBranches="() => _branchCleanup = true" OnScan="Scan" />
+                </nav>
+                @* Moves to a second line as a whole when the window is too narrow for one (WP-11): nothing is ever cut off. *@
+                <div class="tools">
+                    <UpdateIndicator />
+                    @if (Board.AutoSyncPaused)
+                    {
+                        <span class="paused" title="@BoardText.Paused_Hint">
+                            @BoardText.Paused
+                            <button class="btn small" @onclick="() => Guard(() => Board.SetAutoSyncPaused(false))">@Icons.Resume @BoardText.Resume</button>
+                        </span>
+                    }
+                    @* The auto-sync interval is in the settings since WP-28 (decision of the user). *@
+                    <button class="btn icon-only" title="@BoardText.Refresh_Hint" @onclick="() => GuardAsync(() => Board.RefreshAllAsync(default))">@Icons.Refresh</button>
+                    @* Fetch all as an icon and the scan in the settings (WP-28: a page): the line fits 1440 px again with "Update all" (decision of the
+                       user, 2026-11-30, WP-11). *@
+                    <button class="btn icon-only" title="@BoardText.FetchAll_IconHint" aria-label="@BoardText.FetchAll" @onclick="FetchAll">@Icons.Fetch</button>
+                    <button class="btn" title="@BoardText.UpdateAll_Hint" disabled="@(Board.Repos.Count == 0)"
+                            @onclick="() => _update = new(BoardText.UpdateAll_Title, Board.Repos)">@Icons.Pull @BoardText.UpdateAll</button>
+                    <button class="btn primary" title="@BoardText.Add_Hint" @onclick="Add">@Icons.Plus @BoardText.Add</button>
+                    <button class="btn icon-only" title="@SettingsText.Open_Hint" aria-label="@SettingsText.Open_Hint" @onclick="() => _settingsOpen = true" @ref="_settingsButton">@Icons.Settings</button>
+                </div>
+            </header>
+
+            <main class="board">
+                @if (Board.Repos.Count == 0)
+                {
+                    <div class="empty-board">
+                        <h2>@BoardText.Empty_Title</h2>
+                        <p>@BoardText.Empty_Text</p>
+                        <div class="empty-actions">
+                            <button class="btn primary" @onclick="Scan">@BoardText.Scan</button>
+                            <button class="btn" @onclick="Add">@Icons.Plus @BoardText.Empty_Add</button>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    var sections = Sections();
+                    var now = Time.GetUtcNow();
+                    <div class="table @(Board.Groups.Count > 0 ? "grouped" : "")" @ref="_table">
+                        <div class="row head">
+                            <span></span>
+                            <span>@BoardText.Col_Repository</span>
+                            <span>@BoardText.Col_Branch</span>
+                            <span>@BoardText.Col_Sync</span>
+                            <span>@BoardText.Col_Changes</span>
+                            <span>@BoardText.Col_Fetched</span>
+                            <span title="@BoardText.Col_AutoFetch_Hint">@BoardText.Col_AutoFetch</span>
+                            <span title="@BoardText.Col_AutoPull_Hint">@BoardText.Col_AutoPull</span>
+                            <span></span>
+                        </div>
+                        @foreach (var section in sections)
+                        {
+                            @if (section.HasHeader)
+                            {
+                                var group = section.Group?.Name;
+                                <GroupHeader @key="@("h:" + section.Key)" Section="section" Drop="@DropOf(group)"
+                                             OnToggle="() => ToggleSectionAsync(section)"
+                                             OnDragStart="e => DragGroupAsync(group, e)"
+                                             OnMenu="e => _groupMenu!.OpenAsync(e, section)"
+                                             OnUpdate="() => _update = new(UpdateTitle(group), section.Members)"
+                                             OnAssign="() => _assign = new(group)"
+                                             OnRename="() => _groupName = new(group, null)" />
+                            }
+                            @foreach (var repo in section.Shown)
+                            {
+                                var worktreesOpen = _worktreesOpen.Contains(repo);
+                                <RepoRow @key="repo" Repo="repo" Now="now" Expanded="_expanded.Contains(repo)" OnToggle="() => Toggle(repo)"
+                                         ScrollRequest="repo == _scrollTo ? _scrollRequest : 0"
+                                         WorktreesOpen="worktreesOpen" OnToggleWorktrees="() => ToggleWorktrees(repo)"
+                                         Draggable="Board.Groups.Count > 0" OnDragStart="e => DragRepoAsync(repo, e)"
+                                         OnMenu="e => _repoMenu!.OpenAsync(e, repo)" OnNewGroup="r => _groupName = new(null, r)" />
+                                @foreach (var worktree in BoardFilter.VisibleWorktrees(repo, worktreesOpen, _filter, _search))
+                                {
+                                    <RepoRow @key="worktree" Repo="worktree" Now="now" Expanded="_expanded.Contains(worktree)" OnToggle="() => Toggle(worktree)"
+                                             OnRemoveWorktree="() => _worktreeDialog = new(repo, worktree)" />
+                                }
+                                @if (worktreesOpen && repo.Worktrees.Count > 0)
+                                {
+                                    <div @key="(repo, 1)" class="worktree-foot">
+                                        <button class="btn small" title="@BoardText.Worktrees_CleanUp_Hint" @onclick="() => _worktreeDialog = new(repo, null)">@BoardText.Worktrees_CleanUp</button>
+                                    </div>
+                                }
+                            }
+                        }
+                        @if (sections.All(s => s.Shown.Count == 0) && BoardFilter.IsNarrowed(_filter, _search))
+                        {
+                            <div class="no-match">@BoardText.NoMatch</div>
+                        }
+                    </div>
+                    <div class="board-foot">
+                        <button class="btn small ghost" title="@BoardText.Group_New_Hint" @onclick="() => _groupName = new(null, null)">@Icons.Plus @BoardText.Group_New</button>
+                    </div>
+
+                    @* Right-click menus of a repository and of a group (WP-27, as FerretSharp): the same menus as behind their "⋯". *@
+                    <ContextMenuHost @ref="_repoMenu" TItem="RepoState" Width="RepoMenu.Width" LabelOf="r => VisibleText.Of(r.Name)">
+                        <RepoMenu Repo="context" OnClose="() => _repoMenu!.Close()" OnNewGroup="r => _groupName = new(null, r)" />
+                    </ContextMenuHost>
+                    <ContextMenuHost @ref="_groupMenu" TItem="BoardSection" Width="GroupMenu.Width"
+                                     LabelOf="s => s.Group is { } g ? VisibleText.Of(g.Name) : BoardText.Group_None">
+                        <GroupMenu Section="context" OnClose="() => _groupMenu!.Close()" OnRename="() => _groupName = new(context.Group?.Name, null)"
+                                   OnAssign="() => _assign = new(context.Group?.Name)" />
+                    </ContextMenuHost>
+                }
+            </main>
         </div>
-    </header>
 
-    <main class="board">
-        @if (Board.Repos.Count == 0)
+        @if (_settingsOpen)
         {
-            <div class="empty-board">
-                <h2>@BoardText.Empty_Title</h2>
-                <p>@BoardText.Empty_Text</p>
-                <div class="empty-actions">
-                    <button class="btn primary" @onclick="Scan">@BoardText.Scan</button>
-                    <button class="btn" @onclick="Add">@Icons.Plus @BoardText.Empty_Add</button>
-                </div>
-            </div>
+            <SettingsPage Settings="Board.Settings" Minutes="Board.AutoSyncMinutes" Paused="Board.AutoSyncPaused" OnBack="CloseSettingsAsync"
+                          OnScan="Scan" OnCleanUpBranches="() => _branchCleanup = true" />
         }
-        else
-        {
-            var sections = Sections();
-            var now = Time.GetUtcNow();
-            <div class="table @(Board.Groups.Count > 0 ? "grouped" : "")" @ref="_table">
-                <div class="row head">
-                    <span></span>
-                    <span>@BoardText.Col_Repository</span>
-                    <span>@BoardText.Col_Branch</span>
-                    <span>@BoardText.Col_Sync</span>
-                    <span>@BoardText.Col_Changes</span>
-                    <span>@BoardText.Col_Fetched</span>
-                    <span title="@BoardText.Col_AutoFetch_Hint">@BoardText.Col_AutoFetch</span>
-                    <span title="@BoardText.Col_AutoPull_Hint">@BoardText.Col_AutoPull</span>
-                    <span></span>
-                </div>
-                @foreach (var section in sections)
-                {
-                    @if (section.HasHeader)
-                    {
-                        var group = section.Group?.Name;
-                        <GroupHeader @key="@("h:" + section.Key)" Section="section" Drop="@DropOf(group)"
-                                     OnToggle="() => ToggleSectionAsync(section)"
-                                     OnDragStart="e => DragGroupAsync(group, e)"
-                                     OnMenu="e => _groupMenu!.OpenAsync(e, section)"
-                                     OnUpdate="() => _update = new(UpdateTitle(group), section.Members)"
-                                     OnAssign="() => _assign = new(group)"
-                                     OnRename="() => _groupName = new(group, null)" />
-                    }
-                    @foreach (var repo in section.Shown)
-                    {
-                        var worktreesOpen = _worktreesOpen.Contains(repo);
-                        <RepoRow @key="repo" Repo="repo" Now="now" Expanded="_expanded.Contains(repo)" OnToggle="() => Toggle(repo)"
-                                 ScrollRequest="repo == _scrollTo ? _scrollRequest : 0"
-                                 WorktreesOpen="worktreesOpen" OnToggleWorktrees="() => ToggleWorktrees(repo)"
-                                 Draggable="Board.Groups.Count > 0" OnDragStart="e => DragRepoAsync(repo, e)"
-                                 OnMenu="e => _repoMenu!.OpenAsync(e, repo)" OnNewGroup="r => _groupName = new(null, r)" />
-                        @foreach (var worktree in BoardFilter.VisibleWorktrees(repo, worktreesOpen, _filter, _search))
-                        {
-                            <RepoRow @key="worktree" Repo="worktree" Now="now" Expanded="_expanded.Contains(worktree)" OnToggle="() => Toggle(worktree)"
-                                     OnRemoveWorktree="() => _worktreeDialog = new(repo, worktree)" />
-                        }
-                        @if (worktreesOpen && repo.Worktrees.Count > 0)
-                        {
-                            <div @key="(repo, 1)" class="worktree-foot">
-                                <button class="btn small" title="@BoardText.Worktrees_CleanUp_Hint" @onclick="() => _worktreeDialog = new(repo, null)">@BoardText.Worktrees_CleanUp</button>
-                            </div>
-                        }
-                    }
-                }
-                @if (sections.All(s => s.Shown.Count == 0) && BoardFilter.IsNarrowed(_filter, _search))
-                {
-                    <div class="no-match">@BoardText.NoMatch</div>
-                }
-            </div>
-            <div class="board-foot">
-                <button class="btn small ghost" title="@BoardText.Group_New_Hint" @onclick="() => _groupName = new(null, null)">@Icons.Plus @BoardText.Group_New</button>
-            </div>
-
-            @* Right-click menus of a repository and of a group (WP-27, as FerretSharp): the same menus as behind their "⋯". *@
-            <ContextMenuHost @ref="_repoMenu" TItem="RepoState" Width="RepoMenu.Width" LabelOf="r => VisibleText.Of(r.Name)">
-                <RepoMenu Repo="context" OnClose="() => _repoMenu!.Close()" OnNewGroup="r => _groupName = new(null, r)" />
-            </ContextMenuHost>
-            <ContextMenuHost @ref="_groupMenu" TItem="BoardSection" Width="GroupMenu.Width"
-                             LabelOf="s => s.Group is { } g ? VisibleText.Of(g.Name) : BoardText.Group_None">
-                <GroupMenu Section="context" OnClose="() => _groupMenu!.Close()" OnRename="() => _groupName = new(context.Group?.Name, null)"
-                           OnAssign="() => _assign = new(context.Group?.Name)" />
-            </ContextMenuHost>
-        }
-    </main>
+    </div>
 
     <ActivityPanel Entries="Board.Activity.Entries" />
 </div>
@@ -182,6 +188,23 @@
 
     /// <summary>Branch clean-up over every repository is open (WP-08, decision of the user).</summary>
     private bool _branchCleanup;
+
+    /// <summary>The settings page lies over the board (WP-28).</summary>
+    private bool _settingsOpen;
+
+    private ElementReference _settingsButton;
+
+    /// <summary>
+    /// Back to the board, the keyboard on the gear that opened the page (code review WP-28: it was on the body, a keyboard
+    /// user started again at the top). After the render: the board is inert until then.
+    /// </summary>
+    private async Task CloseSettingsAsync()
+    {
+        _settingsOpen = false;
+        StateHasChanged();
+        await Task.Yield();
+        await FocusQuietlyAsync(_settingsButton);
+    }
 
     /// <summary>The repositories a scan found, waiting for the user to tick (review 0.4.0, A9).</summary>
     private sealed record ScanRequest(string Root, ScanSelection Selection);
@@ -253,6 +276,7 @@
 
         _filter = BoardFilterKind.All;
         _search = "";
+        _settingsOpen = false; // the row is on the board, behind the settings page (WP-28)
         // A folded group would hide the row (WP-11).
         if (repo.Entry.Group is { } group && Board.Groups.Any(g => g.Collapsed && RepoGroup.Names.Equals(g.Name, group)))
         {

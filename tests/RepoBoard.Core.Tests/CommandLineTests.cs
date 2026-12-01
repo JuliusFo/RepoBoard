@@ -1,17 +1,21 @@
 using System.Globalization;
+using RepoBoard.Core.Repos;
 
 namespace RepoBoard.Core.Tests;
 
 public sealed class CommandLineTests
 {
     [Theory]
-    [InlineData("de-DE", new string[0], "de")]
-    [InlineData("en-US", new string[0], "en")]
-    [InlineData("fr-FR", new string[0], "en")] // neither language: English
-    [InlineData("de-DE", new[] { "--lang=en" }, "en")]
-    [InlineData("en-US", new[] { "--LANG=DE" }, "de")]
-    public void The_UI_language_follows_lang_then_Windows(string windows, string[] args, string expected) =>
-        Assert.Equal(expected, CommandLine.UiCulture(args, CultureInfo.GetCultureInfo(windows)).Name);
+    [InlineData("de-DE", new string[0], UiLanguage.System, "de")]
+    [InlineData("en-US", new string[0], UiLanguage.System, "en")]
+    [InlineData("fr-FR", new string[0], UiLanguage.System, "en")] // neither language: English
+    [InlineData("de-DE", new string[0], UiLanguage.English, "en")] // WP-28: the setting before Windows
+    [InlineData("fr-FR", new string[0], UiLanguage.German, "de")]
+    [InlineData("de-DE", new[] { "--lang=en" }, UiLanguage.German, "en")] // --lang before the setting
+    [InlineData("en-US", new[] { "--LANG=DE" }, UiLanguage.System, "de")]
+    [InlineData("de-DE", new[] { "--lang=fr" }, UiLanguage.English, "en")] // an unknown --lang is no override
+    public void The_UI_language_follows_lang_then_the_setting_then_Windows(string windows, string[] args, UiLanguage setting, string expected) =>
+        Assert.Equal(expected, CommandLine.UiCulture(args, setting, CultureInfo.GetCultureInfo(windows)).Name);
 
     [Theory]
     [InlineData(new[] { "--minimized" }, true)]

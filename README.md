@@ -51,7 +51,7 @@ sign-in, SSH, hooks and LFS work exactly as in your terminal.
   only of commits not pushed yet.
 - **Clean up branches:** hover a branch to delete it – RepoBoard asks first and says whether any of its commits are on no
   other branch; a remote branch is deleted on its remote – the question says if its commits would be gone here too – only
-  while nobody pushed to it since the question opened, and never the remote’s default branch. “Clean up …” in the branch list (one repository) and in the settings menu (all
+  while nobody pushed to it since the question opened, and never the remote’s default branch. “Clean up …” in the branch list (one repository) and in the settings (all
   repositories) list the branches that look done – upstream deleted, merged, or squash-merged (their changes are in the
   default branch) – and tick those whose upstream is gone and that lose nothing; one with commits of its own asks again.
 s’s commit id with the command that brings it back.
@@ -73,18 +73,21 @@ s’s commit id with the command that brings it back.
 - **Notification area:** closing the window keeps RepoBoard and auto-sync running next to the clock; the icon’s menu
   opens it, fetches all, pauses auto-sync (until the next start) and exits. Windows notifications for auto-pulls and
   problems, gathered per run – a click opens the repository. Optionally start with Windows, in the notification area
-  only. All in the settings menu at the top right.
+  only. All in the settings.
 - **Updates:** RepoBoard looks for a newer version at start and while it runs and tells you – in the top bar and once as
   a Windows notification – with what is new; downloading and restarting wait for your click. Switch it off or check now
   in the settings.
-- **Repositories:** add one, or scan a folder (three levels deep; in the settings menu) and tick which to add; open one in the Explorer, a
+- **Repositories:** add one, or scan a folder (three levels deep; in the settings) and tick which to add; open one in the Explorer, a
   terminal or VS Code; remove one from the board (its folder stays). A worktree you add or scan shows below its
   repository.
 - **Trust:** adding a repository means trusting its configuration – RepoBoard runs git there, with that repository’s
   hooks and settings, as your terminal would. A scan reads what each one would run (an fsmonitor, hooks, an ssh command,
   included configuration, files on another computer’s share, a git folder of another repository) before git runs
   anywhere, and leaves those unticked – also a configuration it cannot be sure to read as git does.
-- English and German, light and dark.
+- **Settings** as a page of their own, as in FerretSharp: the sections at the left and a search over every setting.
+  Color scheme and language (as Windows, or chosen), the auto-sync interval and pause, the notification area,
+  notifications, updates, scanning a folder and cleaning up branches.
+- English and German, light and dark – as Windows or as chosen in the settings.
 
 ## Install
 

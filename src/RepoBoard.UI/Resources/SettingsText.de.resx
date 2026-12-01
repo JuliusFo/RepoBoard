@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Einstellungen</value>
+  </data>
+  <data name="Open_Hint" xml:space="preserve">
+    <value>Einstellungen</value>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>Zurück zum Board</value>
+  </data>
+  <data name="Sections" xml:space="preserve">
+    <value>Bereiche der Einstellungen</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>Einstellungen durchsuchen</value>
+  </data>
+  <data name="NoMatch" xml:space="preserve">
+    <value>Keine Einstellung passt zu „{0}“.</value>
+  </data>
+  <data name="Part_Appearance" xml:space="preserve">
+    <value>Darstellung</value>
+  </data>
+  <data name="Part_General" xml:space="preserve">
+    <value>Allgemein</value>
+  </data>
+  <data name="Part_AutoSync" xml:space="preserve">
+    <value>Auto-Sync</value>
+  </data>
+  <data name="Part_Repos" xml:space="preserve">
+    <value>Repos</value>
+  </data>
+  <data name="Part_Branches" xml:space="preserve">
+    <value>Branches</value>
+  </data>
+  <data name="Part_Updates" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="On" xml:space="preserve">
+    <value>An</value>
+  </data>
+  <data name="Off" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="ColorScheme" xml:space="preserve">
+    <value>Farbschema</value>
+  </data>
+  <data name="ColorScheme_Hint" xml:space="preserve">
+    <value>„Wie Windows“ folgt dem hellen oder dunklen Modus von Windows, auch während RepoBoard läuft.</value>
+  </data>
+  <data name="ColorScheme_System" xml:space="preserve">
+    <value>Wie Windows</value>
+  </data>
+  <data name="ColorScheme_Light" xml:space="preserve">
+    <value>Hell</value>
+  </data>
+  <data name="ColorScheme_Dark" xml:space="preserve">
+    <value>Dunkel</value>
+  </data>
+  <data name="ColorScheme_Forced" xml:space="preserve">
+    <value>{0} legt das Farbschema für diese Sitzung fest; deine Wahl gilt ab dem nächsten Start ohne.</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Sprache</value>
+  </data>
+  <data name="Language_Hint" xml:space="preserve">
+    <value>„Wie Windows“ zeigt auf einem deutschen Windows Deutsch, sonst Englisch. Gilt nach einem Neustart.</value>
+  </data>
+  <data name="Language_System" xml:space="preserve">
+    <value>Wie Windows</value>
+  </data>
+  <data name="Language_AfterRestart" xml:space="preserve">
+    <value>RepoBoard zeigt die neue Sprache nach einem Neustart.</value>
+  </data>
+  <data name="Language_Forced" xml:space="preserve">
+    <value>{0} legt die Sprache für diese Sitzung fest; deine Wahl gilt ab dem nächsten Start ohne.</value>
+  </data>
+  <data name="CloseToTray" xml:space="preserve">
+    <value>Beim Schließen im Infobereich weiterlaufen</value>
+  </data>
+  <data name="CloseToTray_Hint" xml:space="preserve">
+    <value>Auto-Sync läuft weiter, während das Fenster zu ist. Beenden über „Beenden“ im Menü des Symbols im Infobereich.</value>
+  </data>
+  <data name="Autostart" xml:space="preserve">
+    <value>Mit Windows starten</value>
+  </data>
+  <data name="Autostart_Hint" xml:space="preserve">
+    <value>Startet bei der Anmeldung im Infobereich, ohne Fenster. Der Eintrag lässt sich auch im Task-Manager abschalten.</value>
+  </data>
+  <data name="Notifications" xml:space="preserve">
+    <value>Benachrichtigungen</value>
+  </data>
+  <data name="Notifications_Hint" xml:space="preserve">
+    <value>Windows-Benachrichtigungen darüber, was Auto-Sync getan hat. Keine, solange du auf das Fenster schaust: dort zeigt es die Aktivität.</value>
+  </data>
+  <data name="Interval" xml:space="preserve">
+    <value>Auto-Sync alle</value>
+  </data>
+  <data name="Interval_Hint" xml:space="preserve">
+    <value>Wie oft RepoBoard die Repos mit Auto-Fetch fetcht und die mit Auto-Pull vorspult (Fast-Forward).</value>
+  </data>
+  <data name="Interval_Minutes" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="Pause" xml:space="preserve">
+    <value>Auto-Sync pausieren</value>
+  </data>
+  <data name="Pause_Hint" xml:space="preserve">
+    <value>Nichts wird gefetcht oder gepullt, bis du fortsetzt oder RepoBoard neu startet. Der Status wird weiter gelesen, alle Knöpfe funktionieren.</value>
+  </data>
+  <data name="Scan" xml:space="preserve">
+    <value>Repos in einem Ordner finden</value>
+  </data>
+  <data name="CleanUp" xml:space="preserve">
+    <value>Branches aller Repos aufräumen</value>
+  </data>
+</root>
