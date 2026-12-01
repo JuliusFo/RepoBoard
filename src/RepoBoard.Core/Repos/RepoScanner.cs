@@ -651,7 +651,9 @@ public static class RepoScanner
         "index" => HarmlessIndex.Contains(name) ? null : RepoRuns.OtherSettings,
         "checkout" => name is "defaultremote" or "guess" or "workers" or "thresholdforparallelism" ? null : RepoRuns.OtherSettings,
         "extensions" => HarmlessExtensions.Contains(name) ? null : RepoRuns.OtherSettings,
-        "user" => name is "name" or "email" or "signingkey" or "useconfigonly" ? null : RepoRuns.OtherSettings,
+        // user.signingKey may be a key file: on a share, signing a commit with ssh signed in there (second pass, code review R3).
+        "user" => name == "signingkey" ? (IsShareUrl(value) ? RepoRuns.OtherSettings : null)
+            : name is "name" or "email" or "useconfigonly" ? null : RepoRuns.OtherSettings,
         "maintenance" => name is "auto" or "strategy" or "enabled" or "schedule" or "autodetach" ? null : RepoRuns.OtherSettings,
         "remote" => name switch
         {
@@ -723,7 +725,8 @@ public static class RepoScanner
         ["version", "threads", "sparse", "skiphash", "recordendofindexentries", "recordoffsettable"];
 
     private static readonly HashSet<string> HarmlessExtensions =
-        ["worktreeconfig", "objectformat", "compatobjectformat", "refstorage", "partialclone", "preciousobjects", "noop"];
+        // relativeWorktrees: what git ≥ 2.48 writes for worktree.useRelativePaths (second pass, code review R3).
+        ["worktreeconfig", "objectformat", "compatobjectformat", "refstorage", "partialclone", "preciousobjects", "noop", "relativeworktrees"];
 
     private static readonly HashSet<string> HarmlessFetch =
     [

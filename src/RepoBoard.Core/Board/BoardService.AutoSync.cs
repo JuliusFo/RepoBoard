@@ -125,9 +125,10 @@ public sealed partial class BoardService
         }
 
         // The other remotes, for the board – the pull above did not wait for them; a failure is said once (LastAutoError).
-        // Only those: --all fetched the upstream's remote a second time with every tick (code review R3).
+        // Only those: --all fetched the upstream's remote a second time with every tick (code review R3) – and only those
+        // --all fetches, not one the user took out with skipFetchAll (second pass).
         if (remote is not null && !_closing
-            && (await git.RemotesAsync(repo.Path, ct)).Where(r => r != remote).ToList() is { Count: > 0 } others
+            && (await git.RemotesForAllAsync(repo.Path, ct)).Where(r => r != remote).ToList() is { Count: > 0 } others
             && !await RunLockedAsync(repo, SyncText.Op_AutoFetch, network: true, c => git.FetchRemotesAsync(repo.Path, others, GitCallMode.Background, c),
                 null, auto: true, ct))
         {

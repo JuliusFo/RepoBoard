@@ -93,6 +93,7 @@ public sealed class RepoScannerTests : IAsyncDisposable
     // Code review R3: a positive list in gc too – repackFilterTo writes the repacked objects wherever it names.
     [InlineData("[gc]\n\trepackFilter = blob:none\n\trepackFilterTo = //host/share/x\n", RepoRuns.OtherSettings)]
     [InlineData("[push]\n\tsomethingNew = //host/share/x\n", RepoRuns.OtherSettings)]
+    [InlineData("[user]\n\tsigningKey = //host/share/id.pub\n", RepoRuns.OtherSettings)] // ssh signs with that file
     // Review 1.3.0, A8 (reproduced): git joins quoted pieces – "/"/host/share is //host/share.
     [InlineData("[core]\n\texcludesFile = \"/\"/host/share/x\n", RepoRuns.OtherSettings)]
     [InlineData("[core]\n\tworktree = \"/\"/host/share/w\n", RepoRuns.OtherSettings)]
@@ -141,6 +142,8 @@ public sealed class RepoScannerTests : IAsyncDisposable
     // Review 0.5.0: CRLF, quotes in pairs, an escaped quote, the protection on, files on this computer.
     [InlineData("[core]\r\n\tprotectNTFS = true\r\n\tprotectHFS\r\n\texcludesFile = \"C:/x \\\"y\\\"\"\r\n[http]\r\n\tsslVerify = true\r\n\tpostBuffer = 1\r\n")]
     [InlineData("[fetch]\n\tprune = true\n[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n")]
+    // What git ≥ 2.48 writes for relative worktree paths, and a signing key by id (second pass, code review R3).
+    [InlineData("[extensions]\n\trelativeWorktrees = true\n[user]\n\tsigningKey = 0xABCDEF12\n[push]\n\tautoSetupRemote = true\n")]
     [InlineData("[core] bare = false\n")] // a key right after its header is one header only
     public async Task Settings_that_run_nothing_of_the_repository_s_are_not_named(string config) =>
         Assert.Empty((await Inspect(Repo("r", config))).Runs);

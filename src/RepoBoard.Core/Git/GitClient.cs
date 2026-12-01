@@ -165,6 +165,22 @@ public sealed class GitClient(GitRunner runner)
         : remotes.Any(r => r.Length == 0 || r.StartsWith('-')) ? Task.FromResult(GitResult.Failed(SyncText.Blocker_NoUpstream))
         : Network(repo, mode, ct, ["fetch", "--prune", "--multiple", "--", .. remotes]);
 
+    /// <summary>
+    /// The remotes <c>fetch --all</c> fetches: all but those with <c>remote.&lt;name&gt;.skipFetchAll</c> or
+    /// <c>skipDefaultUpdate</c> – <c>--multiple</c> with their names fetched those too, a remote the user had taken out on
+    /// purpose (behind a VPN, on a share) with every tick (second pass of the code review R3, reproduced).
+    /// </summary>
+    public async Task<IReadOnlyList<string>> RemotesForAllAsync(string repo, CancellationToken ct)
+    {
+        var remotes = await RemotesAsync(repo, ct);
+        var skips = await Local(repo, ct, "config", "--null", "--get-regexp", @"^remote\..*\.(skipfetchall|skipdefaultupdate)$");
+        var skipped = (skips.Success ? ParseConfigList(skips.Output) : [])
+            .Where(s => s.Value is null || s.Value.ToLowerInvariant() is "true" or "yes" or "on" or "1")
+            .Select(s => s.Key["remote.".Length..s.Key.LastIndexOf('.')])
+            .ToHashSet(StringComparer.Ordinal);
+        return [.. remotes.Where(r => !skipped.Contains(r))];
+    }
+
     /// <summary>The remote of HEAD's upstream (<c>branch.&lt;name&gt;.remote</c>, may be a URL or "."); null without one.</summary>
     public async Task<string?> UpstreamRemoteAsync(string repo, CancellationToken ct)
     {

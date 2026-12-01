@@ -55,3 +55,9 @@ Ein unabhängiger Reviewer über `29b22c7..84aac08`; keine schweren Befunde, fü
 4. **M** Scan: `index` ohne Prüfung auf einen Link zu einer Freigabe kopiert – behoben, Fall `index-link`.
 5. **M** Positivliste nur für `http`, `fetch`, `maintenance` – jetzt auch `gc` (`repackFilterTo`), `push`, `index`, `checkout`, `extensions`, `user`; die übrigen Sektionen Schlüssel für Schlüssel durchgesehen und begründet ganz harmlos (Kommentar, ADR 0014).
 6. **K** Doppel-Fetch des Upstream-Remotes mit Auto-Pull – `FetchRemotesAsync` holt nur die übrigen. 7. **K** `UpstreamRemoteAsync` vor der Prüfung „noch ein Repo?“ – behoben. 8. **K** zweiter Start wartete 40 s auch bei erhöht laufender Instanz – meldet es sofort. 9. **K** Temp-Ordner des Scans nach Abbruch – alte werden beim nächsten Scan entfernt, Löschen wiederholt. 10. **K** Doku-Kommentar am falschen Member. 11. **K** Knopftext an `Words[0]` – eigenes Feld `Button`, Eintrag einmal je Render. 12. **K** A27: Benachrichtigungen und Update standen als geprüft – korrigiert, als offen vor dem Release notiert.
+
+Zweiter Durchgang (derselbe Reviewer über die Fixes `84aac08..9af54c5`): alle 13 Fixes decken ihre Befunde, die Tests scheitern ohne sie. Neu und umgesetzt:
+- **N1 M** (nachgestellt): `fetch --multiple -- <namen>` holte auch ein Remote mit `skipFetchAll` – `GitClient.RemotesForAllAsync` lässt es weg wie `--all`; Test mit Spiegel- und VPN-Remote (je Remote ein Fetch, keins doppelt, keins ausgelassenes).
+- **N2 M** (Verdacht, nicht nachgestellt – SSH-Signieren hier nicht eingerichtet; Änderung nach der bestehenden Freigabe-Regel): `user.signingKey` auf einer Freigabe ist nicht harmlos.
+- **N3 K**: `extensions.relativeWorktrees` (git ≥ 2.48) in der Positivliste – sonst ein falscher Treffer bei relativen Worktrees; Fall „harmlos“ ergänzt.
+- **N4 K**: Test zum Doppel-Fetch (oben). Für `denied` des zweiten Starts kein Test (der Host hat kein Testprojekt).

@@ -74,10 +74,14 @@ public sealed class AutoSyncTests : IDisposable
 
         public System.Collections.Concurrent.ConcurrentQueue<string> Commands { get; } = new();
 
+        /// <summary>Every call with its arguments, joined by spaces.</summary>
+        public System.Collections.Concurrent.ConcurrentQueue<string> Calls { get; } = new();
+
         public override Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> args, GitCallMode mode, TimeSpan timeout,
             string? input, CancellationToken cancellationToken)
         {
             Commands.Enqueue(args[0]);
+            Calls.Enqueue(string.Join(' ', args));
             if (args[0] == command)
             {
                 On?.Invoke();
@@ -527,6 +531,35 @@ public sealed class AutoSyncTests : IDisposable
 
         Assert.True(File.Exists(Path.Combine(_git.Mine, "b.txt")));
         Assert.Single(_board.Activity.Entries, e => e.Kind == ActivityKind.Error);
+    }
+
+    /// <summary>
+    /// Code review R3, both passes: after the upstream's remote, auto-pull fetches the other remotes – not the upstream's a
+    /// second time (fetch --all did), and not one the user took out of fetch --all with skipFetchAll (--multiple with its
+    /// name fetched it, a remote behind a VPN failed every tick; reproduced).
+    /// </summary>
+    [Fact]
+    public async Task Auto_pull_fetches_each_remote_once_and_none_the_user_left_out()
+    {
+        var runner = new StopAt("none");
+        var board = new BoardService(new GitClient(runner), new ConfigStore(Path.Combine(_git.Root, "remotes.json"), _time), _time);
+        await board.AddAsync([_git.Mine], Ct);
+        var repo = Assert.Single(board.Repos);
+        await board.SetAutoPullAsync(repo, true, Ct);
+        GitSandbox.Git(_git.Mine, "remote", "add", "mirror", _git.Remote);
+        GitSandbox.Git(_git.Mine, "remote", "add", "vpn", Path.Combine(_git.Root, "behind-a-vpn.git"));
+        GitSandbox.Git(_git.Mine, "config", "remote.vpn.skipFetchAll", "true");
+        GitSandbox.Commit(_git.Theirs, "b.txt", "two");
+        GitSandbox.Git(_git.Theirs, "push");
+
+        await board.AutoSyncAsync(repo, Ct);
+
+        var fetches = runner.Calls.Where(c => c.StartsWith("fetch", StringComparison.Ordinal)).ToList();
+        Assert.Single(fetches, f => f.Contains("origin", StringComparison.Ordinal));
+        Assert.Single(fetches, f => f.Contains("mirror", StringComparison.Ordinal));
+        Assert.DoesNotContain(fetches, f => f.Contains("vpn", StringComparison.Ordinal) || f.Contains("--all", StringComparison.Ordinal));
+        Assert.True(File.Exists(Path.Combine(_git.Mine, "b.txt")));
+        Assert.DoesNotContain(board.Activity.Entries, e => e.Kind == ActivityKind.Error);
     }
 
     /// <summary>
