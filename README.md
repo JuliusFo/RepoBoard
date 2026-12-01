@@ -121,4 +121,4 @@ The repository list is kept in `%APPDATA%\RepoBoard\config.json`, logs in `%APPD
 
 ## License
 
-[MIT](LICENSE). The icons come from [Lucide](https://lucide.dev) (ISC, see `src/RepoBoard.UI/wwwroot/lib/lucide/LICENSE.txt`).
+[MIT](LICENSE). The icons come from [Lucide](https://lucide.dev) (ISC, see `src/RepoBoard.UI/wwwroot/lib/lucide/LICENSE.txt`). The WPF `BlazorWebView` comes from [Scarlet.AspNetCore.Components.WebView.Wpf](https://github.com/ScarletKuro/Scarlet.AspNetCore.Components.WebView) (Apache-2.0), a fork of Microsoft's control on the classic WebView2 window.

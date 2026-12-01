@@ -19,3 +19,7 @@ Für die Übersicht über alle Repos mit Auto-Fetch/Auto-Pull je Repo gibt es ke
 - Was in FerretSharp gelernt wurde (Fallen von WebView2 im WPF-Host, Linux-CI, atomare Dateien, Ressourcen-Tests), gilt hier vom ersten Tag an; die Regeln nennen die Herkunft.
 - Paketversionen laufen mit FerretSharp gleich – ein Update dort ist eins hier.
 - Beide Projekte teilen das Design: Ein Nutzer, der beide offen hat, sieht dieselbe Sprache.
+
+## Nachtrag 2026-12-01 (WP-26, Vorschlag – nicht bestätigt)
+
+- `BlazorWebView` kommt bei Annahme von ADR 0020 aus `Scarlet.AspNetCore.Components.WebView.Wpf` (Fork mit dem HWND-basierten WebView2) statt aus Microsofts Paket; der Kern `Microsoft.AspNetCore.Components.WebView` ist selbst gepinnt. Damit weicht RepoBoard in dieser Zeile von FerretSharp ab, bis FerretSharp mit eigenem ADR folgt.

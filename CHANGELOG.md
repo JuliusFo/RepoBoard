@@ -5,10 +5,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+### Changed
+
+- The page is shown by the classic WebView2 window again (from the `Scarlet.AspNetCore.Components.WebView.Wpf` package instead of Microsoft’s), not as a captured picture: hover and clicks show at once, dragging a group or repository works beyond the window. Showing the window from the notification area can show one frame of empty background before the page.
+
 ### Fixed
 
 - Over Remote Desktop the window renders on the GPU like at the console: typed text and clicks no longer show late. `--rdp-software` goes back to software rendering.
-- The window’s picture is captured anew when it comes back from minimized, after sleep and after switching between Remote Desktop and the console (while RepoBoard is in the notification area: when its window is shown next): a picture that stood still or kept the old size after maximizing is current again once the window is minimized and restored.
+- The window’s picture no longer stands still, keeps the old size after maximizing or freezes after sleep or after switching between Remote Desktop and the console: there is no captured picture any more.
+
+### Internal
+
+- The workarounds for the captured picture (waiting for the GPU copy, restarting the capture, holding the mouse while dragging) and `RepoBoard.App.Tests`, which tested only them, are removed. `Measure-PictureDelay.ps1` sees an opened row again; `Invoke-RealClick.ps1 -ViaX/-ViaY` drags out of the window and back.
 
 ## [1.1.0] - 2026-11-30
 
