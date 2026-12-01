@@ -26,6 +26,12 @@
     <Using Remove="System.Drawing" />
   </ItemGroup>
 
+  <!-- The licenses of the components in the package (Apache-2.0 asks for a copy with every distribution); next to
+       RepoBoard.exe in the build, the portable zip and the installed app. ThirdPartyNoticesTests keeps the list complete. -->
+  <ItemGroup>
+    <None Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Program, window and notification-area icon; drawn by tools/icon/New-AppIcon.ps1. -->
   <ItemGroup>
     <Resource Include="RepoBoard.ico" />

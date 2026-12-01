@@ -1,6 +1,7 @@
 <Project>
 
-  <!-- Same versions as FerretSharp (ADR 0001): raise them there and here together. -->
+  <!-- Same versions as FerretSharp (ADR 0001): raise them there and here together. A package the app ships (every group but
+       "Tests") stands with its version in THIRD-PARTY-NOTICES.txt - ThirdPartyNoticesTests fails otherwise (WP-26). -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <!-- A version here also holds for a package that only comes in transitively. -->
