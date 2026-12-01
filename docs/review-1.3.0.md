@@ -137,3 +137,15 @@ Geschätzte Tokens: `CLAUDE.md` ~3,7k (0.5.0: ~3,5k); Regeln zusammen ~15,8k (0.
 5. **A4** – Während des Wartens beim Beenden: Fenster gar nicht mehr zeigen (Hinweis, Symbol und zweiter Start tun nichts) und Klicks im Board ablehnen; ein zweiter Start wartet bis ~35 s und übernimmt dann – einverstanden?
 6. **A27** – TFM zurück auf `net10.0-windows` (spart ~24 MB je Paket; Start, Theme und Infobereich im E2E prüfen) oder bleiben und die Kosten in ADR 0020 sowie die DLL in den Notices nennen?
 7. **B10** – `Shell.razor` jetzt aufteilen (Dialog-Host oder Tabelle) oder vor der nächsten Erweiterung?
+
+## Entscheidungen des Nutzers (2026-12-01)
+
+1. **Umfang** – Alles (Teil A bis D) in **einem** Paket R3 (`wp/r3-review-1.3`) und einem Release.
+2. **A1, A8, A9** – git liest die Konfigurationsdateien des Scans (`git config --file <f> --list --null --no-includes` aus einem leeren Ordner, nie im Repo); die Positivliste der harmlosen Schlüssel bleibt in RepoBoard, `http` und die bisher ganz harmlosen Sektionen Schlüssel für Schlüssel. Aus „der Scan startet kein git“ wird „der Scan startet git nie im Repo“ (Nachtrag ADR 0014). Ein `http.sslCAInfo` in der Repo-Konfiguration ist nicht harmlos.
+3. **A2** – git liest den Index (`ls-files --stage -z` mit `GIT_INDEX_FILE` aus einem leeren Hilfsrepo, ohne die Konfiguration des Repos); Gitlinks (Mode 160000) werden wie Submodule geprüft, ein geteilter oder unlesbarer Index ist „andere Einstellungen“. Erst nachstellen; trägt es nicht, den Worktree mit Obergrenze nach `.git` durchsuchen.
+4. **A11** – Enter bei einem Namen, der zusammenlegt, fokussiert den Knopf „Zusammenlegen“; erst ein zweites Enter legt zusammen.
+5. **A4** – Wie vorgeschlagen: während des Wartens holen Hinweis, Symbol und zweiter Start das Fenster nicht zurück, das Board lehnt neue Operationen ab; ein zweiter Start wartet bis ~35 s und übernimmt dann.
+6. **A27** – Zurück auf `net10.0-windows`, mit E2E (Start, Farbschema, Infobereich, Benachrichtigungen, Update); stürzt etwas ab, bleibt das TFM und ADR 0020 sowie die Notices nennen die Kosten. Nachtrag ADR 0020, CLAUDE.md §3.
+7. **B10** – Später, in den Backlog.
+
+Für alle übrigen Punkte gelten die Vorschläge oben. Verdachtsfälle werden vor einer Änderung nachgestellt bzw. gemessen; was sich nicht bestätigt, kommt mit Begründung ins Protokoll.
