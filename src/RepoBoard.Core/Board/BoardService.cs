@@ -429,6 +429,14 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
             return;
         }
 
+        // "Ahead" counts against the upstream only: whether a push goes to another remote (a fork) is asked where "ahead"
+        // alone would switch the push button off – for the status shown, not for the ones the gates and "Update all" check
+        // (code review, push off in a fork; N1, N2).
+        if (status is { Branch: { } branch, HasUpstream: true, UpstreamGone: false, Ahead: 0, IsInitial: false })
+        {
+            status = status with { PushesElsewhere = await git.PushesElsewhereAsync(repo.Path, branch, ct) };
+        }
+
         repo.Status = status;
         repo.StatusReadAt = started;
         repo.StatusFailed = false;
@@ -458,9 +466,7 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
     /// <summary>
     /// The status as the board shows it. A clone of an empty repository has no commit, and git writes no ahead/behind for it –
     /// even once a colleague pushed the first commit. Then it is that far behind, and auto-pull and "Update all" bring it
-    /// (review 0.4.0, A18; code review WP-11, M1). "Ahead" counts against the upstream only: whether a push goes to another
-    /// remote (a fork) is asked where "ahead" alone would switch the push button off – here, not in every status the gates
-    /// read (code review, push off in a fork).
+    /// (review 0.4.0, A18; code review WP-11, M1).
     /// </summary>
     private async Task<(RepoStatus? Status, GitResult Result)> ReadStatusAsync(string path, CancellationToken ct)
     {
@@ -468,10 +474,6 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
         if (status is { IsInitial: true, Upstream: { } upstream } && await git.CountAsync(path, upstream, ct) is > 0 and var behind)
         {
             status = status with { Behind = behind };
-        }
-        else if (status is { Branch: { } branch, HasUpstream: true, UpstreamGone: false, Ahead: 0, IsInitial: false })
-        {
-            status = status with { PushesElsewhere = await git.PushesElsewhereAsync(path, branch, ct) };
         }
 
         return (status, result);
