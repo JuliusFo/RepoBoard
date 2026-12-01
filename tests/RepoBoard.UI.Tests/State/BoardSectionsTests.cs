@@ -1,4 +1,5 @@
 using RepoBoard.Core.Board;
+using RepoBoard.Core.Git;
 using RepoBoard.Core.Repos;
 using RepoBoard.UI.State;
 
@@ -61,6 +62,18 @@ public sealed class BoardSectionsTests
     [InlineData("Gone", "A", -1)]
     public void A_dragged_group_takes_the_place_of_the_one_it_is_dropped_on(string dragged, string? target, int index) =>
         Assert.Equal(index, BoardSections.MoveIndex([new("A"), new("B"), new("C")], dragged, target));
+
+    /// <summary>The head of a group's menu (WP-27): changed, behind and auto-fetch counted; a repository without a status yet counts for neither.</summary>
+    [Fact]
+    public void The_facts_of_a_group_count_changes_behind_and_auto_fetch()
+    {
+        RepoState[] members = [Repo("a", autoFetch: true), Repo("b"), Repo("c", autoFetch: true), Repo("d")];
+        members[0].Status = new RepoStatus("main", "abc", "origin/main", 0, 2, [new FileChange("a.txt", null, '.', 'M', false, false)]);
+        members[1].Status = new RepoStatus("main", "abc", "origin/main", 0, 1, []);
+        members[2].Status = new RepoStatus("main", "abc", "origin/main", 3, 0, []);
+
+        Assert.Equal((1, 2, 2), BoardSections.Facts(members));
+    }
 
     [Theory]
     [InlineData("", false, false)]

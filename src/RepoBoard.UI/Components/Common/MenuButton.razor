@@ -1,0 +1,87 @@
+@* A "⋯" that opens a menu below it, in a PopoverMenu (WP-27, from FerretSharp's MenuButton). The content gets the button to
+   close it: <MenuButton><ChildContent Context="menu"> … menu.Close() … *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<button @ref="_button" type="button" class="@Class @(_at is null ? "" : "open")" title="@Title" aria-label="@Title" aria-haspopup="menu"
+        aria-expanded="@(_at is null ? "false" : "true")" @onclick="OpenAsync" @onclick:stopPropagation="true"
+        @onpointerdown:stopPropagation="true">@Icons.More</button>
+
+@if (_at is { } at)
+{
+    <PopoverMenu At="at" Label="@MenuLabel" Width="Width" EstimatedHeight="EstimatedHeight" OnClose="CloseFromMenuAsync">
+        @ChildContent?.Invoke(this)
+    </PopoverMenu>
+}
+
+@code {
+    [Parameter] public string Class { get; set; } = "btn small ghost more";
+
+    [Parameter] public string? Title { get; set; }
+
+    /// <summary>What the menu is about, for screen readers (a repository's or a group's name).</summary>
+    [Parameter, EditorRequired] public string MenuLabel { get; set; } = "";
+
+    [Parameter] public double Width { get; set; } = 320;
+
+    [Parameter] public double EstimatedHeight { get; set; } = 200;
+
+    [Parameter] public RenderFragment<MenuButton>? ChildContent { get; set; }
+
+    private MenuPlacement? _at;
+    private ElementReference _button;
+    private DomModule? _dom;
+    private bool _disposed;
+
+    private DomModule Dom => _dom ??= new(JS);
+
+    /// <summary>Closes the menu – an entry calls it before it acts.</summary>
+    public void Close()
+    {
+        if (_at is not null)
+        {
+            _at = null;
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>Esc or a click beside the menu: closed, and the focus back on the button (FerretSharp, fix/robustness).</summary>
+    private async Task CloseFromMenuAsync()
+    {
+        Close();
+        if (!_disposed)
+        {
+            try
+            {
+                await _button.FocusAsync();
+            }
+            catch (JSException)
+            {
+                // the row went away meanwhile
+            }
+        }
+    }
+
+    private async Task OpenAsync(MouseEventArgs e)
+    {
+        // Enter or Space on the button has no mouse position: below the button instead.
+        var size = await Dom.InvokeAsync<double[]?>("placeBelow", _button);
+        if (_disposed || size is not [var width, var height, var right, var bottom])
+        {
+            return;
+        }
+
+        _at = e.Detail == 0
+            ? MenuPlacement.Below(right, bottom - 8, Width, 10, width, height)
+            : MenuPlacement.Below(e.ClientX, e.ClientY, Width, 10, width, height);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        if (_dom is not null)
+        {
+            await _dom.DisposeAsync();
+        }
+    }
+}

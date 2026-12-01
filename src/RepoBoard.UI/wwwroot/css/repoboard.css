@@ -551,20 +551,75 @@ code { font-family: var(--mono); font-size: 12px; }
 .group-name { grid-column: 2 / span 5; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .group-name strong { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge.group-count { height: 18px; padding: 0 7px; font-size: 11px; background: var(--hover); color: var(--muted); flex: none; }
-.grip { display: flex; color: var(--faint); cursor: grab; touch-action: none; flex: none; }
-.grip:hover { color: var(--text); }
+.row.group-head.draggable { touch-action: none; }
 .table.dragging, .table.dragging * { cursor: grabbing !important; user-select: none; }
 /* Where a dragged group goes (a line) or a dragged repository lands (the whole header). */
 .row.group-head.drop-line { box-shadow: 0 -3px 0 var(--accent); }
 .row.group-head.drop-into { background: var(--accent-weak); outline: 2px solid var(--accent); outline-offset: -2px; }
 .table.grouped .row.repo:not(.worktree) .name.draggable { cursor: grab; }
-.group-input { display: flex; align-items: center; gap: 6px; min-width: 0; cursor: default; }
-.group-input input {
-  width: 220px; height: 28px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 6px;
+.board-foot { display: flex; align-items: center; gap: 8px; padding: 8px 2px; }
+
+/* ---------- menus (WP-27, from FerretSharp's PopoverMenu, QuickBar, MenuEntry and chips) ---------- */
+/* Above the sticky table head (2) and the settings menu (10), below dialogs (20). */
+.popover-backdrop { position: fixed; inset: 0; z-index: 14; }
+.popover {
+  z-index: 15; display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: 0 8px 24px var(--knob-shadow);
+}
+.ctx-menu { padding: 4px; max-height: calc(100vh - 16px); overflow-y: auto; outline: none; cursor: default; }
+.ctx-head-block { border-bottom: 1px solid var(--border); margin-bottom: 2px; }
+.ctx-head { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px 4px; min-width: 0; }
+.ctx-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ctx-facts { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 10px 8px; }
+.ctx-fact {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 1px 6px; border-radius: 4px;
+  background: var(--surface-2); color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ctx-fact .icon { width: 11px; height: 11px; flex: none; }
+.ctx-fact.path { font-family: var(--mono); font-size: 11px; }
+.ctx-fact.accent { color: var(--accent); background: var(--accent-weak); }
+.ctx-fact.warn { color: var(--warn); background: var(--warn-weak); }
+.ctx-section { padding: 2px 0 4px; }
+.ctx-label { padding: 6px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--faint); }
+.quick-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px 6px 8px; border-bottom: 1px solid var(--border); }
+.quick-bar:not(:has(.quick-btn)) { display: none; }
+.quick-btn {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-width: 0; height: 48px; padding: 0 4px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface-2); color: var(--text);
+}
+.quick-btn:hover:not(:disabled), .quick-btn:focus-visible { border-color: var(--border-strong); background: var(--accent-weak); outline: none; }
+.quick-btn:disabled { opacity: .45; cursor: default; }
+.quick-caption { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.menu-item {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text); text-align: left;
+}
+.menu-item:hover:not(:disabled), .menu-item:focus-visible { background: var(--accent-weak); outline: none; }
+.menu-item.danger { color: var(--danger); }
+.menu-item.danger:hover:not(:disabled), .menu-item.danger:focus-visible { background: var(--danger-weak); }
+.menu-item:disabled { opacity: .55; cursor: default; }
+.menu-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px; }
+.menu-chip {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 24px; padding: 0 8px;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--text); font-size: 12px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.menu-chip .icon { width: 12px; height: 12px; color: var(--muted); flex: none; }
+.menu-chip:hover, .menu-chip:focus-visible { border-color: var(--border-strong); background: var(--accent-weak); outline: none; }
+/* "⋯" of a row or a group's header: faint until the row is hovered, as in FerretSharp. */
+.btn.more { opacity: .55; }
+.row:hover .btn.more, .btn.more:focus-visible, .btn.more.open { opacity: 1; }
+/* The name of a group to type (GroupNameDialog). */
+.group-name-body { display: flex; flex-direction: column; gap: 8px; min-width: 380px; }
+.group-name-body p { margin: 4px 0 0; }
+.field {
+  height: 30px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 6px;
   background: var(--surface); color: var(--text);
 }
-.group-problem { color: var(--danger); font-size: 12px; }
-.board-foot { display: flex; align-items: center; gap: 8px; padding: 8px 2px; }
+.field:focus { outline: 2px solid var(--accent-weak); border-color: var(--accent); }
+.note.warn { background: var(--warn-weak); color: var(--warn); }
+.group-name-body .note { margin: 0; }
 
 .toggle:disabled { opacity: .45; cursor: default; }
 /* Some of a group's repositories have it on: the knob in the middle, the track half green. */

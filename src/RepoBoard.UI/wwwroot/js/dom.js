@@ -88,3 +88,39 @@ function movedAway(pointerId, startX, startY, threshold) {
     document.addEventListener('pointercancel', release, true);
   });
 }
+
+/** The size of the window, for placing a right-click menu (Blazor's mouse event does not carry it; WP-27, from FerretSharp). */
+export function viewportSize() {
+  return [window.innerWidth, window.innerHeight];
+}
+
+/** The window's size and where the element ends (right, bottom): a "⋯" opened with the keyboard opens below it (WP-27). */
+export function placeBelow(element) {
+  const rect = element?.getBoundingClientRect();
+  return [window.innerWidth, window.innerHeight, rect?.right ?? 0, rect?.bottom ?? 0];
+}
+
+/**
+ * The keys of a menu (WP-27, from FerretSharp's menuKeys without the filter field): the menu takes the focus, so Escape
+ * reaches it; ↑ ↓ move the focus through its enabled entries, Enter and Space click the focused one as browsers do. The
+ * menu stays in the window as its height becomes known: at `top` if it fits, else as far up as needed.
+ */
+export function menuKeys(id, top) {
+  const menu = document.getElementById(id);
+  if (!menu) return;
+  menu.focus();
+  menu.addEventListener('keydown', e => {
+    if (e.isComposing || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+    const entries = [...menu.querySelectorAll('button:not(:disabled)')].filter(element => element.getClientRects().length > 0);
+    if (entries.length === 0) return;
+    e.preventDefault();
+    const at = entries.indexOf(document.activeElement);
+    const next = e.key === 'ArrowDown' ? (at + 1) % entries.length : at <= 0 ? entries.length - 1 : at - 1;
+    entries[next].focus();
+    entries[next].scrollIntoView({ block: 'nearest' });
+  });
+  new ResizeObserver(() => {
+    const height = menu.getBoundingClientRect().height;
+    menu.style.top = Math.max(8, Math.min(top, window.innerHeight - height - 8)) + 'px';
+  }).observe(menu);
+}

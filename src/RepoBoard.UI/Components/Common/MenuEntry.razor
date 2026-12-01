@@ -1,0 +1,21 @@
+@* A text line of a menu below its quick bar (WP-27, from FerretSharp's MenuEntry). *@
+
+<button type="button" class="menu-item @(Danger ? "danger" : "")" role="menuitem" disabled="@(Unavailable is not null)" title="@(Unavailable ?? Title)" @onclick="OnClick">
+    @Icon
+    <span>@Label</span>
+</button>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    [Parameter] public RenderFragment? Icon { get; set; }
+
+    [Parameter] public string? Title { get; set; }
+
+    /// <summary>Why it is not possible here (disabled, as tooltip); null if it is.</summary>
+    [Parameter] public string? Unavailable { get; set; }
+
+    [Parameter] public bool Danger { get; set; }
+
+    [Parameter] public EventCallback OnClick { get; set; }
+}

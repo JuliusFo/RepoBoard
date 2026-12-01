@@ -963,7 +963,7 @@ Log: {1}</value>
     <value>Neue Gruppe</value>
   </data>
   <data name="Group_New_Hint" xml:space="preserve">
-    <value>Legt eine Gruppe von Repos an – zieh ein Repo am Namen auf den Kopf der Gruppe oder nimm das + im Kopf</value>
+    <value>Legt eine Gruppe von Repos an – zieh ein Repo am Namen auf den Kopf der Gruppe oder nimm das Menü der Zeile oder der Gruppe (⋯ oder Rechtsklick)</value>
   </data>
   <data name="Group_NamePlaceholder" xml:space="preserve">
     <value>Name der Gruppe</value>
@@ -975,13 +975,13 @@ Log: {1}</value>
     <value>Entfernt die Gruppe – ihre Repos bleiben auf dem Board, ohne Gruppe</value>
   </data>
   <data name="Group_Drag_Hint" xml:space="preserve">
-    <value>Auf den Kopf einer anderen Gruppe ziehen, um die Gruppe dorthin zu verschieben</value>
+    <value>Ein Klick klappt sie zu; auf den Kopf einer anderen Gruppe gezogen, wandert sie dorthin; ein Rechtsklick öffnet ihr Menü</value>
   </data>
   <data name="Group_None" xml:space="preserve">
     <value>Ohne Gruppe</value>
   </data>
   <data name="Group_None_Hint" xml:space="preserve">
-    <value>Die Repos, die in keiner Gruppe sind – lass eins hier fallen, um es aus seiner Gruppe zu nehmen</value>
+    <value>Die Repos, die in keiner Gruppe sind – lass eins hier fallen, um es aus seiner Gruppe zu nehmen; ein Rechtsklick öffnet das Menü</value>
   </data>
   <data name="Group_Count_HintOne" xml:space="preserve">
     <value>{0} Repo</value>
@@ -1051,5 +1051,95 @@ Log: {1}</value>
   </data>
   <data name="Toggle_Mixed" xml:space="preserve">
     <value>{0} – bei einigen an</value>
+  </data>
+  <data name="Group_Menu_Hint" xml:space="preserve">
+    <value>Aktionen der Gruppe – auch per Rechtsklick auf ihren Kopf</value>
+  </data>
+  <data name="GroupMenu_Changes" xml:space="preserve">
+    <value>{0} mit Änderungen</value>
+  </data>
+  <data name="GroupMenu_Behind" xml:space="preserve">
+    <value>{0} hinterher</value>
+  </data>
+  <data name="GroupMenu_AutoSync" xml:space="preserve">
+    <value>Auto-Fetch in {0}</value>
+  </data>
+  <data name="GroupMenu_Rename" xml:space="preserve">
+    <value>Gruppe umbenennen …</value>
+  </data>
+  <data name="GroupMenu_AssignCaption" xml:space="preserve">
+    <value>Repos holen</value>
+  </data>
+  <data name="GroupMenu_MoveUp" xml:space="preserve">
+    <value>Gruppe nach oben schieben</value>
+  </data>
+  <data name="GroupMenu_MoveUpCaption" xml:space="preserve">
+    <value>Nach oben</value>
+  </data>
+  <data name="GroupMenu_MoveDown" xml:space="preserve">
+    <value>Gruppe nach unten schieben</value>
+  </data>
+  <data name="GroupMenu_MoveDownCaption" xml:space="preserve">
+    <value>Nach unten</value>
+  </data>
+  <data name="GroupMenu_IsFirst" xml:space="preserve">
+    <value>Sie ist schon die erste Gruppe</value>
+  </data>
+  <data name="GroupMenu_IsLast" xml:space="preserve">
+    <value>Sie ist schon die letzte Gruppe</value>
+  </data>
+  <data name="GroupMenu_TakeOutCaption" xml:space="preserve">
+    <value>Herausnehmen</value>
+  </data>
+  <data name="GroupMenu_NothingToTakeOut" xml:space="preserve">
+    <value>Kein Repo ist in einer Gruppe</value>
+  </data>
+  <data name="GroupMenu_Remove" xml:space="preserve">
+    <value>Gruppe entfernen</value>
+  </data>
+  <data name="GroupName_RenameTitle" xml:space="preserve">
+    <value>„{0}“ umbenennen</value>
+  </data>
+  <data name="GroupName_NewFor" xml:space="preserve">
+    <value>{0} kommt in die Gruppe; eine Gruppe dieses Namens nimmt es auf.</value>
+  </data>
+  <data name="GroupName_MergesOne" xml:space="preserve">
+    <value>Die Gruppe „{1}“ gibt es schon: beide werden zusammengelegt, {0} Repo kommt dazu.</value>
+  </data>
+  <data name="GroupName_MergesOther" xml:space="preserve">
+    <value>Die Gruppe „{1}“ gibt es schon: beide werden zusammengelegt, {0} Repos kommen dazu.</value>
+  </data>
+  <data name="GroupName_Merge" xml:space="preserve">
+    <value>Zusammenlegen</value>
+  </data>
+  <data name="GroupName_Exists" xml:space="preserve">
+    <value>Die Gruppe „{0}“ gibt es schon: das Repo kommt hinein.</value>
+  </data>
+  <data name="GroupName_Move" xml:space="preserve">
+    <value>Verschieben</value>
+  </data>
+  <data name="GroupName_Create" xml:space="preserve">
+    <value>Anlegen</value>
+  </data>
+  <data name="RepoMenu_Hint" xml:space="preserve">
+    <value>Mehr zu diesem Repo – auch per Rechtsklick auf seine Zeile</value>
+  </data>
+  <data name="RepoMenu_GroupHint" xml:space="preserve">
+    <value>Die Gruppe, in der es ist</value>
+  </data>
+  <data name="RepoMenu_MoveToGroup" xml:space="preserve">
+    <value>In Gruppe verschieben</value>
+  </data>
+  <data name="RepoMenu_MoveToTitle" xml:space="preserve">
+    <value>Verschiebt es nach „{0}“</value>
+  </data>
+  <data name="RepoMenu_TakeOutTitle" xml:space="preserve">
+    <value>Nimmt es aus seiner Gruppe; es bleibt auf dem Board</value>
+  </data>
+  <data name="RepoMenu_NewGroup" xml:space="preserve">
+    <value>Neue Gruppe …</value>
+  </data>
+  <data name="RepoMenu_NewGroupTitle" xml:space="preserve">
+    <value>Legt eine Gruppe dafür an – oder steckt es in die Gruppe des Namens, den du eingibst</value>
   </data>
 </root>

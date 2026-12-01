@@ -2,7 +2,8 @@
    error line below it if the last operation failed. *@
 @inherits BoardComponent
 
-<div class="row repo @(Expanded ? "open" : "") @(Repo.IsWorktree ? "worktree" : "")" tabindex="-1" @ref="_row" @onclick="OnToggle">
+<div class="row repo @(Expanded ? "open" : "") @(Repo.IsWorktree ? "worktree" : "")" tabindex="-1" @ref="_row" @onclick="OnToggle"
+     @oncontextmenu="ContextMenu" @oncontextmenu:preventDefault="@(!Repo.IsWorktree)">
     <span class="chev">@(Expanded ? Icons.ChevronDown : Icons.ChevronRight)</span>
 
     <span class="name @(CanDrag ? "draggable" : "")" title="@(CanDrag ? BoardText.Repo_Drag_Hint : null)" @onpointerdown="PointerDown">
@@ -149,6 +150,11 @@
         else
         {
             <button class="btn small ghost danger-hover" title="@BoardText.Remove_Hint" @onclick="() => GuardAsync(() => Board.RemoveAsync(Repo, default))">@Icons.RemoveFromBoard</button>
+            <MenuButton Title="@BoardText.RepoMenu_Hint" MenuLabel="@VisibleText.Of(Repo.Name)" Width="RepoMenu.Width">
+                <ChildContent Context="menu">
+                    <RepoMenu Repo="Repo" OnClose="menu.Close" OnNewGroup="OnNewGroup" />
+                </ChildContent>
+            </MenuButton>
         }
     </span>
 </div>
@@ -187,6 +193,14 @@
     [Parameter] public EventCallback<PointerEventArgs> OnDragStart { get; set; }
 
     private bool CanDrag => Draggable && !Repo.IsWorktree;
+
+    /// <summary>A right-click on a repository's row: the shell shows its menu at the mouse (WP-27); a worktree has none.</summary>
+    [Parameter] public EventCallback<MouseEventArgs> OnMenu { get; set; }
+
+    /// <summary>"New group …" of the row's menu: the shell asks for the name (WP-27).</summary>
+    [Parameter] public EventCallback<RepoState> OnNewGroup { get; set; }
+
+    private Task ContextMenu(MouseEventArgs e) => Repo.IsWorktree ? Task.CompletedTask : OnMenu.InvokeAsync(e);
 
     private Task PointerDown(PointerEventArgs e) => CanDrag ? OnDragStart.InvokeAsync(e) : Task.CompletedTask;
 

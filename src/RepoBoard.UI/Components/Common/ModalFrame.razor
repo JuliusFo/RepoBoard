@@ -33,6 +33,12 @@
     /// <summary>A question that needs an answer, rather than a window to work in.</summary>
     [Parameter] public bool Alert { get; set; }
 
+    /// <summary>
+    /// Takes the focus when the dialog opens instead of the box – a field to type into (WP-27). Here, not in the dialog's
+    /// own OnAfterRender: which of the two runs last is not fixed, and the box took the focus back.
+    /// </summary>
+    [Parameter] public Func<Task>? InitialFocus { get; set; }
+
     /// <summary>Esc and a click on the backdrop.</summary>
     [Parameter] public EventCallback OnCancel { get; set; }
 

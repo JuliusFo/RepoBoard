@@ -1,6 +1,7 @@
-@* The header of a group, or of the repositories in none (WP-11, ADR 0018): a click folds it; the grip drags the group to
-   another place; it is where a dragged group or repository is dropped (data-drop, dom.js). Its switches and buttons work
-   on every repository in it, whatever the filter shows. *@
+@* The header of a group, or of the repositories in none (WP-11, ADR 0018), slim as FerretSharp's group heads (WP-27): a
+   click folds it, the header itself drags the group to another place (from 5 px on, so the click stays a click), a
+   right-click or "⋯" opens the group's menu. It is where a dragged group or repository is dropped (data-drop, dom.js). Its
+   switches and buttons work on every repository in it, whatever the filter shows. *@
 @inherits BoardComponent
 
 @{
@@ -9,7 +10,9 @@
     var empty = Section.Members.Count == 0;
     var name = Section.Group?.Name;
 }
-<div class="row group-head @(Section.Open ? "" : "closed")" data-drop="@Drop" @onclick="OnToggle">
+<div class="row group-head @(Section.Open ? "" : "closed") @(name is null ? "" : "draggable")" data-drop="@Drop"
+     title="@(name is null ? BoardText.Group_None_Hint : BoardText.Group_Drag_Hint)"
+     @onclick="OnToggle" @oncontextmenu="OnMenu" @oncontextmenu:preventDefault="true" @onpointerdown="OnDragStart">
     @* A button, so folding works with the keyboard and a screen reader hears open or closed (code review WP-11, K5); a click
        anywhere else on the header does the same. *@
     <button type="button" class="chev group-toggle" aria-expanded="@(Section.Open ? "true" : "false")"
@@ -18,40 +21,27 @@
     </button>
 
     <span class="group-name">
-        @if (name is not null)
-        {
-            <span class="grip" title="@BoardText.Group_Drag_Hint" @onclick:stopPropagation @onpointerdown="OnGripDown" @onpointerdown:preventDefault="true">@Icons.Grip</span>
-        }
-        @if (_renaming && name is not null)
-        {
-            <GroupNameInput Initial="@name" Label="@BoardText.Group_Rename" OnSave="n => Board.RenameGroupAsync(name, n, default)"
-                            OnSaved="() => _renaming = false" OnCancel="() => _renaming = false" />
-        }
-        else
-        {
-            <strong title="@(name ?? BoardText.Group_None_Hint)">@(name is null ? BoardText.Group_None : VisibleText.Of(name))</strong>
-            <span class="badge group-count" title="@TextFormat.Plural(Section.Members.Count, BoardText.Group_Count_HintOne, BoardText.Group_Count_HintOther)">@Section.Members.Count</span>
-        }
+        <strong>@(name is null ? BoardText.Group_None : VisibleText.Of(name))</strong>
+        <span class="badge group-count" title="@TextFormat.Plural(Section.Members.Count, BoardText.Group_Count_HintOne, BoardText.Group_Count_HintOther)">@Section.Members.Count</span>
     </span>
 
-    <span>
+    <span @onpointerdown:stopPropagation>
         <Toggle Value="fetch.On" Mixed="fetch.Mixed" Disabled="empty" Title="@BoardText.Group_AutoFetch_Hint"
                 OnChange="v => GuardAsync(() => Board.SetAutoFetchAsync(Section.Members, v, default))" />
     </span>
-    <span>
+    <span @onpointerdown:stopPropagation>
         <Toggle Value="pull.On" Mixed="pull.Mixed" Disabled="empty" Title="@BoardText.Group_AutoPull_Hint"
                 OnChange="v => GuardAsync(() => Board.SetAutoPullAsync(Section.Members, v, default))" />
     </span>
 
-    <span class="actions" @onclick:stopPropagation>
+    <span class="actions" @onclick:stopPropagation @onpointerdown:stopPropagation>
         <button class="btn small" title="@BoardText.Group_Fetch_Hint" disabled="@empty" @onclick="() => GuardAsync(() => Board.FetchManyAsync(Section.Members, default))">@Icons.Fetch</button>
         <button class="btn small" title="@BoardText.Group_Update_Hint" disabled="@empty" @onclick="OnUpdate">@Icons.Pull @BoardText.Group_Update</button>
-        <button class="btn small ghost" title="@(name is null ? BoardText.Group_TakeOut_Hint : BoardText.Group_Assign_Hint)" @onclick="OnAssign">@Icons.Plus</button>
-        @if (name is not null)
-        {
-            <button class="btn small ghost" title="@BoardText.Group_Rename" @onclick="() => _renaming = true">@Icons.Rename</button>
-            <button class="btn small ghost danger-hover" title="@BoardText.Group_Remove_Hint" @onclick="() => GuardAsync(() => Board.RemoveGroupAsync(name, default))">@Icons.RemoveFromBoard</button>
-        }
+        <MenuButton Title="@BoardText.Group_Menu_Hint" MenuLabel="@(name is null ? BoardText.Group_None : VisibleText.Of(name))" Width="GroupMenu.Width">
+            <ChildContent Context="menu">
+                <GroupMenu Section="Section" OnClose="menu.Close" OnRename="OnRename" OnAssign="OnAssign" />
+            </ChildContent>
+        </MenuButton>
     </span>
 </div>
 
@@ -64,8 +54,11 @@
     /// <summary>Folds or opens it.</summary>
     [Parameter] public EventCallback OnToggle { get; set; }
 
-    /// <summary>The grip was pressed: the shell drags the group (dom.js dragToDrop).</summary>
-    [Parameter] public EventCallback<PointerEventArgs> OnGripDown { get; set; }
+    /// <summary>The header was pressed: the shell drags the group once the pointer moves (dom.js dragAfter).</summary>
+    [Parameter] public EventCallback<PointerEventArgs> OnDragStart { get; set; }
+
+    /// <summary>A right-click: the shell shows the group's menu at the mouse.</summary>
+    [Parameter] public EventCallback<MouseEventArgs> OnMenu { get; set; }
 
     /// <summary>"Update all" of this section: the shell shows the results.</summary>
     [Parameter] public EventCallback OnUpdate { get; set; }
@@ -73,5 +66,6 @@
     /// <summary>The dialog that puts repositories into this group (or, for the repositories in none, takes them out).</summary>
     [Parameter] public EventCallback OnAssign { get; set; }
 
-    private bool _renaming;
+    /// <summary>The dialog that renames the group.</summary>
+    [Parameter] public EventCallback OnRename { get; set; }
 }

@@ -1,0 +1,78 @@
+@* The menu of a group (WP-27, as FerretSharp's group menu, WP-66 there): its name and facts in the head; rename, add
+   repositories, up and down as a bar with captions; removing as a line below. For the repositories in none: taking
+   repositories out of their groups. Behind "⋯" of the group's header and on a right-click of it. *@
+@inherits BoardComponent
+
+@{
+    var name = Section.Group?.Name;
+    var facts = BoardSections.Facts(Section.Members);
+    var index = name is null ? -1 : Board.Groups.ToList().FindIndex(g => RepoGroup.Names.Equals(g.Name, name));
+}
+<div class="ctx-head-block">
+    <div class="ctx-head">
+        <span class="ctx-name">@(name is null ? BoardText.Group_None : VisibleText.Of(name))</span>
+    </div>
+    <div class="ctx-facts">
+        <span class="ctx-fact">@TextFormat.Plural(Section.Members.Count, BoardText.Group_Count_HintOne, BoardText.Group_Count_HintOther)</span>
+        @if (facts.Changes > 0)
+        {
+            <span class="ctx-fact warn">@TextFormat.Format(BoardText.GroupMenu_Changes, facts.Changes)</span>
+        }
+        @if (facts.Behind > 0)
+        {
+            <span class="ctx-fact accent">@TextFormat.Format(BoardText.GroupMenu_Behind, facts.Behind)</span>
+        }
+        @if (facts.AutoSync > 0)
+        {
+            <span class="ctx-fact">@TextFormat.Format(BoardText.GroupMenu_AutoSync, facts.AutoSync)</span>
+        }
+    </div>
+</div>
+
+<QuickBar>
+    @if (name is not null)
+    {
+        <QuickAction Icon="@(Icons.Fragment(Icons.Rename))" Label="@BoardText.GroupMenu_Rename" Caption="@BoardText.Group_Rename" OnClick="() => RunAsync(OnRename)" />
+        <QuickAction Icon="@(Icons.Fragment(Icons.Plus))" Label="@BoardText.Group_Assign_Hint" Caption="@BoardText.GroupMenu_AssignCaption" OnClick="() => RunAsync(OnAssign)" />
+        <QuickAction Icon="@(Icons.Fragment(Icons.ArrowUp))" Label="@BoardText.GroupMenu_MoveUp" Caption="@BoardText.GroupMenu_MoveUpCaption"
+                     Unavailable="@(index <= 0 ? BoardText.GroupMenu_IsFirst : null)" OnClick="() => MoveAsync(name, -1)" />
+        <QuickAction Icon="@(Icons.Fragment(Icons.ArrowDown))" Label="@BoardText.GroupMenu_MoveDown" Caption="@BoardText.GroupMenu_MoveDownCaption"
+                     Unavailable="@(index < 0 || index >= Board.Groups.Count - 1 ? BoardText.GroupMenu_IsLast : null)" OnClick="() => MoveAsync(name, 1)" />
+    }
+    else
+    {
+        <QuickAction Icon="@(Icons.Fragment(Icons.RemoveFromBoard))" Label="@BoardText.Group_TakeOut_Hint" Caption="@BoardText.GroupMenu_TakeOutCaption"
+                     Unavailable="@(Board.Repos.Any(r => r.Entry.Group is not null) ? null : BoardText.GroupMenu_NothingToTakeOut)" OnClick="() => RunAsync(OnAssign)" />
+    }
+</QuickBar>
+
+@if (name is not null)
+{
+    <MenuEntry Icon="@(Icons.Fragment(Icons.RemoveFromBoard))" Label="@BoardText.GroupMenu_Remove" Title="@BoardText.Group_Remove_Hint" Danger="true"
+               OnClick="() => RunAsync(() => Board.RemoveGroupAsync(name, default))" />
+}
+
+@code {
+    /// <summary>The menu's width, also on a right-click: four actions with captions side by side.</summary>
+    public const double Width = 340;
+
+    [Parameter, EditorRequired] public BoardSection Section { get; set; } = null!;
+
+    /// <summary>Closes the menu (and what it sits in) before an entry acts.</summary>
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    [Parameter] public EventCallback OnRename { get; set; }
+
+    [Parameter] public EventCallback OnAssign { get; set; }
+
+    private Task RunAsync(EventCallback action) => RunAsync(() => action.InvokeAsync());
+
+    private Task RunAsync(Func<Task> action) => GuardAsync(async () =>
+    {
+        await OnClose.InvokeAsync();
+        await action();
+    });
+
+    /// <summary>Closes first, as FerretSharp's "up" and "down": the header moves away from under the open menu.</summary>
+    private Task MoveAsync(string group, int step) => RunAsync(() => Board.MoveGroupByAsync(group, step, default));
+}

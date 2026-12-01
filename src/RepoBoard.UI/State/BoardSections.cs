@@ -71,6 +71,13 @@ public static class BoardSections
         return index < 0 ? groups.Count - 1 : index;
     }
 
+    /// <summary>
+    /// The facts in the head of a group's menu (WP-27): how many of its repositories have local changes, are behind their
+    /// upstream, have auto-fetch on.
+    /// </summary>
+    public static (int Changes, int Behind, int AutoSync) Facts(IReadOnlyList<RepoState> members) =>
+        (members.Count(r => r.Status is { IsClean: false }), members.Count(r => r.Status is { Behind: > 0 }), members.Count(r => r.Entry.AutoFetch));
+
     /// <summary>The auto-sync switch of a header: on when every member's is, mixed when some are.</summary>
     public static (bool On, bool Mixed) Switch(IReadOnlyList<RepoState> members, Func<RepoEntry, bool> of)
     {

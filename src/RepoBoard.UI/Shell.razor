@@ -86,9 +86,11 @@
                         var group = section.Group?.Name;
                         <GroupHeader @key="@("h:" + section.Key)" Section="section" Drop="@DropOf(group)"
                                      OnToggle="() => ToggleSectionAsync(section)"
-                                     OnGripDown="e => DragGroupAsync(group!, e)"
+                                     OnDragStart="e => DragGroupAsync(group, e)"
+                                     OnMenu="e => _groupMenu!.OpenAsync(e, section)"
                                      OnUpdate="() => _update = new(UpdateTitle(group), section.Members)"
-                                     OnAssign="() => _assign = new(group)" />
+                                     OnAssign="() => _assign = new(group)"
+                                     OnRename="() => _groupName = new(group, null)" />
                     }
                     @foreach (var repo in section.Shown)
                     {
@@ -96,7 +98,8 @@
                         <RepoRow @key="repo" Repo="repo" Now="now" Expanded="_expanded.Contains(repo)" OnToggle="() => Toggle(repo)"
                                  ScrollRequest="repo == _scrollTo ? _scrollRequest : 0"
                                  WorktreesOpen="worktreesOpen" OnToggleWorktrees="() => ToggleWorktrees(repo)"
-                                 Draggable="Board.Groups.Count > 0" OnDragStart="e => DragRepoAsync(repo, e)" />
+                                 Draggable="Board.Groups.Count > 0" OnDragStart="e => DragRepoAsync(repo, e)"
+                                 OnMenu="e => _repoMenu!.OpenAsync(e, repo)" OnNewGroup="r => _groupName = new(null, r)" />
                         @foreach (var worktree in BoardFilter.VisibleWorktrees(repo, worktreesOpen, _filter, _search))
                         {
                             <RepoRow @key="worktree" Repo="worktree" Now="now" Expanded="_expanded.Contains(worktree)" OnToggle="() => Toggle(worktree)"
@@ -116,16 +119,18 @@
                 }
             </div>
             <div class="board-foot">
-                @if (_addingGroup)
-                {
-                    <GroupNameInput Label="@BoardText.Group_New" OnSave="n => Board.AddGroupAsync(n, default)" OnSaved="() => _addingGroup = false"
-                                    OnCancel="() => _addingGroup = false" />
-                }
-                else
-                {
-                    <button class="btn small ghost" title="@BoardText.Group_New_Hint" @onclick="() => _addingGroup = true">@Icons.Plus @BoardText.Group_New</button>
-                }
+                <button class="btn small ghost" title="@BoardText.Group_New_Hint" @onclick="() => _groupName = new(null, null)">@Icons.Plus @BoardText.Group_New</button>
             </div>
+
+            @* Right-click menus of a repository and of a group (WP-27, as FerretSharp): the same menus as behind their "⋯". *@
+            <ContextMenuHost @ref="_repoMenu" TItem="RepoState" Width="RepoMenu.Width" LabelOf="r => VisibleText.Of(r.Name)">
+                <RepoMenu Repo="context" OnClose="() => _repoMenu!.Close()" OnNewGroup="r => _groupName = new(null, r)" />
+            </ContextMenuHost>
+            <ContextMenuHost @ref="_groupMenu" TItem="BoardSection" Width="GroupMenu.Width"
+                             LabelOf="s => s.Group is { } g ? VisibleText.Of(g.Name) : BoardText.Group_None">
+                <GroupMenu Section="context" OnClose="() => _groupMenu!.Close()" OnRename="() => _groupName = new(context.Group?.Name, null)"
+                           OnAssign="() => _assign = new(context.Group?.Name)" />
+            </ContextMenuHost>
         }
     </main>
 
@@ -164,6 +169,11 @@
     <GroupAssignDialog @key="assign" Group="@assign.Group" OnClose="() => _assign = null" />
 }
 
+@if (_groupName is { } naming)
+{
+    <GroupNameDialog @key="naming" Group="@naming.Group" Repo="naming.Repo" OnClose="() => _groupName = null" />
+}
+
 @code {
     private readonly HashSet<RepoState> _expanded = [];
     private readonly HashSet<RepoState> _worktreesOpen = [];
@@ -185,9 +195,14 @@
     /// <summary>Putting repositories into a group – or, with null, taking them out of theirs (WP-11).</summary>
     private sealed record AssignRequest(string? Group);
 
+    /// <summary>A group's name to type (WP-27): renaming <c>Group</c>, or a new group – for <c>Repo</c>, or empty.</summary>
+    private sealed record GroupNameRequest(string? Group, RepoState? Repo);
+
     private UpdateRequest? _update;
     private AssignRequest? _assign;
-    private bool _addingGroup;
+    private GroupNameRequest? _groupName;
+    private ContextMenuHost<RepoState>? _repoMenu;
+    private ContextMenuHost<BoardSection>? _groupMenu;
 
     /// <summary>The repositories in no group are open; for this run only – a group's state is kept in the configuration.</summary>
     private bool _ungroupedOpen = true;
@@ -323,15 +338,18 @@
     private static string UpdateTitle(string? group) =>
         group is null ? BoardText.UpdateAll_NoneTitle : TextFormat.Format(BoardText.UpdateAll_GroupTitle, VisibleText.Of(group));
 
-    /// <summary>A group dragged by its grip onto another's header takes that one's place (dom.js dragToDrop, from FerretSharp).</summary>
-    private Task DragGroupAsync(string group, PointerEventArgs e) => GuardAsync(async () =>
+    /// <summary>
+    /// A group's header dragged onto another's takes that one's place (WP-27, as FerretSharp's group heads: the header itself,
+    /// from 5 px on – a click still folds it; dom.js dragAfter). The repositories in none stay last.
+    /// </summary>
+    private Task DragGroupAsync(string? group, PointerEventArgs e) => GuardAsync(async () =>
     {
-        if (e.Button != 0)
+        if (e.Button != 0 || group is null)
         {
             return;
         }
 
-        var drop = await Dom.InvokeAsync<string?>("dragToDrop", _table, e.PointerId, ".group-head[data-drop]", "drop-line");
+        var drop = await Dom.InvokeAsync<string?>("dragAfter", _table, e.PointerId, e.ClientX, e.ClientY, ".group-head[data-drop]", "drop-line");
         if (drop is null)
         {
             return;

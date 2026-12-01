@@ -1,0 +1,63 @@
+@* The menu of a repository's row (WP-27, as FerretSharp's connection menu): its name, branch and group in the head; "Move
+   to group" as chips – each other group, "No group", "New group …". Behind "⋯" of the row and on a right-click of it; not
+   for a worktree, which goes with its repository. *@
+@inherits BoardComponent
+
+<div class="ctx-head-block">
+    <div class="ctx-head">
+        <span class="ctx-name">@VisibleText.Of(Repo.Name)</span>
+    </div>
+    <div class="ctx-facts">
+        @if (Repo.Status is { IsDetached: false, Branch: { } branch })
+        {
+            <span class="ctx-fact">@Icons.Branch @VisibleText.Of(branch)</span>
+        }
+        @if (Repo.Entry.Group is { } group)
+        {
+            <span class="ctx-fact accent" title="@BoardText.RepoMenu_GroupHint">@VisibleText.Of(group)</span>
+        }
+        <span class="ctx-fact path" title="@Repo.Path">@VisibleText.Of(Repo.Path)</span>
+    </div>
+</div>
+
+<div class="ctx-section">
+    <div class="ctx-label">@BoardText.RepoMenu_MoveToGroup</div>
+    <div class="menu-chips">
+        @foreach (var other in Board.Groups.Where(g => !RepoGroup.Names.Equals(g.Name, Repo.Entry.Group)))
+        {
+            var target = other.Name;
+            <button type="button" class="menu-chip" role="menuitem" title="@TextFormat.Format(BoardText.RepoMenu_MoveToTitle, VisibleText.Of(target))"
+                    @onclick="() => MoveAsync(target)">@VisibleText.Of(target)</button>
+        }
+        @if (Repo.Entry.Group is not null)
+        {
+            <button type="button" class="menu-chip" role="menuitem" title="@BoardText.RepoMenu_TakeOutTitle" @onclick="() => MoveAsync(null)">@BoardText.Group_None</button>
+        }
+        <button type="button" class="menu-chip" role="menuitem" title="@BoardText.RepoMenu_NewGroupTitle" @onclick="NewGroupAsync">@Icons.Plus @BoardText.RepoMenu_NewGroup</button>
+    </div>
+</div>
+
+@code {
+    /// <summary>The menu's width, also on a right-click.</summary>
+    public const double Width = 320;
+
+    [Parameter, EditorRequired] public RepoState Repo { get; set; } = null!;
+
+    /// <summary>Closes the menu before an entry acts.</summary>
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>"New group …": the shell asks for the name.</summary>
+    [Parameter] public EventCallback<RepoState> OnNewGroup { get; set; }
+
+    private Task MoveAsync(string? group) => GuardAsync(async () =>
+    {
+        await OnClose.InvokeAsync();
+        await Board.SetGroupAsync(Repo, group, default);
+    });
+
+    private Task NewGroupAsync() => GuardAsync(async () =>
+    {
+        await OnClose.InvokeAsync();
+        await OnNewGroup.InvokeAsync(Repo);
+    });
+}

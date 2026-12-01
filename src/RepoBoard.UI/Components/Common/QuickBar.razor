@@ -1,0 +1,10 @@
+@* The bar of a menu (WP-27, from FerretSharp's QuickBar): its single actions side by side as QuickAction, each with a short
+   caption below its icon. *@
+
+<div class="quick-bar" role="toolbar">
+    @ChildContent
+</div>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}
