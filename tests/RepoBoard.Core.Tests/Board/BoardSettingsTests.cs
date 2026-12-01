@@ -36,6 +36,26 @@ public sealed class BoardSettingsTests : IDisposable
     }
 
     /// <summary>
+    /// Review 1.3.0, C3: a save that fails (a scanner or OneDrive holds the file) reaches every group and order action –
+    /// it says so in the activity log and keeps the change for this run, never throwing into the click. The folder of the
+    /// file is a file here, which fails on Linux too.
+    /// </summary>
+    [Fact]
+    public async Task A_save_that_fails_is_said_and_the_change_holds()
+    {
+        var time = new FakeTimeProvider();
+        File.WriteAllText(_folder.Combine("blocked"), "a file where the folder would be");
+        var board = new BoardService(new GitClient(new GitRunner()), new ConfigStore(_folder.Combine("blocked", "config.json"), time), time);
+        await board.LoadAsync(Ct);
+
+        var problem = await board.AddGroupAsync("Work", Ct);
+
+        Assert.Null(problem);
+        Assert.Equal(["Work"], board.Groups.Select(g => g.Name));
+        Assert.Single(board.Activity.Entries, e => e.Kind == ActivityKind.Error && e.Text.Contains("config.json", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// Review WP-10: the update check saves the announced version from the thread pool while the user switches a setting.
     /// The second change must see the first, or the first is lost.
     /// </summary>

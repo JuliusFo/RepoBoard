@@ -69,6 +69,7 @@ public sealed class UpdateAllTests : IDisposable
     [InlineData("untracked")]
     [InlineData("case")]
     [InlineData("upstream gone")]
+    [InlineData("merge running")]
     [InlineData("closing")]
     public async Task What_a_pull_must_not_do_is_skipped_with_the_reason(string state)
     {
@@ -112,6 +113,16 @@ public sealed class UpdateAllTests : IDisposable
                 GitSandbox.Git(_git.Theirs, "push", "origin", "--delete", "feature");
                 expected = TextFormat.Format(SyncText.Update_UpstreamGone, "origin/feature");
                 break;
+            // Review 1.3.0, C8: read from the git folder now – a merge started in the terminal (not detached, no conflict) was
+            // a failure from git's refusal, not a reason, had the last status been asked.
+            case "merge running":
+                GitSandbox.Git(_git.Mine, "switch", "-c", "side");
+                GitSandbox.Commit(_git.Mine, "side.txt", "side");
+                GitSandbox.Git(_git.Mine, "switch", "main");
+                await _board.RefreshAsync(repo, Ct);
+                GitSandbox.Git(_git.Mine, "merge", "--no-commit", "--no-ff", "side");
+                expected = TextFormat.Format(SyncText.Blocker_Operation, OperationText.Name(GitOperation.Merge));
+                break;
             // Code review WP-11, M2: RepoBoard ending starts nothing more – the exit waits only for what runs.
             case "closing":
                 _board.BeginClosing();
@@ -125,7 +136,11 @@ public sealed class UpdateAllTests : IDisposable
                 break;
         }
 
-        await _board.RefreshAsync(repo, Ct);
+        if (state != "merge running") // the merge: as the last status did not see it
+        {
+            await _board.RefreshAsync(repo, Ct);
+        }
+
         var head = GitSandbox.Git(_git.Mine, "rev-parse", "HEAD");
 
         var result = Assert.Single(await _board.UpdateManyAsync(_board.Repos, Ct));

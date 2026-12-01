@@ -148,15 +148,18 @@ public sealed class AutoSyncQueueTests : IDisposable
         Assert.Single(board.Activity.Entries, e => e.Kind == ActivityKind.Error);
         Assert.Contains("2078 ms", board.Repos[0].Error, StringComparison.Ordinal); // the row shows git's own message
     }
-    [Fact]
-    public async Task Fetch_all_skips_missing_repositories_and_waits_in_line_without_a_gate()
+    /// <summary>"Fetch all" and a group's "Fetch" (review 1.3.0, C5: the group's copy of the filter had no test).</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Fetch_all_skips_missing_repositories_and_waits_in_line_without_a_gate(bool group)
     {
         var (board, git) = await BoardAsync(repos: 6);
         var missing = board.Repos[0];
         SafeDelete.DirectoryBelow(_folder.Path, missing.Path);
         await board.RefreshAsync(missing, Ct);
 
-        await board.FetchAllAsync(Ct);
+        await (group ? board.FetchManyAsync(board.Repos, Ct) : board.FetchAllAsync(Ct));
 
         Assert.Equal(5, git.Fetches);
         Assert.True(git.MostBusy <= BoardService.MaxParallelNetwork, $"{git.MostBusy} repositories were busy at once");
@@ -368,6 +371,7 @@ public sealed class AutoSyncQueueTests : IDisposable
 
         Assert.True(service.ExecuteTask!.IsCompletedSuccessfully);
         Assert.IsType<InvalidOperationException>(Assert.Single(log.Errors));
+        Assert.Equal(inTheTick ? "Auto-sync tick failed" : "Auto-sync run failed", Assert.Single(log.Messages)); // each catch, not one twice
     }
 
     /// <summary>A clock that throws once, on the next call of the named method (for the catches of the service).</summary>
@@ -377,7 +381,9 @@ public sealed class AutoSyncQueueTests : IDisposable
 
         public override DateTimeOffset GetUtcNow() => Take(nameof(GetUtcNow)) ? throw new InvalidOperationException("clock") : base.GetUtcNow();
 
-        public override long GetTimestamp() => Take(nameof(GetTimestamp)) ? throw new InvalidOperationException("clock") : base.GetTimestamp();
+        // Not base.GetTimestamp(): FakeTimeProvider computes it with the virtual GetUtcNow, so a throw meant for the run came in
+        // the tick, and the catch of the run was never reached (review 1.3.0, C1).
+        public override long GetTimestamp() => Take(nameof(GetTimestamp)) ? throw new InvalidOperationException("clock") : base.GetUtcNow().UtcTicks;
 
         private bool Take(string method)
         {
@@ -394,8 +400,12 @@ public sealed class AutoSyncQueueTests : IDisposable
     private sealed class ErrorLog<T> : ILogger<T>
     {
         private readonly System.Collections.Concurrent.ConcurrentQueue<Exception> _errors = new();
+        private readonly System.Collections.Concurrent.ConcurrentQueue<string> _messages = new();
 
         public IReadOnlyList<Exception> Errors => [.. _errors];
+
+        /// <summary>The messages of the errors – which catch logged it.</summary>
+        public IReadOnlyList<string> Messages => [.. _messages];
 
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
@@ -406,6 +416,7 @@ public sealed class AutoSyncQueueTests : IDisposable
             if (logLevel == LogLevel.Error && exception is not null)
             {
                 _errors.Enqueue(exception);
+                _messages.Enqueue(formatter(state, exception));
             }
         }
     }

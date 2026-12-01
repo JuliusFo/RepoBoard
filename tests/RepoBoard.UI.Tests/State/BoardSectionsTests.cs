@@ -85,6 +85,20 @@ public sealed class BoardSectionsTests
     public void A_dropped_repository_goes_into_the_group_or_before_or_after_the_row(string? drop, bool drops, string? group, string? path, bool after) =>
         Assert.Equal(drops ? new RepoDrop(group, path, after) : null, BoardSections.ParseRepoDrop(drop));
 
+    /// <summary>
+    /// What a header and a row put in data-drop is what the drop reads (review 1.3.0, C6): with the literals above only, a
+    /// changed prefix in RowDrop left every drop on a row without effect, and the tests green.
+    /// </summary>
+    [Fact]
+    public void What_a_header_and_a_row_name_is_what_a_drop_reads()
+    {
+        var repo = Repo("api");
+
+        Assert.Equal(new RepoDrop("Work", null, false), BoardSections.ParseRepoDrop(BoardSections.HeaderDrop("Work")));
+        Assert.Equal(new RepoDrop(null, null, false), BoardSections.ParseRepoDrop(BoardSections.HeaderDrop(null)));
+        Assert.Equal(new RepoDrop(null, repo.Path, true), BoardSections.ParseRepoDrop(">" + BoardSections.RowDrop(repo)));
+    }
+
     [Theory]
     [InlineData("", true)]
     [InlineData("api", true)]

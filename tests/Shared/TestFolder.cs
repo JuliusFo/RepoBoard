@@ -41,7 +41,9 @@ internal sealed class TestFolder : IDisposable
 
     /// <summary>
     /// Retries a few times: work started by the test may still write here (a reconnect runs in the background, a killed
-    /// process lets go of its files late). Leaves the folder behind rather than failing the test.
+    /// process lets go of its files late), and a junction whose target went first is "access denied" once, then gone
+    /// (reproduced: the scan's junction test left a folder in the temp folder on every run; review 1.3.0, C10). Leaves the
+    /// folder behind rather than failing the test.
     /// </summary>
     public void Dispose()
     {
@@ -52,7 +54,7 @@ internal sealed class TestFolder : IDisposable
                 SafeDelete.DirectoryBelow(System.IO.Path.GetTempPath(), Path);
                 return;
             }
-            catch (IOException) when (attempt < 5)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 5)
             {
                 Thread.Sleep(50);
             }

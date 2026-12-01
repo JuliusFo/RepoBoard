@@ -343,6 +343,11 @@ public sealed class RepoWatchService(BoardService board, TimeProvider time, ILog
     /// repository busy with an operation skips the read; it is tried again after <see cref="Quiet"/>. A read that fails is
     /// not tried again here – the tick reads a repository with an error every time.
     /// </summary>
+    private int _skippedReads;
+
+    /// <summary>Reads skipped for a busy repository so far: a test waits for one instead of a fixed time (review 1.3.0, C4).</summary>
+    internal int SkippedReads => Volatile.Read(ref _skippedReads);
+
     private async Task ReadAsync(RepoState state, long last, CancellationToken ct)
     {
         try
@@ -368,6 +373,7 @@ public sealed class RepoWatchService(BoardService board, TimeProvider time, ILog
                     _pending.Retry(state, last, time.GetTimestamp() + Ticks(Quiet, time));
                 }
 
+                Interlocked.Increment(ref _skippedReads);
                 Wake();
             }
         }

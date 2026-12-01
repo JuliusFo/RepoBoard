@@ -33,6 +33,18 @@ public sealed class UpdateStateTests : IDisposable
 
     private Task SettingsAsync(Func<AppSettings, AppSettings> change) => _board.UpdateSettingsAsync(change, TestContext.Current.CancellationToken);
 
+    /// <summary>
+    /// A repository on the board, a folder without git: these tests only set its <see cref="RepoState.Busy"/> – a real one
+    /// took 5 of the UI tests' 7 seconds and git for the UI tests (review 1.3.0, C2).
+    /// </summary>
+    private async Task<RepoState> RepoAsync()
+    {
+        var config = new BoardConfig { Repos = [new RepoEntry(_folder.Combine("repo"))] };
+        await new ConfigStore(_folder.Combine("config.json"), _time).SaveAsync(config, TestContext.Current.CancellationToken);
+        await _board.LoadAsync(TestContext.Current.CancellationToken);
+        return Assert.Single(_board.Repos);
+    }
+
     [Fact]
     public async Task A_copy_that_was_not_installed_never_checks()
     {
@@ -218,9 +230,7 @@ public sealed class UpdateStateTests : IDisposable
     [Fact]
     public async Task Restart_waits_while_a_git_operation_runs()
     {
-        using var git = new GitSandbox();
-        await _board.AddAsync([git.Mine], TestContext.Current.CancellationToken);
-        var repo = Assert.Single(_board.Repos);
+        var repo = await RepoAsync();
         _updater.Downloaded = Next;
         var updates = Create();
         await updates.StartAsync();
@@ -254,9 +264,7 @@ public sealed class UpdateStateTests : IDisposable
     [Fact]
     public async Task Restart_opens_once_an_operation_that_ran_through_the_download_ends()
     {
-        using var git = new GitSandbox();
-        await _board.AddAsync([git.Mine], TestContext.Current.CancellationToken);
-        var repo = Assert.Single(_board.Repos);
+        var repo = await RepoAsync();
         _updater.Found = Next;
         var updates = Create();
         await updates.StartAsync();
@@ -283,9 +291,7 @@ public sealed class UpdateStateTests : IDisposable
     [Fact]
     public async Task Restart_opens_once_an_operation_that_ran_at_start_ends()
     {
-        using var git = new GitSandbox();
-        await _board.AddAsync([git.Mine], TestContext.Current.CancellationToken);
-        var repo = Assert.Single(_board.Repos);
+        var repo = await RepoAsync();
         _updater.Downloaded = Next;
         repo.Busy = "Auto-fetch";
         var updates = Create();

@@ -17,6 +17,15 @@ public sealed class CommandLineTests
     public void The_UI_language_follows_lang_then_the_setting_then_Windows(string windows, string[] args, UiLanguage setting, string expected) =>
         Assert.Equal(expected, CommandLine.UiCulture(args, setting, CultureInfo.GetCultureInfo(windows)).Name);
 
+    /// <summary><c>--theme</c> read where <c>--lang</c> is (review 1.3.0, B7); another value is no override.</summary>
+    [Theory]
+    [InlineData(new[] { "--theme=dark" }, ColorScheme.Dark)]
+    [InlineData(new[] { "--THEME=Light" }, ColorScheme.Light)]
+    [InlineData(new[] { "--theme=blue" }, null)]
+    [InlineData(new string[0], null)]
+    public void The_theme_of_the_session_comes_from_the_command_line(string[] args, ColorScheme? expected) =>
+        Assert.Equal(expected, CommandLine.ThemeOverride(args));
+
     [Theory]
     [InlineData(new[] { "--minimized" }, true)]
     [InlineData(new[] { "--lang=de", "--MINIMIZED" }, true)]
