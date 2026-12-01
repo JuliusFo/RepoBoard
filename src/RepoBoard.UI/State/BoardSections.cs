@@ -46,6 +46,14 @@ public static class BoardSections
         _ => null,
     };
 
+    /// <summary>
+    /// Every repository in the order the board shows them – the groups in their order, then the ones in none – whatever a
+    /// filter or folded group hides: the list of "Update all" (code review feat/repo-order; the board's list itself mixes
+    /// the groups).
+    /// </summary>
+    public static IReadOnlyList<RepoState> BoardOrder(IReadOnlyList<RepoState> repos, IReadOnlyList<RepoGroup> groups) =>
+        [.. Of(repos, groups, BoardFilterKind.All, "", ungroupedOpen: true).SelectMany(s => s.Members)];
+
     /// <summary>Its repositories are in the order of their names already ("Sort by name" of a group's menu has nothing to do).</summary>
     public static bool IsSortedByName(IReadOnlyList<RepoState> members) =>
         members.Zip(members.Skip(1)).All(p => StringComparer.OrdinalIgnoreCase.Compare(p.First.Name, p.Second.Name) <= 0);

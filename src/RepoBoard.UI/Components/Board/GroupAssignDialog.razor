@@ -51,7 +51,7 @@
 
     private string Title => Group is { } group ? TextFormat.Format(BoardText.Group_Assign_Title, VisibleText.Of(group)) : BoardText.Group_TakeOut_Title;
 
-    /// <summary>Every repository not in the group, by the board's order of groups (the ones in none last), each by name.</summary>
+    /// <summary>Every repository not in the group, by the board's order of groups (the ones in none last), within each in the board's order.</summary>
     protected override void OnInitialized()
     {
         var order = Board.Groups.Select(g => g.Name).ToList();

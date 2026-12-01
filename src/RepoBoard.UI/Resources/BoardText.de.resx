@@ -1175,4 +1175,19 @@ Log: {1}</value>
   <data name="GroupMenu_IsSorted" xml:space="preserve">
     <value>Sie stehen schon in der Reihenfolge ihrer Namen</value>
   </data>
+  <data name="Repo_Drag_HintNoGroups" xml:space="preserve">
+    <value>Auf ein anderes Repo ziehen, um es davor oder dahinter zu setzen</value>
+  </data>
+  <data name="RepoMenu_MoveUpNoGroups" xml:space="preserve">
+    <value>Repo nach oben schieben</value>
+  </data>
+  <data name="RepoMenu_MoveDownNoGroups" xml:space="preserve">
+    <value>Repo nach unten schieben</value>
+  </data>
+  <data name="RepoMenu_SortAllByName" xml:space="preserve">
+    <value>Alle nach Namen sortieren</value>
+  </data>
+  <data name="RepoMenu_SortAllByName_Hint" xml:space="preserve">
+    <value>Bringt alle Repos in die Reihenfolge ihrer Namen; Ziehen oder „Nach oben“ und „Nach unten“ ändern sie wieder</value>
+  </data>
 </root>

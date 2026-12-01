@@ -39,6 +39,8 @@ public sealed class BoardSectionsTests
         Assert.Equal("Private (closed):  | Work: api,web | Empty:  | -: tools", Shape(sections));
         Assert.Single(sections[0].Members);
         Assert.All(sections, s => Assert.True(s.HasHeader));
+        // "Update all" lists in this order, folded ones too – not in the list's, which mixes the groups (code review feat/repo-order).
+        Assert.Equal(["blog", "api", "web", "tools"], BoardSections.BoardOrder(Repos, groups).Select(r => r.Name));
     }
 
     /// <summary>A search shows its hits also in a folded section (as in a closed worktree group) and leaves out sections without any.</summary>

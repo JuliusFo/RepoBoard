@@ -1333,4 +1333,19 @@ Log: {1}</value>
   <data name="GroupMenu_IsSorted" xml:space="preserve">
     <value>They are in the order of their names already</value>
   </data>
+  <data name="Repo_Drag_HintNoGroups" xml:space="preserve">
+    <value>Drag onto another repository to put it before or after that one</value>
+  </data>
+  <data name="RepoMenu_MoveUpNoGroups" xml:space="preserve">
+    <value>Move the repository up</value>
+  </data>
+  <data name="RepoMenu_MoveDownNoGroups" xml:space="preserve">
+    <value>Move the repository down</value>
+  </data>
+  <data name="RepoMenu_SortAllByName" xml:space="preserve">
+    <value>Sort all by name</value>
+  </data>
+  <data name="RepoMenu_SortAllByName_Hint" xml:space="preserve">
+    <value>Puts all repositories in the order of their names; dragging or “Up” and “Down” change it again</value>
+  </data>
 </root>

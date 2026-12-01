@@ -9,12 +9,14 @@
  * one before or after it: by the half under the pointer it gets 'drop-before' or 'drop-after', and the result starts with
  * '<' or '>'.
  */
-export function dragToDrop(root, pointerId, selector, hoverClass) {
+export function dragToDrop(root, pointerId, selector, hoverClass, self = null) {
   return new Promise(resolve => {
     let over = null;
     let overClass = null;
     const move = e => {
-      const target = document.elementFromPoint(e.clientX, e.clientY)?.closest(selector) ?? null;
+      let target = document.elementFromPoint(e.clientX, e.clientY)?.closest(selector) ?? null;
+      // What is dragged is no place to drop it (code review feat/repo-order: its own row showed a line).
+      if (target === self) target = null;
       let cls = hoverClass;
       if (target && 'dropSides' in target.dataset) {
         const rect = target.getBoundingClientRect();
@@ -67,7 +69,9 @@ export function dragToDrop(root, pointerId, selector, hoverClass) {
  * clicks. Released before: resolves null without capturing, so the click goes to the row as usual.
  */
 export function dragAfter(root, pointerId, startX, startY, selector, hoverClass, threshold = 5) {
-  return movedAway(pointerId, startX, startY, threshold).then(moved => (moved ? dragToDrop(root, pointerId, selector, hoverClass) : null));
+  // The target the press was on is the dragged thing itself (a group's header, a repository's row).
+  const self = document.elementFromPoint(startX, startY)?.closest(selector) ?? null;
+  return movedAway(pointerId, startX, startY, threshold).then(moved => (moved ? dragToDrop(root, pointerId, selector, hoverClass, self) : null));
 }
 
 /** Resolves true once the pointer moved `threshold` pixels with the button down, false when it was released before. */

@@ -7,7 +7,7 @@
      @oncontextmenu="ContextMenu" @oncontextmenu:preventDefault="@(!Repo.IsWorktree)">
     <span class="chev">@(Expanded ? Icons.ChevronDown : Icons.ChevronRight)</span>
 
-    <span class="name @(CanDrag ? "draggable" : "")" title="@(CanDrag ? BoardText.Repo_Drag_Hint : null)" @onpointerdown="PointerDown">
+    <span class="name @(CanDrag ? "draggable" : "")" title="@(CanDrag ? (Board.Groups.Count > 0 ? BoardText.Repo_Drag_Hint : BoardText.Repo_Drag_HintNoGroups) : null)" @onpointerdown="PointerDown">
         <span class="name-line">
             <strong>@VisibleText.Of(Repo.Name)</strong>
             @if (Repo.Worktrees.Count > 0)
