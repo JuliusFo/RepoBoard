@@ -153,13 +153,18 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
     }
 
     /// <summary>
-    /// The repositories below <paramref name="root"/> that are not on the board yet, read without git (review 0.4.0, A9):
-    /// a repository's configuration and hooks run with every git call RepoBoard makes there, so the user ticks first.
+    /// The repositories below <paramref name="root"/> that are not on the board yet, read without running git in them
+    /// (review 0.4.0, A9; review 1.3.0, A8): a repository's configuration and hooks run with every git call RepoBoard makes
+    /// there, so the user ticks first.
     /// </summary>
-    public Task<IReadOnlyList<ScanCandidate>> ScanAsync(string root, CancellationToken ct) => Task.Run(() =>
-        (IReadOnlyList<ScanCandidate>)[.. RepoScanner.Candidates(root)
+    public Task<IReadOnlyList<ScanCandidate>> ScanAsync(string root, CancellationToken ct) => Task.Run(async () =>
+    {
+        await using var reader = new ScanReader(git);
+        var candidates = await RepoScanner.CandidatesAsync(root, reader, ct);
+        return (IReadOnlyList<ScanCandidate>)[.. candidates
             .Where(c => !_repos.Any(r => Paths.Same(r.Path, c.Board)))
-            .DistinctBy(c => Paths.Full(c.Board), Paths.Comparer)], ct);
+            .DistinctBy(c => Paths.Full(c.Board), Paths.Comparer)];
+    }, ct);
 
     /// <summary>Adds the repositories the user ticked from <see cref="ScanAsync"/> and logs how many were new.</summary>
     public async Task<int> AddScannedAsync(string root, IReadOnlyList<ScanCandidate> chosen, CancellationToken ct)

@@ -823,7 +823,7 @@ Log: {1}</value>
     <value>its git folder lies on another computer’s share – not read before you tick it</value>
   </data>
   <data name="Scan_Runs_GitDirElsewhere" xml:space="preserve">
-    <value>its .git points to the git folder of another repository outside the scanned folder – a commit here writes into that repository</value>
+    <value>its .git points to the git folder of another repository – a commit here writes into that repository</value>
   </data>
   <data name="Discard_Hint" xml:space="preserve">
     <value>Discard the changes to this file …</value>

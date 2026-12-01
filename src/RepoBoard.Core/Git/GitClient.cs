@@ -54,6 +54,49 @@ public sealed class GitClient(GitRunner runner)
         return (null, null);
     }
 
+    /// <summary>
+    /// The settings in <paramref name="file"/> as git reads them (quotes, escapes, continuations), each as key and value – a
+    /// key without value has null. Run with a git folder of RepoBoard's own (<paramref name="helperGitDir"/>, see
+    /// <see cref="Repos.ScanReader"/>), never in the repository: nothing of the repository's runs, and git looks for no
+    /// repository around the folder. Null if git refuses the file (review 1.3.0, A8: RepoBoard's own reader read it
+    /// differently from git four times).
+    /// </summary>
+    public async Task<IReadOnlyList<(string Key, string? Value)>?> ConfigFileAsync(string helperGitDir, string file, CancellationToken ct)
+    {
+        var result = await runner.RunAsync(helperGitDir, ["--git-dir=" + helperGitDir, "config", "--file", file, "--list", "--null", "--no-includes"],
+            GitCallMode.Background, GitRunner.LocalTimeout, null, ct);
+        return result.Success ? ParseConfigList(result.Output) : null;
+    }
+
+    /// <summary>The output of <c>config --list --null</c>: <c>key\nvalue\0</c>, or <c>key\0</c> without a value.</summary>
+    internal static IReadOnlyList<(string Key, string? Value)> ParseConfigList(string output) =>
+    [
+        .. output.Split('\0', StringSplitOptions.RemoveEmptyEntries).Select(entry => entry.IndexOf('\n') is var at and >= 0
+            ? (entry[..at], (string?)entry[(at + 1)..])
+            : (entry, null)),
+    ];
+
+    /// <summary>
+    /// The gitlinks (submodule entries, mode 160000) in the index that lies in <paramref name="helperGitDir"/> – a copy of a
+    /// scanned repository's, read by git without that repository's settings (review 1.3.0, A2). Null if git cannot read it
+    /// (a split index, a sparse one).
+    /// </summary>
+    public async Task<IReadOnlyList<string>?> GitlinksAsync(string helperGitDir, CancellationToken ct)
+    {
+        var result = await runner.RunAsync(helperGitDir, ["--git-dir=" + helperGitDir, "ls-files", "--stage", "-z"],
+            GitCallMode.Background, GitRunner.LocalTimeout, null, ct);
+        return result.Success ? ParseGitlinks(result.Output) : null;
+    }
+
+    /// <summary>The paths of mode 160000 in <c>ls-files --stage -z</c> (<c>mode id stage\tpath\0</c>).</summary>
+    internal static IReadOnlyList<string> ParseGitlinks(string output) =>
+    [
+        .. output.Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Where(entry => entry.StartsWith("160000 ", StringComparison.Ordinal) && entry.Contains('\t'))
+            .Select(entry => entry[(entry.IndexOf('\t') + 1)..])
+            .Distinct(),
+    ];
+
     public async Task<string?> GitDirAsync(string repo, CancellationToken ct)
     {
         var result = await Local(repo, ct, "rev-parse", "--absolute-git-dir");

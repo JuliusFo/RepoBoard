@@ -2,23 +2,31 @@ namespace RepoBoard.Core.Repos;
 
 /// <summary>
 /// Finds repositories below a folder without descending into one it found. Each one found becomes a folder the user's git
-/// runs in (status, hooks and settings of the repository), so nothing here starts git: <see cref="Inspect"/> reads what
-/// the repository's configuration would run, and the user ticks which to add (review 0.4.0, A9). A linked worktree is
-/// found like a repository; its main worktree goes on the board instead (WP-04) – when that lies outside the scanned
-/// folder, the list says so.
+/// runs in (status, hooks and settings of the repository), so git never runs in one here: <see cref="InspectAsync"/>
+/// reads what the repository's configuration would run – the files git's own way through <see cref="ScanReader"/>, with
+/// a git folder of RepoBoard's (review 1.3.0, A8) –, and the user ticks which to add (review 0.4.0, A9). A linked
+/// worktree is found like a repository; its main worktree goes on the board instead (WP-04) – when that lies outside the
+/// scanned folder, the list says so.
 /// </summary>
 public static class RepoScanner
 {
-    /// <summary>The repositories below <paramref name="root"/>, each read as <see cref="Inspect"/> does.</summary>
-    public static IReadOnlyList<ScanCandidate> Candidates(string root, int maxDepth = 3) =>
-        [.. Find(root, maxDepth).Select(path => Inspect(path, root))];
+    /// <summary>The repositories below <paramref name="root"/>, each read as <see cref="InspectAsync"/> does.</summary>
+    public static async Task<IReadOnlyList<ScanCandidate>> CandidatesAsync(string root, ScanReader reader, CancellationToken ct, int maxDepth = 3)
+    {
+        var found = new List<ScanCandidate>();
+        foreach (var path in Find(root, maxDepth))
+        {
+            found.Add(await InspectAsync(path, root, reader, ct));
+        }
+
+        return found;
+    }
 
     /// <summary>
-    /// What <paramref name="repo"/> would make git run, read from its git folder without git: <c>.git</c> as a folder, or as
-    /// a file naming one (<c>gitdir: …</c>); a linked worktree's settings and hooks are its repository's
-    /// (<c>commondir</c>).
+    /// What <paramref name="repo"/> would make git run, read from its git folder: <c>.git</c> as a folder, or as a file
+    /// naming one (<c>gitdir: …</c>); a linked worktree's settings and hooks are its repository's (<c>commondir</c>).
     /// </summary>
-    public static ScanCandidate Inspect(string repo, string scanRoot)
+    public static async Task<ScanCandidate> InspectAsync(string repo, string scanRoot, ScanReader reader, CancellationToken ct)
     {
         var gitDir = GitDirOf(repo);
         // A git folder on another computer's share, named by a file in the folder: not read before the user ticks it – reading
@@ -51,14 +59,14 @@ public static class RepoScanner
         var runs = new List<RepoRuns>();
         if (common is not null)
         {
-            runs.AddRange(FolderRuns(gitDir!, common));
-            runs.AddRange(SubmoduleRuns(repo, common, 0));
+            runs.AddRange(await FolderRunsAsync(gitDir!, common, reader, ct));
+            runs.AddRange(await SubmoduleRunsAsync(repo, gitDir!, common, 0, reader, ct));
         }
 
         // gitdir: ../other/.git – the row would show that repository's index against this folder (everything deleted) and a
-        // commit would write it there (review 0.5.0, A11, reproduced). A linked worktree's repository is named as outside below.
-        if (gitDir is not null && IO.Paths.Same(board, repo) && !IO.Paths.IsUnder(IO.Paths.Full(gitDir), IO.Paths.Full(repo))
-            && !IO.Paths.IsUnder(IO.Paths.Full(gitDir), IO.Paths.Full(scanRoot)))
+        // commit would write it there (review 0.5.0, A11, reproduced) – also with the other repository next to it in the
+        // scanned folder (review 1.3.0, A10). A linked worktree's repository is named as outside below.
+        if (gitDir is not null && IO.Paths.Same(board, repo) && !IO.Paths.IsUnder(IO.Paths.Full(gitDir), IO.Paths.Full(repo)))
         {
             runs.Add(RepoRuns.GitDirElsewhere);
         }
@@ -71,14 +79,14 @@ public static class RepoScanner
     /// What the settings and hooks of one git folder run (a linked worktree's: its own and its repository's). A folder or file
     /// in it that is a link to another computer's share is named, not read (third review pass R1).
     /// </summary>
-    private static IEnumerable<RepoRuns> FolderRuns(string gitDir, string common)
+    private static async Task<List<RepoRuns>> FolderRunsAsync(string gitDir, string common, ScanReader reader, CancellationToken ct)
     {
         if (LinkedToShare(gitDir) || LinkedToShare(common))
         {
-            yield return RepoRuns.GitDirOnShare;
-            yield break;
+            return [RepoRuns.GitDirOnShare];
         }
 
+        var found = new List<RepoRuns>();
         // config.worktree too: with extensions.worktreeConfig git reads it on top (shared and per worktree).
         string[] configs = IO.Paths.Same(gitDir, common)
             ? [System.IO.Path.Combine(common, "config"), System.IO.Path.Combine(common, "config.worktree")]
@@ -87,32 +95,31 @@ public static class RepoScanner
         {
             if (LinkedToShare(config))
             {
-                yield return RepoRuns.GitDirOnShare;
+                found.Add(RepoRuns.GitDirOnShare);
                 continue;
             }
 
-            foreach (var runs in ConfigRuns(config))
-            {
-                yield return runs;
-            }
+            found.AddRange(await ConfigRunsAsync(config, reader, ct));
         }
 
         var hooks = System.IO.Path.Combine(common, "hooks");
         if (LinkedToShare(hooks))
         {
-            yield return RepoRuns.GitDirOnShare;
+            found.Add(RepoRuns.GitDirOnShare);
         }
         else if (HasOwnHooks(hooks))
         {
-            yield return RepoRuns.Hooks;
+            found.Add(RepoRuns.Hooks);
         }
 
         // Paths git itself reads on every status or worktree list, before RepoBoard can filter: the worktrees' git folders
         // (git worktree list checks each) and the object folders of alternates (review 0.5.0, A13, reproduced).
         if (GitReadsFromShare(common))
         {
-            yield return RepoRuns.GitDirOnShare;
+            found.Add(RepoRuns.GitDirOnShare);
         }
+
+        return found;
     }
 
     /// <summary>
@@ -199,19 +206,84 @@ public static class RepoScanner
         return false;
     }
 
-    /// <summary>The paths in a gitdir or alternates file (quoted or not, without comments); none if it cannot be read.</summary>
+    /// <summary>
+    /// The paths in a gitdir or alternates file (without comments); none if it cannot be read. A quoted line is read as git
+    /// reads it, C-style (<c>"\057\057host\057share"</c> is <c>//host/share</c> – review 1.3.0, A9, reproduced); one git
+    /// could not unquote comes back as a path on a share: not judged, so not harmless.
+    /// </summary>
     private static IEnumerable<string> PathsIn(string file)
     {
+        string[] lines;
         try
         {
-            return File.Exists(file)
-                ? [.. File.ReadAllLines(file).Select(line => line.Trim().Trim('"')).Where(path => path.Length > 0 && !path.StartsWith('#'))]
-                : [];
+            lines = File.Exists(file) ? File.ReadAllLines(file) : [];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return [];
         }
+
+        return [.. lines.Select(line => line.Trim())
+            .Where(line => line.Length > 0 && !line.StartsWith('#'))
+            .Select(line => line.StartsWith('"') ? UnquoteC(line) ?? Unjudged : line)];
+    }
+
+    /// <summary>What <see cref="PathsIn"/> gives for a line it cannot read as git does: a share, so the repository is named.</summary>
+    private const string Unjudged = @"\\unreadable\line";
+
+    /// <summary>
+    /// git's <c>unquote_c_style</c>: a line in double quotes with <c>\a \b \f \n \r \t \v \\ \"</c> and three octal digits
+    /// (bytes, read as UTF-8); null for anything else.
+    /// </summary>
+    internal static string? UnquoteC(string quoted)
+    {
+        if (quoted.Length < 2 || quoted[0] != '"' || quoted[^1] != '"')
+        {
+            return null;
+        }
+
+        var bytes = new List<byte>();
+        var body = quoted[1..^1];
+        for (var i = 0; i < body.Length; i++)
+        {
+            var c = body[i];
+            if (c == '"')
+            {
+                return null; // a quote inside ends git's string early
+            }
+
+            if (c != '\\')
+            {
+                bytes.AddRange(System.Text.Encoding.UTF8.GetBytes(c.ToString()));
+                continue;
+            }
+
+            if (++i >= body.Length)
+            {
+                return null;
+            }
+
+            byte? escaped = body[i] switch
+            {
+                'a' => 7, 'b' => 8, 'f' => 12, 'n' => 10, 'r' => 13, 't' => 9, 'v' => 11, '\\' => (byte)'\\', '"' => (byte)'"',
+                >= '0' and <= '3' when i + 2 < body.Length && body[i + 1] is >= '0' and <= '7' && body[i + 2] is >= '0' and <= '7'
+                    => (byte)(((body[i] - '0') << 6) | ((body[i + 1] - '0') << 3) | (body[i + 2] - '0')),
+                _ => null,
+            };
+            if (escaped is not { } b)
+            {
+                return null;
+            }
+
+            if (body[i] is >= '0' and <= '3')
+            {
+                i += 2;
+            }
+
+            bytes.Add(b);
+        }
+
+        return System.Text.Encoding.UTF8.GetString([.. bytes]);
     }
 
     private const int MaxSubmoduleDepth = 4;
@@ -221,38 +293,52 @@ public static class RepoScanner
     /// that submodule's settings (an fsmonitor there runs as well; second review pass R1, code review). A submodule's git
     /// folder lies in <c>&lt;git folder&gt;/modules/&lt;name&gt;</c> (names may contain slashes, a submodule's own
     /// submodules lie in its <c>modules</c>), an old one in the submodule's folder (<c>.gitmodules</c> names the path).
-    /// A link on the way is followed like git does – unless it leads to another computer's share.
+    /// A link on the way is followed like git does – unless it leads to another computer's share. git goes by the gitlinks
+    /// in the index, not by <c>.gitmodules</c>: a nested repository at a gitlink without an entry there ran its fsmonitor
+    /// on the first status (review 1.3.0, A2, reproduced) – both are read, the index by git (<see cref="ScanReader"/>).
     /// </summary>
-    private static IEnumerable<RepoRuns> SubmoduleRuns(string repo, string common, int depth)
+    private static async Task<List<RepoRuns>> SubmoduleRunsAsync(string repo, string gitDir, string common, int depth, ScanReader reader,
+        CancellationToken ct)
     {
+        var found = new List<RepoRuns>();
         if (depth >= MaxSubmoduleDepth)
         {
-            yield break;
+            return found;
         }
 
         var budget = new WalkBudget();
         foreach (var module in GitFolders(System.IO.Path.Combine(common, "modules"), 0, budget))
         {
-            foreach (var runs in FolderRuns(module, module))
-            {
-                yield return runs;
-            }
+            found.AddRange(await FolderRunsAsync(module, module, reader, ct));
         }
 
         // More than a repository's submodules ever hold – links in a loop or to a disk: not judged, so not harmless.
         if (budget.Exhausted)
         {
-            yield return RepoRuns.OtherSettings;
+            found.Add(RepoRuns.OtherSettings);
         }
 
         var gitmodules = System.IO.Path.Combine(repo, ".gitmodules");
         if (LinkedToShare(gitmodules))
         {
-            yield return RepoRuns.GitDirOnShare;
-            yield break;
+            found.Add(RepoRuns.GitDirOnShare);
+            return found;
         }
 
-        foreach (var path in SubmodulePaths(gitmodules))
+        // .gitmodules read by git too: path = "s"ub is sub for git (review 1.3.0, A2).
+        var paths = new List<string>();
+        var settings = await reader.ConfigAsync(gitmodules, ct);
+        var gitlinks = await reader.GitlinksAsync(gitDir, ct);
+        if (settings is null || gitlinks is null)
+        {
+            found.Add(RepoRuns.OtherSettings); // git could not read it: not judged, so not harmless
+        }
+
+        paths.AddRange(settings?.Where(s => Section(s.Key) == "submodule" && Name(s.Key) == "path" && !string.IsNullOrEmpty(s.Value))
+            .Select(s => s.Value!) ?? []);
+        paths.AddRange(gitlinks ?? []);
+
+        foreach (var path in paths.Distinct())
         {
             var folder = IO.Paths.Full(System.IO.Path.Combine(repo, path));
             // A path from a file in the repository: only folders inside it.
@@ -263,33 +349,33 @@ public static class RepoScanner
 
             if (LinkedToShareOnTheWay(IO.Paths.Full(repo), folder))
             {
-                yield return RepoRuns.GitDirOnShare;
+                found.Add(RepoRuns.GitDirOnShare);
                 continue;
             }
 
-            var gitDir = GitDirOf(folder);
-            if (gitDir is null)
+            var moduleGitDir = GitDirOf(folder);
+            if (moduleGitDir is null)
             {
                 continue;
             }
 
-            if (IO.Paths.IsShare(gitDir) && !IO.Paths.IsShare(repo))
+            if (IO.Paths.IsShare(moduleGitDir) && !IO.Paths.IsShare(repo))
             {
-                yield return RepoRuns.GitDirOnShare;
+                found.Add(RepoRuns.GitDirOnShare);
                 continue;
             }
 
-            // A .git file naming a folder in modules was read above; an old submodule keeps its .git folder.
-            if (IO.Paths.IsUnder(IO.Paths.Full(gitDir), IO.Paths.Full(System.IO.Path.Combine(common, "modules"))))
+            // A .git file naming a folder in modules: its settings were read above, its own gitlinks not yet. An old
+            // submodule keeps its .git folder.
+            if (!IO.Paths.IsUnder(IO.Paths.Full(moduleGitDir), IO.Paths.Full(System.IO.Path.Combine(common, "modules"))))
             {
-                continue;
+                found.AddRange(await FolderRunsAsync(moduleGitDir, moduleGitDir, reader, ct));
             }
 
-            foreach (var runs in FolderRuns(gitDir, gitDir).Concat(SubmoduleRuns(folder, gitDir, depth + 1)))
-            {
-                yield return runs;
-            }
+            found.AddRange(await SubmoduleRunsAsync(folder, moduleGitDir, moduleGitDir, depth + 1, reader, ct));
         }
+
+        return found;
     }
 
     /// <summary>How many entries below <c>modules</c> a scan looks at: local links are followed, as git does.</summary>
@@ -364,30 +450,6 @@ public static class RepoScanner
                 {
                     yield return nested;
                 }
-            }
-        }
-    }
-
-    /// <summary>The <c>path</c> entries of a <c>.gitmodules</c>.</summary>
-    private static IEnumerable<string> SubmodulePaths(string gitmodules)
-    {
-        string[] lines;
-        try
-        {
-            lines = File.Exists(gitmodules) ? File.ReadAllLines(gitmodules) : [];
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            yield break;
-        }
-
-        foreach (var line in lines)
-        {
-            var parts = line.Split('=', 2);
-            if (parts.Length == 2 && parts[0].Trim().Equals("path", StringComparison.OrdinalIgnoreCase)
-                && parts[1].Trim().Trim('"') is { Length: > 0 } path)
-            {
-                yield return path;
             }
         }
     }
@@ -519,103 +581,38 @@ public static class RepoScanner
     }
 
     /// <summary>
-    /// What a file in git's config format makes git run; sections and keys are case-insensitive. A positive list: a setting
-    /// the list does not know counts as <see cref="RepoRuns.OtherSettings"/> – a filter, a diff driver or a credential
-    /// helper starts a program too, and a list of the bad ones missed them (second review pass R1).
+    /// What a file in git's config format makes git run. git reads the file (<see cref="ScanReader"/>): quotes, escapes,
+    /// continuations and odd line ends as git has them – RepoBoard's own reader read them differently four times, last
+    /// <c>excludesFile = "/"/host/share</c> for <c>//host/share</c> (review 1.3.0, A8, reproduced). A file git refuses counts
+    /// as <see cref="RepoRuns.OtherSettings"/>. A positive list: a setting the list does not know counts as
+    /// <see cref="RepoRuns.OtherSettings"/> – a filter, a diff driver or a credential helper starts a program too, and a list
+    /// of the bad ones missed them (second review pass R1).
     /// </summary>
-    internal static IEnumerable<RepoRuns> ConfigRuns(string configFile)
+    internal static async Task<List<RepoRuns>> ConfigRunsAsync(string configFile, ScanReader reader, CancellationToken ct)
     {
-        string text;
-        try
+        var settings = await reader.ConfigAsync(configFile, ct);
+        if (settings is null)
         {
-            text = File.Exists(configFile) ? File.ReadAllText(configFile) : "";
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            yield break;
+            return [RepoRuns.OtherSettings];
         }
 
-        // Lines as git splits them: only at \n. A file this reader cannot be sure to read as git does is not harmless – .NET
-        // also splits at a lone \r, which git reads as a space, and a \ at the end continues git's value on the next line,
-        // so a [user] there hid core.fsmonitor (review 0.5.0, A1, reproduced).
-        var lines = text.Split('\n');
-        if (lines.Any(Unsure))
+        var found = new List<RepoRuns>();
+        foreach (var (key, value) in settings)
         {
-            yield return RepoRuns.OtherSettings;
-        }
-
-        var section = "";
-        foreach (var raw in lines)
-        {
-            var line = raw.Trim();
-            if (line.StartsWith('['))
+            if (Runs(Section(key), Name(key), value ?? "") is { } runs)
             {
-                var end = line.IndexOf(']', StringComparison.Ordinal);
-                var header = (end > 0 ? line[1..end] : line[1..]).Trim();
-                // [remote "origin"] and the old [branch.main]: the section is the first word.
-                section = header.Split([' ', '.', '"'], 2)[0].ToLowerInvariant();
-                line = end > 0 ? line[(end + 1)..].Trim() : "";
-                if (section is "include" or "includeif")
-                {
-                    yield return RepoRuns.Includes;
-                }
-            }
-
-            var parts = line.Split('=', 2);
-            var name = parts[0].Trim().ToLowerInvariant();
-            if (name.Length == 0 || name.StartsWith('#') || name.StartsWith(';') || section is "include" or "includeif")
-            {
-                continue;
-            }
-
-            var value = parts.Length > 1 ? parts[1].Trim().Trim('"') : "";
-            if (Runs(section, name, value) is { } runs)
-            {
-                yield return runs;
+                found.Add(runs);
             }
         }
+
+        return found;
     }
 
-    /// <summary>
-    /// A line (split at \n) this reader may split or join differently from git: a lone \r, a NUL, a continuation (an odd
-    /// number of \ at the end) or an open quote.
-    /// </summary>
-    private static bool Unsure(string line)
-    {
-        var text = line.EndsWith('\r') ? line[..^1] : line;
-        if (text.Contains('\r') || text.Contains('\0'))
-        {
-            return true;
-        }
+    /// <summary>The section of a key as git lists it (<c>remote.my.origin.url</c> → <c>remote</c>), lower case.</summary>
+    private static string Section(string key) => (key.IndexOf('.') is var at and >= 0 ? key[..at] : key).ToLowerInvariant();
 
-        var slashes = text.Length - text.TrimEnd('\\').Length;
-        if (slashes % 2 == 1)
-        {
-            return true;
-        }
-
-        var quotes = 0;
-        var headerEnd = -1;
-        for (var i = 0; i < text.Length; i++)
-        {
-            if (text[i] == '\\')
-            {
-                i++; // an escaped character, also \"
-            }
-            else if (text[i] == '"')
-            {
-                quotes++;
-            }
-            else if (text[i] == ']' && headerEnd < 0 && quotes % 2 == 0 && text.TrimStart().StartsWith('['))
-            {
-                headerEnd = i;
-            }
-        }
-
-        // A second header after the first one on the same line ("[user] [core]"): git reads it, this reader took the rest
-        // for a key – a core.fsmonitor below passed as harmless (code review R2, reproduced).
-        return quotes % 2 == 1 || (headerEnd >= 0 && text[(headerEnd + 1)..].TrimStart().StartsWith('['));
-    }
+    /// <summary>The name of a key as git lists it (<c>remote.my.origin.url</c> → <c>url</c>), lower case.</summary>
+    private static string Name(string key) => key[(key.LastIndexOf('.') + 1)..].ToLowerInvariant();
 
     /// <summary>What one setting runs; null for one known to run nothing of the repository's.</summary>
     private static RepoRuns? Runs(string section, string name, string value) => section switch
@@ -633,8 +630,16 @@ public static class RepoScanner
             "excludesfile" or "attributesfile" => IsShareUrl(value) ? RepoRuns.OtherSettings : null,
             _ => HarmlessCore.Contains(name) ? null : RepoRuns.OtherSettings,
         },
-        // Files http reads on each fetch (certificates, cookies) – harmless only on this computer (review 0.5.0, A13).
-        "http" => HttpFiles.Contains(name) && IsShareUrl(value) ? RepoRuns.OtherSettings : null,
+        "include" or "includeif" => RepoRuns.Includes,
+        // Known keys only: a proxy with sslVerify off (or a CA of the repository's own) took the user's token from the
+        // credential manager to whoever runs the proxy (review 1.3.0, A1, reproduced); [http "<url>"] keys alike.
+        "http" => name == "sslverify" ? (IsTrue(value) ? null : RepoRuns.OtherSettings)
+            : HarmlessHttp.Contains(name) ? null : RepoRuns.OtherSettings,
+        // fetch.bundleURI fetches from wherever it names – a share signs in on every fetch (review 1.3.0, A1).
+        "fetch" => HarmlessFetch.Contains(name) ? null : RepoRuns.OtherSettings,
+        // gc.recentObjectsHook runs a program on the gc --auto a fetch may start.
+        "gc" => name == "recentobjectshook" ? RepoRuns.OtherSettings : null,
+        "maintenance" => name is "auto" or "strategy" or "enabled" or "schedule" or "autodetach" ? null : RepoRuns.OtherSettings,
         "remote" => name switch
         {
             // upload-pack/receive-pack (not on the list) name the program on the other side.
@@ -652,8 +657,8 @@ public static class RepoScanner
             "url" or "pushurl" or "storage" => IsShareUrl(value) ? RepoRuns.OtherSettings : null,
             _ => HarmlessLfs.Contains(name) ? null : RepoRuns.OtherSettings,
         },
-        "extensions" or "user" or "gui" or "gc" or "pull" or "push" or "fetch" or "color" or "advice"
-            or "status" or "log" or "init" or "index" or "pack" or "rerere" or "maintenance" or "receive" or "checkout"
+        "extensions" or "user" or "gui" or "pull" or "push" or "color" or "advice"
+            or "status" or "log" or "init" or "index" or "pack" or "rerere" or "receive" or "checkout"
             or "difftool" or "mergetool" => null, // the tools run only with git difftool/mergetool, which RepoBoard never calls
         "merge" or "diff" => name is "ff" or "renames" or "renamelimit" or "conflictstyle" or "tool" or "algorithm" ? null : RepoRuns.OtherSettings,
         _ => RepoRuns.OtherSettings,
@@ -681,8 +686,16 @@ public static class RepoScanner
         "warnambiguousrefs", "filesreflocktimeout", "hidedotfiles",
     ];
 
-    private static readonly HashSet<string> HttpFiles =
-        ["sslcainfo", "sslcapath", "sslcert", "sslkey", "cookiefile", "sslcrlfile", "proxysslcainfo", "proxysslcert", "proxysslkey"];
+    // Not: proxy, sslCAInfo/sslCAPath/sslCert/sslKey (a repository's own CA, decision of the user 2026-12-01), cookieFile,
+    // extraHeader, emptyAuth, followRedirects, sslBackend … – the user ticks those knowingly.
+    private static readonly HashSet<string> HarmlessHttp =
+        ["postbuffer", "lowspeedlimit", "lowspeedtime", "version", "maxrequests", "minsessions"];
+
+    private static readonly HashSet<string> HarmlessFetch =
+    [
+        "prune", "prunetags", "recursesubmodules", "parallel", "writecommitgraph", "negotiationalgorithm", "showforcedupdates",
+        "output", "unpacklimit", "fsckobjects", "all", "bundlecreationtoken",
+    ];
 
     /// <summary>
     /// A path or <c>file://</c> URL on another computer's share; <c>file:///</c>, <c>file://localhost/</c> and a drive
