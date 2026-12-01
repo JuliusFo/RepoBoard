@@ -9,6 +9,7 @@
   /* A group's header: clearly apart from the rows below it and from worktree rows (--surface-2). */
   --group-head: #e9e9ee;
   --group-head-hover: #e1e1e8;
+  --group-head-track: #bcbcc7; /* a switch that is off: 1.5:1 on the header, as --border-strong on the rows */
   --border: #e5e5ea;
   --border-strong: #d6d6de;
   --text: #1d1d22;
@@ -47,6 +48,7 @@
     --hover: #26272e;
     --group-head: #2c2d35;
     --group-head-hover: #33343d;
+    --group-head-track: #4a4b56;
     --border: #2c2d34;
     --border-strong: #3a3b44;
     --text: #e6e6ea;
@@ -573,6 +575,9 @@ code { font-family: var(--mono); font-size: 12px; }
   border-top: 1px solid var(--border-strong); border-bottom-color: var(--border-strong);
 }
 .row.group-head:hover { background: var(--group-head-hover); }
+/* Two folded groups in a row: one strong line between them, not two (code review). */
+.row.group-head + .row.group-head { border-top-color: transparent; }
+.row.group-head .toggle:not(.on):not(.mixed) { background: var(--group-head-track); }
 .group-toggle { border: 0; padding: 0; background: transparent; cursor: pointer; border-radius: 4px; }
 .group-toggle:hover { color: var(--text); }
 .group-name { grid-column: 2 / span 5; display: flex; align-items: center; gap: 8px; min-width: 0; }
