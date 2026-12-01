@@ -48,7 +48,7 @@ Gleicher Stack wie FerretSharp (Entscheidung des Nutzers, 2026-11-20; ADR 0001).
 |---|---|---|
 | Runtime | **.NET 10 (LTS)**, C# 14 | SDK per `global.json` (`rollForward: latestFeature`). |
 | Solution | **`RepoBoard.slnx`**, Central Package Management | Repo-lokales `nuget.config` (nur nuget.org, Source Mapping: `build-release.md`). |
-| UI | **Blazor Hybrid**: WPF-Host mit `BlazorWebView`, Komponenten in einer Razor Class Library | App-TFM **`net10.0-windows10.0.19041.0`** (mit `net10.0-windows` stürzt BlazorWebView beim Start ab). |
+| UI | **Blazor Hybrid**: WPF-Host mit `BlazorWebView`, Komponenten in einer Razor Class Library | `BlazorWebView` aus dem Fork `Scarlet.AspNetCore.Components.WebView.Wpf` (HWND-WebView2 statt Composition-Control; ADR 0020, Vorschlag – nicht bestätigt). App-TFM **`net10.0-windows10.0.19041.0`** (mit Microsofts Paket und `net10.0-windows` stürzte BlazorWebView beim Start ab). |
 | Theme, UI-Zustand | eigenes CSS mit Design-Tokens (`repoboard.css`, aus FerretSharp); Komponenten + schlanke State-Klassen | **Nicht verwenden:** WPF-UI, CommunityToolkit.Mvvm, CSS-Frameworks, MVVM-Frameworks. |
 | Git | **git-CLI** des Nutzers über `GitRunner` (ADR 0002) | Kein libgit2/LibGit2Sharp: Credential Manager, SSH, Hooks und LFS wie im Terminal. |
 | Hosting, Logging | `Microsoft.Extensions.Hosting`; **Serilog** (Datei unter `%APPDATA%\RepoBoard\logs`) | Die BlazorWebView nutzt den Service Provider des Hosts. |
@@ -68,7 +68,7 @@ src/RepoBoard.Core/   net10.0 – reine Logik, KEIN WPF, KEINE Windows-only-APIs
 src/RepoBoard.UI/     net10.0 Razor Class Library, plattformneutral: Shell.razor, Components/ (Ordner = Namespace),
                       State/ (Namespace `UI.State`, testbare Logik, Host-Schnittstellen), Resources/, wwwroot/
 src/RepoBoard.App/    net10.0-windows10.0.19041.0 – schlanker WPF-Host (Program.Main, Generic Host, Serilog, Host-Dienste)
-tests/                Core.Tests, UI.Tests (State ohne Rendern), App.Tests (nur Windows: WebView-Aufnahme), Shared/ (TestFolder, GitSandbox, …)
+tests/                Core.Tests, UI.Tests (State ohne Rendern), Shared/ (TestFolder, GitSandbox, …)
 tools/                linux/ (Build und Tests im Linux-Container wie die CI), e2e/ (Testinstanz, echte Klicks, CDP), icon/ (Programmsymbol)
 ```
 
