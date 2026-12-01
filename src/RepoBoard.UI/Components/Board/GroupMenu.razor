@@ -22,7 +22,7 @@
         }
         @if (facts.Behind > 0)
         {
-            <span class="ctx-fact accent">@TextFormat.Format(BoardText.GroupMenu_Behind, facts.Behind)</span>
+            <span class="ctx-fact warn">@TextFormat.Format(BoardText.GroupMenu_Behind, facts.Behind)</span>
         }
         @if (facts.AutoSync > 0)
         {
@@ -36,9 +36,9 @@
     {
         <QuickAction Icon="@(Icons.Fragment(Icons.Rename))" Label="@BoardText.GroupMenu_Rename" Caption="@BoardText.Group_Rename" OnClick="() => RunAsync(OnRename)" />
         <QuickAction Icon="@(Icons.Fragment(Icons.Plus))" Label="@BoardText.Group_Assign_Hint" Caption="@BoardText.GroupMenu_AssignCaption" OnClick="() => RunAsync(OnAssign)" />
-        <QuickAction Icon="@(Icons.Fragment(Icons.ArrowUp))" Label="@BoardText.GroupMenu_MoveUp" Caption="@BoardText.GroupMenu_MoveUpCaption"
+        <QuickAction Icon="@(Icons.Fragment(Icons.MoveUp))" Label="@BoardText.GroupMenu_MoveUp" Caption="@BoardText.GroupMenu_MoveUpCaption"
                      Unavailable="@(index <= 0 ? BoardText.GroupMenu_IsFirst : null)" OnClick="() => MoveAsync(name, -1)" />
-        <QuickAction Icon="@(Icons.Fragment(Icons.ArrowDown))" Label="@BoardText.GroupMenu_MoveDown" Caption="@BoardText.GroupMenu_MoveDownCaption"
+        <QuickAction Icon="@(Icons.Fragment(Icons.MoveDown))" Label="@BoardText.GroupMenu_MoveDown" Caption="@BoardText.GroupMenu_MoveDownCaption"
                      Unavailable="@(index < 0 || index >= Board.Groups.Count - 1 ? BoardText.GroupMenu_IsLast : null)" OnClick="() => MoveAsync(name, 1)" />
     }
     else

@@ -84,7 +84,8 @@
                 </div>
                 <span class="muted">@TextFormat.Format(UpdateText.Downloading, update.Version, Updates.Progress)</span>
                 <span class="spacer"></span>
-                <button class="btn ghost" @onclick="Updates.CancelDownload">@UpdateText.Cancel</button>
+                @* Where "Download" was: the second click of a double click cancelled at once (review 1.3.0, A23). *@
+                <button class="btn ghost" @onclick="e => { if (e.Detail < 2) Updates.CancelDownload(); }">@UpdateText.Cancel</button>
             }
             else
             {
@@ -97,7 +98,7 @@
                 }
                 else
                 {
-                    <button class="btn primary" @onclick="() => GuardAsync(Updates.DownloadAsync)">@UpdateText.Download</button>
+                    <button class="btn primary" @onclick="e => e.Detail < 2 ? GuardAsync(Updates.DownloadAsync) : Task.CompletedTask">@UpdateText.Download</button>
                 }
             }
         </footer>

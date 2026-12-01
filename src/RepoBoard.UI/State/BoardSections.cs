@@ -94,8 +94,10 @@ public static class BoardSections
     }
 
     /// <summary>
-    /// Where a group dragged onto <paramref name="target"/>'s header goes: to its place – before it when dragged up, after it
-    /// when dragged down. Onto the repositories in none (null): to the end. -1 if <paramref name="dragged"/> is unknown.
+    /// Where a group dragged onto <paramref name="target"/>'s header goes, as an index in the list without it (what
+    /// <c>BoardService.MoveGroupAsync</c> takes): right before it, where the line shows – dragged down it landed after the
+    /// target while the line stood above (review 1.3.0, A22). Onto the repositories in none (null): to the end. -1 if
+    /// <paramref name="dragged"/> is unknown.
     /// </summary>
     public static int MoveIndex(IReadOnlyList<RepoGroup> groups, string dragged, string? target)
     {
@@ -104,8 +106,9 @@ public static class BoardSections
             return -1;
         }
 
-        var index = target is null ? -1 : groups.ToList().FindIndex(g => RepoGroup.Names.Equals(g.Name, target));
-        return index < 0 ? groups.Count - 1 : index;
+        var rest = groups.Where(g => !RepoGroup.Names.Equals(g.Name, dragged)).ToList();
+        var index = target is null ? -1 : rest.FindIndex(g => RepoGroup.Names.Equals(g.Name, target));
+        return index < 0 ? rest.Count : index;
     }
 
     /// <summary>

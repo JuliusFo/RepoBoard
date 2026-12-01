@@ -1190,4 +1190,7 @@ Log: {1}</value>
   <data name="RepoMenu_SortAllByName_Hint" xml:space="preserve">
     <value>Bringt alle Repos in die Reihenfolge ihrer Namen; Ziehen oder „Nach oben“ und „Nach unten“ ändern sie wieder</value>
   </data>
+  <data name="GroupName_NothingToSave" xml:space="preserve">
+    <value>Erst einen neuen Namen eingeben</value>
+  </data>
 </root>

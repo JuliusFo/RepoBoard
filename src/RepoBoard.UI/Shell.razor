@@ -126,7 +126,7 @@
                     </ContextMenuHost>
                     <ContextMenuHost @ref="_groupMenu" TItem="BoardSection" Width="GroupMenu.Width"
                                      LabelOf="s => s.Group is { } g ? VisibleText.Of(g.Name) : BoardText.Group_None">
-                        <GroupMenu Section="context" OnClose="() => _groupMenu!.Close()" OnRename="() => _groupName = new(context.Group?.Name, null)"
+                        <GroupMenu Section="Current(context)" OnClose="() => _groupMenu!.Close()" OnRename="() => _groupName = new(context.Group?.Name, null)"
                                    OnAssign="() => _assign = new(context.Group?.Name)" />
                     </ContextMenuHost>
                 }
@@ -226,6 +226,12 @@
     private GroupNameRequest? _groupName;
     private ContextMenuHost<RepoState>? _repoMenu;
     private ContextMenuHost<BoardSection>? _groupMenu;
+
+    /// <summary>
+    /// The section as the board has it now: the right-click menu keeps the one it opened with, and the colour picked in it
+    /// stayed unmarked, its facts old (review 1.3.0, A12). A group gone meanwhile keeps the old one until the menu closes.
+    /// </summary>
+    private BoardSection Current(BoardSection opened) => Sections().FirstOrDefault(s => s.Key == opened.Key) ?? opened;
 
     /// <summary>The repositories in no group are open; for this run only – a group's state is kept in the configuration.</summary>
     private bool _ungroupedOpen = true;

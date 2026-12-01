@@ -4,9 +4,10 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <!-- Microsoft's BlazorWebView (WebView2CompositionControl) needed the WinRT projection; with net10.0-windows it crashed
-         at start (FerretSharp ADR 0004). Kept with the HWND-based fork (ADR 0020): the way back stays a revert. -->
-    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <!-- Without the WinRT projection (24 MB in every package, no WinRT call here): the crash with plain net10.0-windows came
+         from Microsoft's BlazorWebView and its composition control (FerretSharp ADR 0004), not from the HWND-based fork
+         (ADR 0020; review 1.3.0, A27, decision of the user). -->
+    <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <RootNamespace>RepoBoard.App</RootNamespace>
     <AssemblyName>RepoBoard</AssemblyName>

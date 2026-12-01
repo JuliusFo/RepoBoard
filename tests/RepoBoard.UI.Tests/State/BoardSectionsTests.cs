@@ -55,14 +55,17 @@ public sealed class BoardSectionsTests
         Assert.Equal(expected, Shape(BoardSections.Of(Repos, groups, BoardFilterKind.All, search, ungroupedOpen: false)));
     }
 
-    /// <summary>A dragged group takes the target's place: before it dragged up, after it dragged down; onto "no group" to the end.</summary>
+    /// <summary>
+    /// A dragged group lands right before the one it is dropped on, where the line shows – dragged down it landed after it
+    /// (review 1.3.0, A22); onto "no group" to the end. The index is one in the list without the dragged group.
+    /// </summary>
     [Theory]
     [InlineData("C", "A", 0)]
-    [InlineData("A", "C", 2)]
-    [InlineData("A", "b", 1)]
+    [InlineData("A", "C", 1)] // B, A, C
+    [InlineData("A", "b", 0)] // right before B is where it is
     [InlineData("A", null, 2)]
     [InlineData("Gone", "A", -1)]
-    public void A_dragged_group_takes_the_place_of_the_one_it_is_dropped_on(string dragged, string? target, int index) =>
+    public void A_dragged_group_lands_before_the_one_it_is_dropped_on(string dragged, string? target, int index) =>
         Assert.Equal(index, BoardSections.MoveIndex([new("A"), new("B"), new("C")], dragged, target));
 
     /// <summary>

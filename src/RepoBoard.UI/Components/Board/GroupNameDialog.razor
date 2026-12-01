@@ -1,5 +1,5 @@
 @* A group's name to type (WP-27, as FerretSharp's GroupNameDialog): renaming a group – a name another group has merges both
-   after saying so –, a new group, or "New group …" of a repository's menu (a name a group has takes it in). Enter saves,
+   after saying so –, a new group, or "New group …" of a repository's menu (a name a group has takes it in). Enter saves (a merge only from its button),
    Esc cancels; why a name is refused stays below the field. *@
 @inherits BoardComponent
 
@@ -40,7 +40,7 @@
     <footer>
         <span class="spacer"></span>
         <button class="btn ghost" @onclick="OnClose">@BoardText.Dialog_Cancel</button>
-        <button class="btn primary" disabled="@(!canSave)" @onclick="SaveAsync">
+        <button @ref="_save" class="btn primary" disabled="@(!canSave)" title="@(canSave ? null : BoardText.GroupName_NothingToSave)" @onclick="SaveAsync">
             @(rename is { Merges: true } ? BoardText.GroupName_Merge
                 : Group is not null ? BoardText.Group_Rename
                 : Repo is not null ? BoardText.GroupName_Move
@@ -59,6 +59,7 @@
     [Parameter] public EventCallback OnClose { get; set; }
 
     private ElementReference _input;
+    private ElementReference _save;
     private string _name = "";
     private string? _problem;
     private bool _saving;
@@ -70,7 +71,15 @@
 
     protected override void OnInitialized() => _name = Group ?? "";
 
-    private Task OnKeyDown(KeyboardEventArgs e) => e.Key == "Enter" ? SaveAsync() : Task.CompletedTask;
+    /// <summary>
+    /// Enter saves – but a name another group has goes onto the button "Merge" first: typed and confirmed at once, the
+    /// groups were merged with the hint shown for a moment, colour, place and folding of the one gone (review 1.3.0, A11,
+    /// decision of the user). A second Enter there merges.
+    /// </summary>
+    private Task OnKeyDown(KeyboardEventArgs e) =>
+        e.Key != "Enter" ? Task.CompletedTask
+        : _shown is { Merges: true } ? FocusQuietlyAsync(_save)
+        : SaveAsync();
 
     private Task SaveAsync() => GuardAsync(async () =>
     {

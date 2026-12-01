@@ -1348,4 +1348,7 @@ Log: {1}</value>
   <data name="RepoMenu_SortAllByName_Hint" xml:space="preserve">
     <value>Puts all repositories in the order of their names; dragging or “Up” and “Down” change it again</value>
   </data>
+  <data name="GroupName_NothingToSave" xml:space="preserve">
+    <value>Type a new name first</value>
+  </data>
 </root>
