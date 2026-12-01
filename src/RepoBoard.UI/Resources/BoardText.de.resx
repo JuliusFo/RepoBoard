@@ -165,6 +165,15 @@
   <data name="Push_Hint" xml:space="preserve">
     <value>git push</value>
   </data>
+  <data name="Push_Nothing_Hint" xml:space="preserve">
+    <value>Nichts zu pushen: keine lokalen Commits vor dem Upstream</value>
+  </data>
+  <data name="Push_Detached_Hint" xml:space="preserve">
+    <value>Nichts zu pushen: kein Branch ausgecheckt (detached HEAD)</value>
+  </data>
+  <data name="Push_NoCommit_Hint" xml:space="preserve">
+    <value>Nichts zu pushen: noch kein Commit</value>
+  </data>
   <data name="OpenFolder_Hint" xml:space="preserve">
     <value>Im Explorer öffnen</value>
   </data>

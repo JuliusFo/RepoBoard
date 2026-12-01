@@ -1,5 +1,6 @@
 using RepoBoard.Core.Board;
 using RepoBoard.Core.Git;
+using RepoBoard.UI.Resources;
 
 namespace RepoBoard.UI.State;
 
@@ -71,4 +72,19 @@ public static class BoardFilter
     /// refuses ("src refspec does not match"; review 0.4.0, A26). The "ahead" chip and the push button's highlight.
     /// </summary>
     public static bool HasToPush(RepoStatus? status) => status is { Ahead: > 0 } or { HasUpstream: false, IsDetached: false, IsInitial: false };
+
+    /// <summary>
+    /// Why the push button is off, or null while it is on. Off only when the status says there is nothing to push – a click
+    /// only reported "pushed" after git's "Everything up-to-date". On while the status is not read yet, for an upstream gone
+    /// on the remote (a push creates the branch again, which the button should not take away) and for a branch that pushes
+    /// to another remote than its upstream's (a fork: "ahead" does not count against it; code review).
+    /// </summary>
+    public static string? PushOffReason(RepoStatus? status) => status switch
+    {
+        null or { UpstreamGone: true } or { PushesElsewhere: true } => null,
+        _ when HasToPush(status) => null,
+        { IsInitial: true } => BoardText.Push_NoCommit_Hint,
+        { IsDetached: true } => BoardText.Push_Detached_Hint,
+        _ => BoardText.Push_Nothing_Hint,
+    };
 }
