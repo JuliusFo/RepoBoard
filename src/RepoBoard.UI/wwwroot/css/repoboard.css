@@ -426,9 +426,10 @@ code { font-family: var(--mono); font-size: 12px; }
 .branch-item:hover .b-more, .branch-item:focus-within .b-more { display: inline-flex; }
 /* Delete stands apart at the left of the actions, away from "Switch" at the right edge. */
 .b-actions .b-delete { margin-right: 8px; }
-/* Their buttons need the room: in German at 1440 px the name shrank to nothing (review 0.5.0, A26). */
-.branch-item:hover .b-track, .branch-item:hover .b-when,
-.branch-item:focus-within .b-track, .branch-item:focus-within .b-when { display: none; }
+/* Their buttons need the room: in German at 1440 px the name shrank to nothing (review 0.5.0, A26). The current branch
+   has no buttons and keeps its tracking and date. */
+.branch-item:not(.current):hover .b-track, .branch-item:not(.current):hover .b-when,
+.branch-item:not(.current):focus-within .b-track, .branch-item:not(.current):focus-within .b-when { display: none; }
 
 .log { overflow: auto; flex: 1; }
 /* A row of the history (WP-09): no border or padding above and below, so the graph's lines meet the next row's. */
