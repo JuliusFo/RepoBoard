@@ -23,7 +23,7 @@ Mit vielen Repos (unter `C:\Dev-Repos` dutzende, dazu Worktrees) ist eine nach N
 
 ### Board
 - `BoardService.Groups` hält die Reihenfolge; `AddGroupAsync`, `RenameGroupAsync` (nimmt die Repos mit), `RemoveGroupAsync` (die Repos bleiben, ohne Gruppe – keine Rückfrage, nichts geht verloren), `MoveGroupAsync`, `SetGroupCollapsedAsync`, `SetGroupAsync` (ein oder mehrere Repos; eine inzwischen gelöschte Gruppe nimmt nichts). Namensprobleme kommen als Satz für den Nutzer zurück.
-- Innerhalb einer Gruppe bleiben die Repos nach Namen sortiert; ihre Reihenfolge per Ziehen ist nicht gebaut (Backlog).
+- Innerhalb einer Gruppe bleiben die Repos nach Namen sortiert; ihre Reihenfolge per Ziehen ist nicht gebaut (Backlog). *Ersetzt durch den Nachtrag „Reihenfolge der Repos“ unten.*
 - Die Schalter im Kopf einer Gruppe setzen Auto-Fetch bzw. Auto-Pull **jedes** Repos darin (mit der Paarregel aus ADR 0003) und speichern einmal; sind die Repos unterschiedlich geschaltet, zeigt der Schalter „gemischt“, ein Klick schaltet alle ein. Eine eigene Einstellung der Gruppe (Vererbung, eigenes Intervall) gibt es nicht – das wäre WP-12.
 
 ### „Alles aktualisieren“
@@ -58,3 +58,10 @@ Frage des Nutzers nach PR #31 (Gruppenköpfe mit eigenen Hintergrund-Tokens): ka
 - **Entschieden (Nutzer, 2026-12-01):** eine feste Palette mit acht Farben (Blau, Grün, Orange, Rot, Lila, Türkis, Pink, Grau) und „Keine“, keine freie Farbwahl – Farben stehen nur als Tokens mit Dunkel-Variante im CSS, freie Farben hätten in einem Modus keinen geprüften Kontrast. Am Kopf ein Streifen von 4 px links und eine leichte Tönung (12 %); die Repo-Zeilen bleiben ohne Farbe (kollidiert sonst mit `.row.repo.open` und den Statusfarben).
 - **Entschieden (Nutzer, 2026-12-01, „Vorschläge bestätigt“):** `RepoGroup.Color` ohne neue Version der Konfiguration (bleibt 2): ein älteres RepoBoard liest die Datei weiter und verwirft nur die Farben, wenn es speichert. Mit Version 3 zeigte es ein leeres Board und speicherte nichts – für eine Farbe zu viel. Das Menü bleibt beim Wählen offen, damit der Kopf dahinter jede Farbe gleich zeigt.
 - **Entschieden (Nutzer, 2026-12-01, „Die anderen auch bestätigt“):** `GroupColor?` mit `LenientEnumConverter`, ein unbekannter Wert liest sich als keine Farbe; beim Zusammenlegen behält die Zielgruppe ihre Farbe; Farbwerte und Darstellung wie im Protokoll.
+
+## Nachtrag: Reihenfolge der Repos (2026-12-01)
+
+Frage des Nutzers: lassen sich Repos innerhalb einer Gruppe verschieben? Plan mit Claudes Vorschlägen zu den offenen Fragen freigegeben („Ja, so umsetzen“). Protokoll: `docs/work-packages/feat-repo-order.md`.
+- **Entschieden (Plan):** Die Reihenfolge der Liste `repos` in `config.json` ist die Reihenfolge auf dem Board; `BoardService` sortiert nicht mehr nach Namen. Kein eigenes Feld, **keine neue Version** (bleibt 2): bisher gespeicherte Dateien sind nach Namen sortiert und lesen sich wie vorher; ein älteres RepoBoard sortiert beim Laden wieder und speichert so – es verliert nur die Reihenfolge.
+- **Entschieden (Plan):** Ziehen auf die Zeile eines anderen Repos setzt es davor oder dahinter (die Hälfte unter dem Zeiger, eine Linie zeigt es) und in dessen Gruppe; Ziehen auf einen Kopf wie bisher, das Repo kommt ans Ende der Gruppe. Ohne Maus „Nach oben“/„Nach unten“ im Menü der Zeile, innerhalb der Gruppe.
+- **Entschieden (Vorschläge zu den offenen Fragen):** ein neues Repo kommt ans Ende (also ans Ende von „Ohne Gruppe“); Ziehen geht auch ohne Gruppen; „Nach Namen sortieren“ im Menü jeder Gruppe und von „Ohne Gruppe“; wer in eine Gruppe kommt, steht dort zuletzt – auch beim Zusammenlegen (hinter den Repos der Zielgruppe) und beim Entfernen einer Gruppe (am Ende von „Ohne Gruppe“).
