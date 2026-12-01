@@ -1,9 +1,9 @@
 # ADR 0020: BlazorWebView mit dem HWND-WebView2 (Scarlet-Paket) statt Microsofts Composition-Control
 
-- Status: **Vorschlag (nicht bestätigt)**. Der Nutzer hat das Paket in Auftrag gegeben („Ja, Paket vorbereiten“, „Ja, umsetzen“, 2026-12-01); die Entscheidung selbst steht aus.
+- Status: **akzeptiert** (Entscheidung des Nutzers, 2026-12-01, auf die offenen Fragen aus WP-26: „1 - Ja. 2 - Ja. 3 - Ja. 4 - Ja. 5 -Haben wir ja. 6 - Ich schreib mir das auf.“). Zuvor in Auftrag gegeben: „Ja, Paket vorbereiten“, „Ja, umsetzen“.
 - Datum: 2026-12-01
 - Paket: WP-26 (Protokoll `docs/work-packages/wp-26-hwnd-webview.md`), Branch `wp/26-hwnd-webview`
-- Bezug: ersetzt bei Annahme ADR 0009 und den Aufnahme-Teil von ADR 0019; ändert ADR 0001 (Stack, Zeile UI); Spike-Branch `spike/scarlet-webview` (lokal, Commit 246e827)
+- Bezug: ersetzt ADR 0009 und den Aufnahme-Teil von ADR 0019; ändert ADR 0001 (Stack, Zeile UI); Spike-Branch `spike/scarlet-webview` (lokal, Commit 246e827)
 
 ## Kontext
 
@@ -26,7 +26,7 @@ Der Paketwechsel betrifft drei Dateien: `Directory.Packages.props`, `RepoBoard.A
 - **RDP**, Test des Nutzers mit der Testversion 1.1.1-spike.1 ohne GPU-Schalter: „Das funktioniert gut!“ (2026-12-01).
 - **Nicht geprüft:** Ruhezustand und Sitzungswechsel an der Konsole, DPI- und Monitorwechsel, Neustart nach einem Update.
 
-## Entscheidung (Vorschlag)
+## Entscheidung
 
 - **Paket:** RepoBoard nimmt `Scarlet.AspNetCore.Components.WebView.Wpf` 1.2.2 statt `Microsoft.AspNetCore.Components.WebView.Wpf`. Den Kern `Microsoft.AspNetCore.Components.WebView` pinnt RepoBoard selbst auf den Servicing-Stand von `Microsoft.AspNetCore.Components.Web` (10.0.14; Microsofts WPF-Paket zog nur die Mindestversion 10.0.0, der Fork referenziert 9.0.22), damit Fixes am Kern nicht vom Fork abhängen. WebView2 steigt auf die Mindestversion des Forks (1.0.4314.35).
 - **Entfernt:**
@@ -38,7 +38,7 @@ Der Paketwechsel betrifft drei Dateien: `Directory.Packages.props`, `RepoBoard.A
 
   ADR 0009 und der Aufnahme-Teil von ADR 0019 gelten dann als ersetzt.
 - **Bleibt:** `DisplayWatch` (Diagnose im Log) und `WindowTheme`, das über `CoreWebView2` arbeitet; `WEBVIEW2_DEFAULT_BACKGROUND_COLOR` gilt auch für das HWND-Control. Ebenso das TFM `net10.0-windows10.0.19041.0` (nötig war es für das Composition-Control; es bleibt, damit der Rückweg ein Revert ist).
-- **GPU-Schalter über RDP** (`EnableHardwareAccelerationInRdp`, `--rdp-software`, ADR 0019) bleibt vorerst. Die Seite rendert jetzt der WebView2-Prozess in sein eigenes Kindfenster; der Schalter wirkt nur noch auf das, was WPF selbst zeichnet (Fensterhintergrund, Rahmen). Ob er wegkann, ist eine offene Frage an den Nutzer.
+- **GPU-Schalter über RDP** (`EnableHardwareAccelerationInRdp`, `--rdp-software`, ADR 0019) **bleibt** (Entscheidung des Nutzers, 2026-12-01: „Ja“). Die Seite rendert jetzt der WebView2-Prozess in sein eigenes Kindfenster; der Schalter wirkt nur noch auf das, was WPF selbst zeichnet (Fensterhintergrund, Rahmen).
 - **Airspace:** Über dem HWND kann WPF nichts zeichnen. RepoBoard hat über der WebView nichts Eigenes (`MainWindow.xaml` enthält nur die `BlazorWebView`), alle Dialoge sind Blazor. Neue WPF-Elemente über der Seite sind damit ausgeschlossen.
 
 ## Ergebnis (WP-26, Konsole, 2026-12-01)
@@ -54,11 +54,11 @@ Einzelheiten im Protokoll.
 ## Folgen und Risiken
 
 - **Lizenz:** Der Fork ist Apache-2.0; `THIRD-PARTY-NOTICES.txt` liegt neben `RepoBoard.exe` im Paket (Entscheidung des Nutzers, 2026-12-01), ein Test hält die Liste vollständig.
-- **Ein Maintainer.** Der Fork muss jeder .NET-Version von `BlazorWebView` folgen. Bleibt er stehen, ist der Rückweg ein Revert dieses Pakets; die Umgehungen bleiben in der Git-Historie. Beim Heben des Forks seine Release-Notizen lesen und die Prüfliste aus WP-26 abarbeiten.
-- **Leeres erstes Bild** beim Zeigen aus dem Infobereich: ein Bild in Themenfarbe (siehe Ergebnis), bekannte Grenze.
-- **GPU-Schalter über RDP** (ADR 0019): Die Seite rendert der WebView2-Prozess, nicht WPF. Ob der Schalter und `--rdp-software` noch etwas bringen, zeigt erst ein Vergleich über RDP (offene Frage).
+- **Ein Maintainer.** Der Fork muss jeder .NET-Version von `BlazorWebView` folgen. Bleibt er stehen, ist der Rückweg ein Revert dieses Pakets; die Umgehungen bleiben in der Git-Historie. Beim Heben des Forks seine Release-Notizen lesen und die Prüfliste aus WP-26 abarbeiten. Vom Nutzer als Abhängigkeit angenommen (2026-12-01: „Ja“).
+- **Leeres erstes Bild** beim Zeigen aus dem Infobereich: ein Bild in Themenfarbe (siehe Ergebnis), bekannte Grenze – vom Nutzer hingenommen (2026-12-01: „Ja“).
+- **GPU-Schalter über RDP** (ADR 0019): Die Seite rendert der WebView2-Prozess, nicht WPF. Schalter und `--rdp-software` bleiben (Entscheidung des Nutzers); `--rdp-software` ist der Vergleich, wenn über RDP etwas falsch zeichnet.
 - **Airspace auch für Werkzeuge:** Eine CDP-Aufnahme zeigt die Seite, `PrintWindow` das Fenster mit Kindfenster; für „was sieht der Nutzer“ zählt eine Bildschirmaufnahme mit dem Fenster vorn (`docs/e2e-testing.md`).
-- **FerretSharp:** bekommt dort einen eigenen ADR, erst nachdem RepoBoard eine Weile so gelaufen ist. In FerretSharp spielt mehr Fläche mit der WebView zusammen, dort ist Airspace eigens zu prüfen.
+- **FerretSharp:** bekommt dort einen eigenen ADR, erst nachdem RepoBoard eine Weile so gelaufen ist. In FerretSharp spielt mehr Fläche mit der WebView zusammen, dort ist Airspace eigens zu prüfen. Wann, notiert sich der Nutzer selbst (2026-12-01); hier nichts geplant.
 
 ## Verworfen
 

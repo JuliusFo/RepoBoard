@@ -4,7 +4,7 @@
 - Datum: 2026-11-30
 - Fix: Protokoll `docs/work-packages/fix-webview-rdp-and-restart.md`
 - Bezug: FerretSharp ADR 0043 (GPU in Remote-Sitzungen) und ADR 0038 mit Nachträgen (Neustart der Aufnahme); ergänzt ADR 0009
-- **Nachtrag 2026-12-01:** Der Aufnahme-Teil (Neustart, `CaptureRestartPlan`, Haken in `App` und `MainWindow`) ist durch ADR 0020 ersetzt (bei Annahme) und in WP-26 entfernt. GPU-Schalter, `--rdp-software` und `DisplayWatch` bleiben vorerst; ob der Schalter noch etwas bringt, ist offen (ADR 0020).
+- **Nachtrag 2026-12-01:** Der Aufnahme-Teil (Neustart, `CaptureRestartPlan`, Haken in `App` und `MainWindow`) ist durch ADR 0020 ersetzt (akzeptiert 2026-12-01) und in WP-26 entfernt. GPU-Schalter, `--rdp-software` und `DisplayWatch` bleiben (Entscheidung des Nutzers, 2026-12-01).
 
 ## Kontext
 

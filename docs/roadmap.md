@@ -90,4 +90,4 @@ Branch `wp/24-maintenance`.
 
 ## Technik
 
-WP-26 (WebView ohne Aufnahme, HWND-WebView2) ist gebaut und wartet auf die Entscheidung zu ADR 0020: `docs/work-packages/wp-26-hwnd-webview.md`.
+WP-26 (WebView ohne Aufnahme, HWND-WebView2) ist gebaut, ADR 0020 akzeptiert (2026-12-01); wartet auf den Merge nach PR #25: `docs/work-packages/wp-26-hwnd-webview.md`.

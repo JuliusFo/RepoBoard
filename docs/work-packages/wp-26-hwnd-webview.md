@@ -1,6 +1,6 @@
 # WP-26: WebView ohne Aufnahme (HWND-WebView2)
 
-Branch `wp/26-hwnd-webview`, 2026-12-01, noch ohne Release. ADR 0020 (Vorschlag, nicht bestätigt).
+Branch `wp/26-hwnd-webview`, 2026-12-01, noch ohne Release. ADR 0020 (akzeptiert, 2026-12-01).
 
 Auftrag des Nutzers: „Ja, Paket vorbereiten“ und „Ja, umsetzen“ (2026-12-01), nachdem die Spike-Testversion über RDP „gut funktioniert“ hat. Der Branch zweigt vom Stand von PR #25 (`fix-webview-rdp-and-restart.md`) ab und kommt nach dessen Merge auf `main` (Rebase).
 
@@ -60,9 +60,11 @@ Testinstanz per `Start-TestInstance.ps1` mit `--data-dir` im Scratch-Ordner, sec
 - Neustart nach einem Update (Velopack-Testpaket): Der Weg ändert sich durch das Paket nicht; vor dem nächsten Release mitprüfen.
 - Wiederherstellen aus minimiert auf dem Bildschirm gemessen (nur `ShowWindow` und Bild danach); die Seite blieb beim Minimieren `visible`.
 
-## Offen (Fragen an den Nutzer)
-- ADR 0020 annehmen?
-- GPU-Schalter über RDP und `--rdp-software` behalten? Die Seite rendert jetzt der WebView2-Prozess; der Schalter wirkt nur noch auf den WPF-Rahmen (Fensterhintergrund). Vorschlag: behalten, bis ein RDP-Test ohne Schalter (`--rdp-software`) keinen Unterschied zeigt, dann mit eigenem Commit entfernen.
-- Ein leeres Bild (ein Frame, Themenfarbe) beim Zeigen aus dem Infobereich hinnehmbar?
-- Ein einzelner Maintainer als Abhängigkeit (Rückweg: Revert dieses Pakets)?
-- Wann folgt FerretSharp (eigener ADR, Airspace dort prüfen)?
+## Entscheidungen des Nutzers (2026-12-01)
+Auf die offenen Fragen (1 ADR annehmen, 2 GPU-Schalter behalten, 3 leeres erstes Bild hinnehmbar, 4 ein Maintainer, 5 Apache-2.0-Hinweise, 6 wann FerretSharp folgt): „1 - Ja. 2 - Ja. 3 - Ja. 4 - Ja. 5 -Haben wir ja. 6 - Ich schreib mir das auf.“
+- ADR 0020 ist akzeptiert.
+- GPU-Schalter über RDP und `--rdp-software` bleiben.
+- Das leere Bild beim Zeigen aus dem Infobereich bleibt als bekannte Grenze.
+- Der Fork mit einem Maintainer ist als Abhängigkeit angenommen; der Rückweg bleibt ein Revert.
+- Apache-2.0: erledigt mit `THIRD-PARTY-NOTICES.txt` (siehe Gebaut).
+- FerretSharp: notiert sich der Nutzer selbst, hier nichts geplant.
