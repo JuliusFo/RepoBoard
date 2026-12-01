@@ -1,6 +1,7 @@
 using RepoBoard.Core.Board;
 using RepoBoard.Core.Git;
 using RepoBoard.Core.Repos;
+using RepoBoard.UI.Resources;
 using RepoBoard.UI.State;
 
 namespace RepoBoard.UI.Tests.State;
@@ -34,17 +35,21 @@ public sealed class BoardFilterTests
         Assert.Equal(expected, string.Join(',', BoardFilter.Visible(repos, kind, "").Select(r => r.Name)));
     }
 
-    /// <summary>Push is off only when the status says there is nothing to push; a gone upstream can be pushed again.</summary>
+    /// <summary>
+    /// Push is off only when the status says there is nothing to push, and its tooltip names why (code review); a gone
+    /// upstream can be pushed again, and a branch that pushes to another remote (a fork) is not measured by "ahead".
+    /// </summary>
     [Theory]
-    [InlineData("unread", true)]
-    [InlineData("ahead", true)]
-    [InlineData("unpushed", true)]
-    [InlineData("gone", true)]
-    [InlineData("clean", false)]
-    [InlineData("behind", false)]
-    [InlineData("detached", false)]
-    [InlineData("new", false)]
-    public void Push_is_off_when_there_is_nothing_to_push(string state, bool on)
+    [InlineData("unread", null)]
+    [InlineData("ahead", null)]
+    [InlineData("unpushed", null)]
+    [InlineData("gone", null)]
+    [InlineData("fork", null)]
+    [InlineData("clean", "nothing")]
+    [InlineData("behind", "nothing")]
+    [InlineData("detached", "detached")]
+    [InlineData("new", "no commit")]
+    public void Push_is_off_when_there_is_nothing_to_push_and_says_why(string state, string? reason)
     {
         var status = state switch
         {
@@ -52,13 +57,21 @@ public sealed class BoardFilterTests
             "ahead" => Status(ahead: 1),
             "unpushed" => Status(upstream: null),
             "gone" => Status() with { UpstreamGone = true },
+            "fork" => Status() with { PushesElsewhere = true },
             "clean" => Status(),
             "behind" => Status(behind: 3),
             "detached" => Status(branch: null, upstream: null),
             _ => Status(upstream: null) with { Head = null },
         };
+        var expected = reason switch
+        {
+            null => null,
+            "nothing" => BoardText.Push_Nothing_Hint,
+            "detached" => BoardText.Push_Detached_Hint,
+            _ => BoardText.Push_NoCommit_Hint,
+        };
 
-        Assert.Equal(on, BoardFilter.CanPush(status));
+        Assert.Equal(expected, BoardFilter.PushOffReason(status));
     }
 
     [Theory]

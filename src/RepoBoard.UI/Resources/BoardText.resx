@@ -172,6 +172,12 @@
   <data name="Push_Nothing_Hint" xml:space="preserve">
     <value>Nothing to push: no local commits ahead of the upstream</value>
   </data>
+  <data name="Push_Detached_Hint" xml:space="preserve">
+    <value>Nothing to push: no branch checked out (detached HEAD)</value>
+  </data>
+  <data name="Push_NoCommit_Hint" xml:space="preserve">
+    <value>Nothing to push: no commit yet</value>
+  </data>
   <data name="OpenFolder_Hint" xml:space="preserve">
     <value>Open in the Explorer</value>
   </data>
