@@ -107,18 +107,35 @@ public sealed class WindowTheme
         }
     }
 
+    /// <summary>
+    /// Also from a change of Windows' settings, which may come while RepoBoard ends: a WebView already gone is left alone
+    /// (second pass of the code review WP-28) – the exception went back into the thread of <see cref="SystemEvents"/>.
+    /// </summary>
     private void ApplyWebView()
     {
-        if (_webView is null)
+        if (_webView?.CoreWebView2 is null)
         {
             return;
         }
 
+        try
+        {
+            ApplyWebView(_webView);
+        }
+        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or COMException)
+        {
+            Serilog.Log.Warning(ex, "Applying the color scheme to the WebView failed");
+        }
+    }
+
+    private void ApplyWebView(Microsoft.Web.WebView2.Wpf.WebView2 webView)
+    {
+
         // The background behind the page – the empty frame when shown from the notification area (ADR 0020) – in the scheme
         // shown now: WEBVIEW2_DEFAULT_BACKGROUND_COLOR is read once, at the start (code review WP-28).
         var c = IsDark ? DarkBackground : LightBackground;
-        _webView.DefaultBackgroundColor = System.Drawing.Color.FromArgb(c.R, c.G, c.B);
-        _webView.CoreWebView2.Profile.PreferredColorScheme = SessionOverride switch
+        webView.DefaultBackgroundColor = System.Drawing.Color.FromArgb(c.R, c.G, c.B);
+        webView.CoreWebView2.Profile.PreferredColorScheme = SessionOverride switch
         {
             true => CoreWebView2PreferredColorScheme.Dark,
             false => CoreWebView2PreferredColorScheme.Light,
