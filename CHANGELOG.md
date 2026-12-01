@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+### Added
+
+- A color for each group, if you like: “Color” in a group’s menu offers eight (blue, green, orange, red, purple, teal, pink, gray) and “None”. The group’s header shows it as a stripe at its left edge and a light tint, in the light and the dark mode. The menu stays open while you try colors.
+
 ## [1.2.0] - 2026-12-01
 
 ### Added
