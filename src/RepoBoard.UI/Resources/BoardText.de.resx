@@ -1076,6 +1076,39 @@ Log: {1}</value>
   <data name="GroupMenu_Remove" xml:space="preserve">
     <value>Gruppe entfernen</value>
   </data>
+  <data name="GroupMenu_Color" xml:space="preserve">
+    <value>Farbe</value>
+  </data>
+  <data name="GroupMenu_ColorNone" xml:space="preserve">
+    <value>Keine</value>
+  </data>
+  <data name="GroupMenu_ColorNoneTitle" xml:space="preserve">
+    <value>Keine Farbe für den Kopf der Gruppe</value>
+  </data>
+  <data name="GroupColor_Blue" xml:space="preserve">
+    <value>Blau</value>
+  </data>
+  <data name="GroupColor_Green" xml:space="preserve">
+    <value>Grün</value>
+  </data>
+  <data name="GroupColor_Orange" xml:space="preserve">
+    <value>Orange</value>
+  </data>
+  <data name="GroupColor_Red" xml:space="preserve">
+    <value>Rot</value>
+  </data>
+  <data name="GroupColor_Purple" xml:space="preserve">
+    <value>Lila</value>
+  </data>
+  <data name="GroupColor_Teal" xml:space="preserve">
+    <value>Türkis</value>
+  </data>
+  <data name="GroupColor_Pink" xml:space="preserve">
+    <value>Pink</value>
+  </data>
+  <data name="GroupColor_Gray" xml:space="preserve">
+    <value>Grau</value>
+  </data>
   <data name="GroupName_RenameTitle" xml:space="preserve">
     <value>„{0}“ umbenennen</value>
   </data>

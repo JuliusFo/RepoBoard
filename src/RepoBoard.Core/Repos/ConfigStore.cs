@@ -67,13 +67,15 @@ public sealed class ConfigStore(string file, TimeProvider time)
         AtomicJsonFile.WriteAsync(file, config with { Version = BoardConfig.CurrentVersion }, JsonFiles.Options, ct);
 
     /// <summary>
-    /// A file edited by hand: no null entries, no empty paths, each repository once, each group once with a usable name, a
-    /// repository only in a group that exists (else in none), a sane interval and settings.
+    /// A file edited by hand: no null entries, no empty paths, each repository once, each group once with a usable name and a
+    /// color of the palette or none, a repository only in a group that exists (else in none), a sane interval and settings.
     /// </summary>
     private static BoardConfig Normalize(BoardConfig config)
     {
         List<RepoGroup> groups = [.. (config.Groups ?? []).OfType<RepoGroup>()
-            .Select(g => RepoGroup.Clean(g.Name) is { } name ? g with { Name = name } : null)
+            .Select(g => RepoGroup.Clean(g.Name) is { } name
+                ? g with { Name = name, Color = g.Color is { } color && Enum.IsDefined(color) ? color : null }
+                : null)
             .OfType<RepoGroup>()
             .DistinctBy(g => g.Name, RepoGroup.Names)];
         return config with

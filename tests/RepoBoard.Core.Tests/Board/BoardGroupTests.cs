@@ -124,6 +124,29 @@ public sealed class BoardGroupTests : IDisposable
         Assert.Equal(["Private", "Private", null], reloaded.Repos.Select(r => r.Entry.Group));
     }
 
+    /// <summary>A group's color (decision of the user, 2026-12-01): kept, taken away with null, and a merge keeps the target's.</summary>
+    [Fact]
+    public async Task A_groups_color_is_kept_and_can_be_taken_away()
+    {
+        var board = await BoardAsync();
+        await board.AddGroupAsync("Work", Ct);
+        await board.AddGroupAsync("Private", Ct);
+        await board.AddGroupAsync("Tools", Ct);
+        await board.SetGroupColorAsync("work", GroupColor.Teal, Ct); // any case finds the group
+        await board.SetGroupColorAsync("Private", GroupColor.Pink, Ct);
+        await board.SetGroupColorAsync("Tools", GroupColor.Red, Ct);
+        await board.SetGroupColorAsync("Tools", null, Ct);
+        await board.SetGroupColorAsync("Gone", GroupColor.Blue, Ct); // nothing to color
+
+        Assert.Equal(
+            [new RepoGroup("Work", Color: GroupColor.Teal), new RepoGroup("Private", Color: GroupColor.Pink), new RepoGroup("Tools")],
+            (await ReloadAsync()).Groups);
+
+        Assert.Null(await board.RenameGroupAsync("Work", "Private", mayMerge: true, Ct));
+        Assert.Equal([new RepoGroup("Private", Color: GroupColor.Pink), new RepoGroup("Tools")], (await ReloadAsync()).Groups);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => board.SetGroupColorAsync("Tools", (GroupColor)42, Ct));
+    }
+
     /// <summary>"Up" and "down" of a group's menu (WP-27): two quick clicks both count, the ends stay ends.</summary>
     [Fact]
     public async Task Up_and_down_move_a_group_one_place_and_quick_clicks_add_up()
