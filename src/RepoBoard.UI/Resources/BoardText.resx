@@ -912,10 +912,6 @@ Log: {1}</value>
   <data name="Branches_CleanUp_Hint" xml:space="preserve">
     <value>Find the branches that look done (upstream deleted, merged, squash-merged) and delete them</value>
   </data>
-  <data name="Branches_CleanUpAll" xml:space="preserve">
-    <value>Branches of all repositories</value>
-    <comment>Row of the settings menu before the button “Clean up …”: branch clean-up over every repository on the board</comment>
-  </data>
   <data name="Branches_CleanUpAll_Hint" xml:space="preserve">
     <value>Find the branches of every repository that look done (upstream deleted, merged, squash-merged) and delete them</value>
   </data>

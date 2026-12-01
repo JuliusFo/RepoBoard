@@ -812,9 +812,6 @@ Log: {1}</value>
   <data name="Branches_CleanUp_Hint" xml:space="preserve">
     <value>Branches finden, die erledigt aussehen (Upstream gelöscht, gemergt, per Squash gemergt), und löschen</value>
   </data>
-  <data name="Branches_CleanUpAll" xml:space="preserve">
-    <value>Branches aller Repos</value>
-  </data>
   <data name="Branches_CleanUpAll_Hint" xml:space="preserve">
     <value>In allen Repos die Branches finden, die erledigt aussehen (Upstream gelöscht, gemergt, per Squash gemergt), und löschen</value>
   </data>
