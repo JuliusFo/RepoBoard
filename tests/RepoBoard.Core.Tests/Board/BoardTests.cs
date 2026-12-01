@@ -51,13 +51,15 @@ public sealed class BoardTests : IDisposable
     {
         var found = await _board.ScanAsync(_git.Root, Ct); // mine and theirs; the bare remote has no worktree
         Assert.Equal(2, found.Count);
-        Assert.Equal(2, await _board.AddScannedAsync(_git.Root, found, Ct));
+        // Theirs first: new repositories go last in the order added, not by name (decision of the user, 2026-12-01).
+        Assert.Equal(2, await _board.AddScannedAsync(_git.Root, [.. found.OrderByDescending(c => c.Path, StringComparer.Ordinal)], Ct));
         Assert.Empty(await _board.ScanAsync(_git.Root, Ct)); // what is on the board is not found again
         await _board.SetAutoPullAsync(_board.Repos.First(r => r.Name == "mine"), true, Ct);
 
         var reloaded = Boards.New(_git.Root, _time);
         await reloaded.LoadAsync(Ct);
 
+        Assert.Equal(["theirs", "mine"], reloaded.Repos.Select(r => r.Name));
         var mine = Assert.Single(reloaded.Repos, r => r.Name == "mine");
         Assert.True(mine.Entry is { AutoPull: true, AutoFetch: true });
     }

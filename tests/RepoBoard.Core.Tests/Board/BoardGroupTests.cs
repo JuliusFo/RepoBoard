@@ -204,8 +204,14 @@ public sealed class BoardGroupTests : IDisposable
         await board.MoveRepoAsync(Repo(board, "a"), Repo(board, "a"), after: true, Ct);
         await board.MoveRepoAsync(new RepoState(new RepoEntry(_folder.Combine("w")), Repo(board, "a")), Repo(board, "b"), after: false, Ct);
         await board.MoveRepoAsync(new RepoState(new RepoEntry(_folder.Combine("gone"))), Repo(board, "b"), after: false, Ct);
+        Assert.Equal([("b", "Work"), ("c", "Work"), ("a", "Work")], Order(board));
 
-        Assert.Equal([("b", "Work"), ("c", "Work"), ("a", "Work")], Order(await ReloadAsync()));
+        // Put into the group it is in: from the dialog it keeps its place; dragged onto the group's header it goes last.
+        await board.SetGroupAsync([Repo(board, "b")], "Work", Ct);
+        Assert.Equal("b", board.Repos[0].Name);
+        await board.MoveToEndOfGroupAsync(Repo(board, "b"), "work", Ct);
+
+        Assert.Equal([("c", "Work"), ("a", "Work"), ("b", "Work")], Order(await ReloadAsync()));
     }
 
     /// <summary>"Up" and "down" of a repository's menu: within its group – the ends stay ends –, and two quick clicks both count.</summary>
@@ -219,6 +225,7 @@ public sealed class BoardGroupTests : IDisposable
         await Task.WhenAll(board.MoveRepoByAsync(Repo(board, "d"), -1, Ct), board.MoveRepoByAsync(Repo(board, "d"), -1, Ct));
         await board.MoveRepoByAsync(Repo(board, "a"), -1, Ct); // first already
         await board.MoveRepoByAsync(Repo(board, "c"), 1, Ct); // last of none: e is in Work
+        await board.MoveRepoByAsync(new RepoState(new RepoEntry(_folder.Combine("gone"), Group: "Gone")), 1, Ct); // not on the board, no one in its group
 
         Assert.Equal([("a", null), ("d", null), ("b", null), ("c", null), ("e", "Work")], Order(await ReloadAsync()));
     }

@@ -160,7 +160,10 @@ public sealed partial class BoardService
         return await SavedAsync(problem, ct);
     }
 
-    /// <summary>Removes <paramref name="group"/>; its repositories stay on the board, in no group – last there, in their order.</summary>
+    /// <summary>
+    /// Removes <paramref name="group"/>; its repositories stay on the board, in no group – last there, in their order
+    /// (suggestion, not confirmed).
+    /// </summary>
     public async Task RemoveGroupAsync(string group, CancellationToken ct)
     {
         lock (_groupsLock)
@@ -253,10 +256,20 @@ public sealed partial class BoardService
 
     /// <summary>
     /// Puts each of <paramref name="repos"/> into <paramref name="group"/> (the dialog of a group's header), saved once: last
-    /// there, in the board's order (decision of the user, 2026-12-01); one already in it keeps its place. A group removed
+    /// there, in the board's order – a repository put into a group from its menu goes last there (decision of the user,
+    /// 2026-12-01), from the dialog too (suggestion, not confirmed); one already in it keeps its place. A group removed
     /// meanwhile takes nothing; a worktree goes with its repository, never on its own.
     /// </summary>
-    public async Task SetGroupAsync(IEnumerable<RepoState> repos, string? group, CancellationToken ct)
+    public Task SetGroupAsync(IEnumerable<RepoState> repos, string? group, CancellationToken ct) => PutIntoAsync(repos, group, last: false, ct);
+
+    /// <summary>
+    /// A repository dragged onto a group's header (null: the one of the repositories in none): last in that group – also when
+    /// it is in it already (decision of the user, 2026-12-01: else the header lit up and nothing happened).
+    /// </summary>
+    public Task MoveToEndOfGroupAsync(RepoState repo, string? group, CancellationToken ct) => PutIntoAsync([repo], group, last: true, ct);
+
+    /// <param name="last">Also the ones in <paramref name="group"/> already go last; else they keep their place.</param>
+    private async Task PutIntoAsync(IEnumerable<RepoState> repos, string? group, bool last, CancellationToken ct)
     {
         lock (_groupsLock)
         {
@@ -266,7 +279,7 @@ public sealed partial class BoardService
                 return;
             }
 
-            List<RepoState> moved = [.. repos.Where(r => !r.IsWorktree && !IsIn(r, name))];
+            List<RepoState> moved = [.. repos.Where(r => !r.IsWorktree && (last || !IsIn(r, name)))];
             foreach (var repo in moved)
             {
                 repo.Entry = repo.Entry with { Group = name };
@@ -311,8 +324,14 @@ public sealed partial class BoardService
             {
                 List<RepoState> members = [.. list.Where(r => IsIn(r, repo.Entry.Group))];
                 var from = members.IndexOf(repo);
+                if (from < 0)
+                {
+                    // No longer on the board (its group may have no one left: Clamp would throw; code review feat/repo-order).
+                    return list;
+                }
+
                 var to = Math.Clamp(from + step, 0, members.Count - 1);
-                return from < 0 || to == from ? list : Place(list, repo, members[to], after: to > from);
+                return to == from ? list : Place(list, repo, members[to], after: to > from);
             });
         }
 
@@ -329,8 +348,10 @@ public sealed partial class BoardService
         {
             ImmutableInterlocked.Update(ref _repos, list =>
             {
-                var sorted = new Queue<RepoState>(list.Where(r => IsIn(r, group)).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase));
-                return [.. list.Select(r => IsIn(r, group) ? sorted.Dequeue() : r)];
+                // Who is in the group, read once: a switch saved meanwhile replaces an Entry (code review feat/repo-order).
+                var inGroup = list.Select(r => IsIn(r, group)).ToArray();
+                var sorted = new Queue<RepoState>(list.Where((_, i) => inGroup[i]).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase));
+                return [.. list.Select((r, i) => inGroup[i] ? sorted.Dequeue() : r)];
             });
         }
 
