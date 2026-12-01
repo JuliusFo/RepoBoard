@@ -322,8 +322,10 @@ code { font-family: var(--mono); font-size: 12px; }
 .files-head.with-action { display: flex; align-items: center; gap: 6px; }
 .files-head.with-action > span { margin-right: auto; }
 .files-head .btn.small { height: 20px; font-weight: 400; }
-.file .f-discard { display: none; height: 20px; flex: none; padding: 0 4px; }
-.file:hover .f-discard, .file:focus-within .f-discard { display: inline-flex; }
+/* Hidden, not gone: it keeps its room, so the path does not shrink on hover and put discard under the mouse aiming at
+   the path's end. Hidden it takes no Tab; focus on the path shows it, and Tab reaches it next. */
+.file .f-discard { visibility: hidden; height: 20px; flex: none; padding: 0 4px; }
+.file:hover .f-discard, .file:focus-within .f-discard { visibility: visible; }
 
 /* The stash (WP-06): below the commit box, the list scrolls on its own. */
 .stash { margin-top: 8px; display: flex; flex-direction: column; min-height: 0; }
