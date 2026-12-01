@@ -34,6 +34,33 @@ public sealed class BoardFilterTests
         Assert.Equal(expected, string.Join(',', BoardFilter.Visible(repos, kind, "").Select(r => r.Name)));
     }
 
+    /// <summary>Push is off only when the status says there is nothing to push; a gone upstream can be pushed again.</summary>
+    [Theory]
+    [InlineData("unread", true)]
+    [InlineData("ahead", true)]
+    [InlineData("unpushed", true)]
+    [InlineData("gone", true)]
+    [InlineData("clean", false)]
+    [InlineData("behind", false)]
+    [InlineData("detached", false)]
+    [InlineData("new", false)]
+    public void Push_is_off_when_there_is_nothing_to_push(string state, bool on)
+    {
+        var status = state switch
+        {
+            "unread" => null,
+            "ahead" => Status(ahead: 1),
+            "unpushed" => Status(upstream: null),
+            "gone" => Status() with { UpstreamGone = true },
+            "clean" => Status(),
+            "behind" => Status(behind: 3),
+            "detached" => Status(branch: null, upstream: null),
+            _ => Status(upstream: null) with { Head = null },
+        };
+
+        Assert.Equal(on, BoardFilter.CanPush(status));
+    }
+
     [Theory]
     [InlineData("ferret", true)] // name
     [InlineData("FEATURE/x", true)] // branch, any case

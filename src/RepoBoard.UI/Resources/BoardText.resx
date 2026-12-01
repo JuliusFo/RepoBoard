@@ -169,6 +169,9 @@
   <data name="Push_Hint" xml:space="preserve">
     <value>git push</value>
   </data>
+  <data name="Push_Nothing_Hint" xml:space="preserve">
+    <value>Nothing to push: no local commits ahead of the upstream</value>
+  </data>
   <data name="OpenFolder_Hint" xml:space="preserve">
     <value>Open in the Explorer</value>
   </data>

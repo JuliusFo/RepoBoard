@@ -71,4 +71,11 @@ public static class BoardFilter
     /// refuses ("src refspec does not match"; review 0.4.0, A26). The "ahead" chip and the push button's highlight.
     /// </summary>
     public static bool HasToPush(RepoStatus? status) => status is { Ahead: > 0 } or { HasUpstream: false, IsDetached: false, IsInitial: false };
+
+    /// <summary>
+    /// The push button: off only when the status says there is nothing to push – a click only reported "pushed" after git's
+    /// "Everything up-to-date". On while the status is not read yet, and for an upstream gone on the remote: there a push
+    /// creates the branch again, which the button should not take away.
+    /// </summary>
+    public static bool CanPush(RepoStatus? status) => status is null or { UpstreamGone: true } || HasToPush(status);
 }
