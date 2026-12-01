@@ -65,3 +65,8 @@ Einzelheiten im Protokoll.
 
 - **Eigenes gemeinsames Paket für RepoBoard und FerretSharp mit den Umgehungen:** Die Reflection läge dann nur an einer statt an zwei Stellen, aber die Ursache bliebe und das Aufblitzen beim Neustart auch.
 - **Auf Microsoft warten:** Es gibt keinen Termin, die Issues sind seit Monaten offen.
+
+## Nachtrag Review 1.3.0 (2026-12-01, Entscheidung des Nutzers)
+
+- **TFM `net10.0-windows`** statt `net10.0-windows10.0.19041.0`: RepoBoard ruft kein WinRT auf, die Projektion (`Microsoft.Windows.SDK.NET.dll`, 23,7 MB, und `WinRT.Runtime.dll`) lag trotzdem in jedem Build und Paket – ein Preis, den dieser ADR nicht nannte (A27). Der Absturz mit `net10.0-windows` kam von Microsofts Paket mit dem Composition-Control, nicht vom Fork. Geprüft im E2E von R3 (Start, Farbschema, Infobereich, Benachrichtigungen); die Notices nennen C#/WinRT nicht mehr.
+- `WEBVIEW2_DEFAULT_BACKGROUND_COLOR` wird nach dem Erzeugen der WebView gelöscht: jedes Programm, das RepoBoard danach startete, erbte sie (A20).

@@ -15,11 +15,11 @@ sign-in, SSH, hooks and LFS work exactly as in your terminal.
   status only when something changed, with a fallback read every two minutes. A new worktree of a Claude Code session
   shows up the same way.
 - **Groups:** make groups by hand (work, private, …) – one per repository. Drag a repository by its name onto a group’s
-  header, or use the menu of its row (“⋯” or right-click: move to a group or a new one); drag a group’s header to reorder,
-  click it to fold. Repositories keep the order you give them: drag one above or below another (also into that one’s
+  header, or use the menu of its row (“⋯” or right-click: move to a group or a new one); drag a group’s header onto
+  another to put it right before that one (onto “No group” for the end), click it to fold. Repositories keep the order you give them: drag one above or below another (also into that one’s
   group), move it up or down in its menu, or sort a group by name from the group’s menu (without groups: all, from a
   repository’s menu). A group’s menu (“⋯” or right-click, as in FerretSharp) shows its facts and renames it – onto another group’s
-  name merges both –, adds repositories, moves it up or down, gives it a color (a stripe and a tint on its header, eight to
+  name merges both, from the “Merge” button only –, adds repositories, moves it up or down, gives it a color (a stripe and a tint on its header, eight to
   choose from) and removes it. A group’s header switches auto-fetch and
   auto-pull for all its repositories, fetches and updates them.
 - **Update all:** fetch every repository – or a group’s – and fast-forward those that have only fallen behind, by the
@@ -28,9 +28,10 @@ sign-in, SSH, hooks and LFS work exactly as in your terminal.
 - **Filter and search:** chips with counts – changes, behind, ahead, auto-sync, problems – and a search over name, path and
   branch.
 - **Git actions per repository:** fetch, pull (fast-forward only), push (the first push sets the upstream; off while there is nothing to push), fetch all.
-  Pull, auto-pull, a branch switch, merge and rebase never overwrite a file you keep ignored (a local `.env`): they say
-  which one is in the way. Exiting waits up to 30 seconds for a git operation that runs, and “Restart now” waits until
-  none does – git never stops halfway.
+  A pull by click is checked like auto-pull (no pull under a stopped revert or rebase, the reason for a detached HEAD or
+  a deleted upstream). Pull, auto-pull, a branch switch, merge and rebase never overwrite a file you keep ignored (a
+  local `.env`, also spelled `.ENV`): they say which one is in the way. Exiting waits up to 30 seconds for a git operation
+  that runs and starts nothing new meanwhile, and “Restart now” waits until none does – git never stops halfway.
 - **Commit:** open a row to stage or unstage files, commit the staged files or everything, commit and push. “Amend last
   commit” replaces the last commit with the staged changes and a new message – only while it is not pushed.
 - **Discard and stash:** discard the unstaged changes of a file (hover it) or of all files – RepoBoard asks first, keeps
@@ -57,7 +58,7 @@ sign-in, SSH, hooks and LFS work exactly as in your terminal.
   while nobody pushed to it since the question opened, and never the remote’s default branch. “Clean up …” in the branch list (one repository) and in the settings (all
   repositories) list the branches that look done – upstream deleted, merged, or squash-merged (their changes are in the
   default branch) – and tick those whose upstream is gone and that lose nothing; one with commits of its own asks again.
-s’s commit id with the command that brings it back.
+  The activity log and the log file (14 days) keep each deleted branch’s commit id with the command that brings it back.
 - **Finish a merge or rebase:** an unfinished merge, rebase, cherry-pick or revert – started in RepoBoard, your IDE or
   your terminal – shows above the files of the opened row with where it stands (“commit 2 of 5”). Conflicted files have
   their own group: open one in VS Code (with its merge editor), then mark it resolved – RepoBoard asks if git still finds
@@ -70,8 +71,9 @@ s’s commit id with the command that brings it back.
   it – only with no staged or changed files; if git stops at a conflict, finish it right there (see above).
 - **Auto-fetch and auto-pull**, switched on per repository; one interval of 1 to 60 minutes for all. Auto-pull only fast-forwards a branch
   that has only fallen behind – never a merge, never over your local commits, never during a merge or rebase, and never with
-  git’s autostash, which would put your changes back with conflict markers – and says why when it keeps out. Background
-  syncs never ask for credentials, and the same failure is reported once.
+  git’s autostash, which would put your changes back with conflict markers – and says why when it keeps out. With
+  auto-pull the upstream’s remote is fetched first, so a second remote that does not answer keeps nothing out. Background
+  syncs never ask for credentials, and the same failure is reported once (also when only the waited time in it changes).
 - **Activity log** of what happened while you were not looking.
 - **Notification area:** closing the window keeps RepoBoard and auto-sync running next to the clock; the icon’s menu
   opens it, fetches all, pauses auto-sync (until the next start) and exits. Windows notifications for auto-pulls and
@@ -85,8 +87,9 @@ s’s commit id with the command that brings it back.
   repository.
 - **Trust:** adding a repository means trusting its configuration – RepoBoard runs git there, with that repository’s
   hooks and settings, as your terminal would. A scan reads what each one would run (an fsmonitor, hooks, an ssh command,
-  included configuration, files on another computer’s share, a git folder of another repository) before git runs
-  anywhere, and leaves those unticked – also a configuration it cannot be sure to read as git does.
+  included configuration, a proxy or certificates of its own, files on another computer’s share, a git folder of another
+  repository, nested repositories) before git runs in any of them – git itself reads the files, from a folder of
+  RepoBoard’s own –, and leaves those unticked.
 - **Settings** as a page of their own, as in FerretSharp: the sections at the left and a search over every setting.
   Color scheme and language (as Windows, or chosen), the auto-sync interval and pause, the notification area,
   notifications, updates, scanning a folder and cleaning up branches.

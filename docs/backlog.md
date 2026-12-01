@@ -24,13 +24,13 @@ Ideen und Themen, die nicht zum aktuellen Paket gehören – nach Bereich. Gepla
 - Menü auch für Worktree-Zeilen (heute keins; ein Rechtsklick zeigt das Menü der WebView).
 - Beim Hinzufügen und Scannen gleich eine Gruppe wählen.
 - „Alles aktualisieren“ auch für Worktrees – vom Nutzer erst einmal nicht gewollt (2026-11-30, ADR 0018): ein Fast-Forward änderte Dateien unter einer laufenden Session.
-- Auto-Pull überspringt eine lokale Änderung im Weg wie „Alles aktualisieren“ (heute bricht git ab und meldet es als Fehler, ADR 0003).
+- Auto-Pull überspringt eine lokale Änderung im Weg wie „Alles aktualisieren“: `PullCheck.LocalChangeInTheWay` mit `Paths.Comparison` gibt es seit WP-11 – heute bricht git ab und meldet es als Fehler (ADR 0003; zusammengelegt mit A2 von Review 0.4.0, Review 1.3.0, D5).
 - Regeln je Gruppe (Intervall, Branches für Auto-Pull) mit WP-12.
 
 ## Worktrees (Fortsetzung von WP-04)
 
 - Worktree anlegen (Branch wählen oder neu, Ordner vorschlagen, z. B. neben dem Repo).
-- Auto-Pull je Worktree (Fast-Forward seines Branches nach dem Auto-Fetch des Repos); bräuchte Konfiguration Version 2 – vom Nutzer erst einmal nicht gewollt (2026-11-21).
+- Auto-Pull je Worktree (Fast-Forward seines Branches nach dem Auto-Fetch des Repos); ein neues Feld in `config.json`, ohne neue Version (wie `color`, ADR 0018) – vom Nutzer erst einmal nicht gewollt (2026-11-21).
 - Status je Worktree: seit WP-03 nur bei Änderungen und alle 2 min als Rückfall; bei Repos mit sehr vielen Worktrees noch messen (Prozessstarts beim Start und bei „Status neu lesen“).
 - Ein verknüpfter Worktree, der schon vor WP-04 selbst auf dem Board stand, erscheint doppelt (oben und unter seinem Repo); ihn entfernen oder automatisch übernehmen?
 - Worktrees aller Repos auf einmal aufräumen (wie „Branches aufräumen“ über alle Repos seit WP-08).
@@ -64,7 +64,7 @@ Ideen und Themen, die nicht zum aktuellen Paket gehören – nach Bereich. Gepla
 - `git log --topo-order` geht ohne Commit-Graph-Datei die ganze Historie durch, mit jedem Status bei offener Zeile: bei sehr großen Repos messen; ggf. nur neu lesen, wenn sich HEAD oder Refs geändert haben.
 - Graph: Spuren nach links rücken lassen (wie `git log --graph`), mehr als acht Spuren (seitlich scrollen), Spuren je Branch einfärben statt je Spalte.
 - Commit-Details: Tastatur (↑/↓ durch die Historie), Commit-ID kopieren, „im Terminal zeigen“, Suche in der Historie (mit WP-16).
-- „Alle Branches“ je Repo merken (Konfiguration Version 2).
+- „Alle Branches“ je Repo merken (ein neues Feld in `config.json`, ohne neue Version – wie `color`, ADR 0018).
 - Commit, Amend, Revert und Cherry-Pick laufen mit 30 s Zeitlimit (`Local`): wartet eine gpg-Passphrase (pinentry) oder ein langer `pre-commit`-Hook länger, bricht `GitRunner` git mitten im Schreiben ab – für Befehle, die signieren oder Hooks starten, ein längeres Limit (Review WP-09, vorher schon da; der Fast-Forward läuft seit Review 0.4.0 mit 3 min).
 
 ## Merge, Rebase und Konflikte (Fortsetzung von WP-07)
@@ -106,10 +106,9 @@ Ideen und Themen, die nicht zum aktuellen Paket gehören – nach Bereich. Gepla
 
 ## Aus Review 0.4.0 (Entscheidungen des Nutzers, 2026-11-22)
 
-- Auto-Pull: eine Überschneidung lokaler Änderungen mit dem Pull vorher erkennen (`diff --name-only HEAD @{u}` ∩ geänderte Pfade) und als `PullCheck`-Grund „übersprungen“ führen statt als Fehler (A2).
 - Die Repo-Zeile per Tastatur öffnen (`tabindex=0`, `role=button`, `aria-expanded`, Enter/Leertaste) (A30).
 - Größe, Position und Maximiert des Fensters merken (`AppSettings`); heute nur auf die Arbeitsfläche begrenzt (A37) – und zwar auf die des Hauptbildschirms: `CenterScreen` stellt das Fenster auf den Bildschirm mit der Maus, und `MinWidth`/`MinHeight` schlagen die Begrenzung (Review 0.5.0, A22, Verdacht; nicht nachgestellt, ein zweiter Bildschirm fehlte). Dabei die Arbeitsfläche des eigenen Monitors nehmen (`MonitorFromWindow`).
-- Paket-Patches mit FerretSharp zusammen heben: AspNetCore.Components.Web und Extensions.Hosting 10.0.15, Components.WebView.Wpf 10.0.130 (Prüfliste ADR 0009), TimeProvider.Testing 10.11.1 (B13).
+- Paket-Patches mit FerretSharp zusammen heben: `Microsoft.AspNetCore.Components.Web` und `Components.WebView` (zusammen, `Directory.Packages.props`), `Extensions.Hosting` und `Hosting.Abstractions` 10.0.15, `TimeProvider.Testing` 10.11.1; den Fork `Scarlet.AspNetCore.Components.WebView.Wpf` (1.3.0 verfügbar) nur mit seinen Release-Notizen und der Prüfliste aus `wp-26-hwnd-webview.md` (B13; Stand nach WP-26: Review 1.3.0, D6).
 - `RepoState.LastFetch`/`LastAutoSync` sind `DateTimeOffset?` ohne Schutz zwischen Threads (A16, Verdacht, nicht nachgestellt): bei einem gerissenen Lesen wie `StatusReadAt` als `long` speichern.
 - Nach einem erfolgreichen Auto-Fetch steht die Fehlerzeile eines Auto-Pulls, der gleich wieder scheitert, kurz nicht da (A2, Flackern; gemeldet wird nur einmal).
 - Ein Test, der die UI-Assembly gegen WPF-Referenzen prüft wie `ArchitectureTests.Core_does_not_reference_ui_assemblies` den Core (C9; der Linux-Build fängt es heute schon).
@@ -121,9 +120,16 @@ Ideen und Themen, die nicht zum aktuellen Paket gehören – nach Bereich. Gepla
 - Merge im Worktree und Wechsel auf einen Remote-Branch: die Prüfung auf ignorierte Dateien liest den Commit, git bekommt den Namen (für die Nachricht „Merge branch 'x'“ bzw. den Upstream); ein Fetch der Familie dazwischen bewegt ihn (A19, Code-Review R2 Befund 6; schmal, der Rebase nimmt seit R2 die geprüfte ID). Abhilfe: nach dem Merge `MERGE_HEAD`/`HEAD^2` gegen den geprüften Commit vergleichen; beim Wechsel `switch -c <lokal> <id>` und den Upstream danach setzen.
 - Ein Worktree, der vor WP-04 als eigenes Repo aufs Board kam, hat eine eigene `FamilyNetwork` und eigenes Auto-Sync – paralleler Fetch auf dieselben Remote-Refs (A20, Verdacht). Abhilfe: beim Laden zum Hauptrepo umziehen oder die Familie über das gemeinsame Git-Verzeichnis bilden; passt zum Worktree-Punkt „erscheint doppelt“ oben.
 - `ShellRecycleBin`: kein Test (er legte eine echte Datei in den Papierkorb des Nutzers), `SHFileOperation` kann keine Pfade über `MAX_PATH` und meldet `DE_*`-Codes als „0x…“ (A24, Verdacht; die Datei bleibt, nichts geht verloren). Abhilfe: `IFileOperation`, Codes übersetzen, Test in einem neuen Testprojekt für den Host (nur Windows; `RepoBoard.App.Tests` ging mit ADR 0020) mit `Marshal.SizeOf == 56`.
-- Nach dem Schließen eines Dialogs geht der Fokus auf die Seite, nicht zurück zum Auslöser (A25 b) – braucht ein Skript (`document.activeElement` merken); RepoBoard hat bisher keins.
+- Nach dem Schließen eines Dialogs geht der Fokus auf die Seite, nicht zurück zum Auslöser (A25 b); ebenso nach Esc aus einem Rechtsklick-Menü (`MenuButton` gibt ihn zurück). Mit `dom.js` (seit WP-11) machbar: `document.activeElement` beim Öffnen merken (Review 1.3.0, D14).
 - `git worktree remove` des Nutzers im Terminal kann scheitern, während RepoBoard im Worktree gerade einen Status liest (ein Prozess hält seinen Arbeitsordner; Verdacht aus C1, im Test über das Tor gelöst).
 - Kleine Duplikate (Review 0.5.0, B4, B7, B11): der Vorspann im Tor (Status, Git-Ordner, laufende Operation) siebenmal, kurze Commit-ID und Plural „Commits“ mehrfach, wiederholte Muster in `GitClient` (NUL-Liste, Lesen in Teilen, `rev-list --count`).
 - „In VS Code“ startet `cmd /c code` ohne eigenen Arbeitsordner: cmd sucht `code.cmd` zuerst im Arbeitsordner von RepoBoard – aus einem Repo-Ordner gestartet liefe ein `code.cmd` aus dem Repo (Code-Review R2, vorher schon da). Abhilfe: `WorkingDirectory` auf einen festen Ordner oder `NoDefaultCurrentDirectoryInExePath=1`.
 - Auto-Pull: zwischen Fetch und Fast-Forward wartet `RunLockedAsync(network: true)` mit gehaltenem Tor auf Familie und Netz – die Prüfung aus A15 steht nur vor dem Fetch (Code-Review R2, vorher schon da).
 - Ein relativer Inhalt in `worktrees/*/gitdir` (`worktree.useRelativePaths`, git ≥ 2.48) wird beim Scan nur auf Freigaben geprüft, nicht über Links auf dem Weg verfolgt (Code-Review R2, schmal).
+
+## Aus Review 1.3.0 (nicht in R3)
+
+- `Shell.razor` aufteilen (399 Zeilen: sechs Dialog-Anfragen, Ziehen, Navigation, Einstellungsseite) – ein `BoardDialogs`-Host oder eine `BoardTable`-Komponente, vor der nächsten Erweiterung von Kopfzeile oder Dialogen (B10, Entscheidung des Nutzers 2026-12-01).
+- `PushTargetTests`: die vier Fälle über `GitClient.ParsePushesElsewhere` als reine Theory, zwei echte git-Fälle behalten (C14, optional).
+- Fetch, Prüfen und Fast-Forward stehen seit R3 auf einem gemeinsamen `PullPlanAsync`; der Fast-Forward selbst samt Notiz steht noch in Pull, Auto-Pull und „Alles aktualisieren“ (B1, Rest).
+- `MenuButton.OpenAsync`/`ContextMenuHost.OpenAsync` laufen ohne `Guard`: `JsModule` fängt „Seite weg“, ein anderer JS-Fehler käme in die Fehlerleiste (B9, Rest; Bausteine erben nicht von `BoardComponent`).

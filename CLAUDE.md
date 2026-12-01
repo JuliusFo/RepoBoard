@@ -28,7 +28,7 @@ Der Nutzer ist erfahrener .NET-Entwickler (Visual Studio, Blazor). Erklärungen 
 **Lokale Arbeit geht nie verloren (ADR 0003):**
 - RepoBoard führt nichts aus, was ungesicherte Arbeit verwerfen kann: kein `reset --hard`, `clean`, `checkout -- <pfad>`, `restore` auf den Worktree, `stash drop`, `push --force`, `branch -D`. Kommt so etwas dazu (z. B. „Änderungen verwerfen“), bekommt es eine eigene enge Methode in `GitClient`, eine Rückfrage in der UI, einen ADR und Tests; was die Rückfrage zeigte, prüft das Tor vor dem git-Aufruf noch einmal. Bisher so: ignorierte Dateien beim Entfernen eines Worktrees (ADR 0010), `--abort`/`--skip` (ADR 0015), Verwerfen und `stash drop` (ADR 0016), `branch -D` und `push --delete` (ADR 0017).
 - git überschreibt ignorierte Dateien ohne Rückfrage: vor Merge, Rebase (alle nachgespielten Commits), Revert, Cherry-Pick, Branchwechsel, Pull, „Alles aktualisieren“ und `stash apply` prüft das Board deren Pfade (`IgnoredInTheWayAsync`, Review 0.5.0).
-- **Auto-Pull ist nur ein Fast-Forward** (`merge --ff-only --no-autostash` auf den geprüften Commit von `@{u}` nach dem Fetch; ohne `--no-autostash` legte das `merge.autoStash` des Nutzers lokale Änderungen mit Konfliktmarkern zurück, Review 0.4.0) und nur, wenn `PullCheck` nichts findet und keine ignorierte Datei im Weg liegt: kein detached HEAD, Upstream vorhanden, kein laufendes Merge/Rebase/Cherry-Pick/Revert, keine Konflikte, nichts lokal voraus. Lokale Änderungen bleiben; überschneiden sie sich mit dem Pull, bricht git ab. Pull per Klick und „Alles aktualisieren“ (WP-11, ADR 0018) sind derselbe geprüfte Fast-Forward; „Alles aktualisieren“ überspringt zudem ein Repo, in dem eine lokale Änderung im Weg liegt. Ein gestarteter Fast-Forward wird nie abgebrochen; Beenden wartet bis 30 s auf laufende Operationen (Review 0.5.0, A5).
+- **Auto-Pull ist nur ein Fast-Forward** (`merge --ff-only --no-autostash` auf den geprüften Commit von `@{u}` nach dem Fetch, ADR 0003) und nur, wenn `PullCheck` nichts findet und keine ignorierte Datei im Weg liegt: kein detached HEAD, Upstream vorhanden, kein laufendes Merge/Rebase/Cherry-Pick/Revert, keine Konflikte, nichts lokal voraus. Lokale Änderungen bleiben; überschneiden sie sich mit dem Pull, bricht git ab. Pull per Klick und „Alles aktualisieren“ (WP-11, ADR 0018) sind derselbe geprüfte Fast-Forward (`PullPlanAsync`); „Alles aktualisieren“ überspringt zudem ein Repo, in dem eine lokale Änderung im Weg liegt. Ein gestarteter Fast-Forward wird nie abgebrochen; Beenden wartet bis 30 s auf laufende Operationen (Review 0.5.0, A5).
 - Was im Hintergrund läuft, fragt nie nach Zugangsdaten (`GitCallMode.Background`: `GCM_INTERACTIVE=never`, `SSH_ASKPASS_REQUIRE=never`, leeres `GIT_ASKPASS`; `GIT_TERMINAL_PROMPT=0` immer – `GitRunner.EnvironmentFor`); es scheitert und meldet das einmal.
 
 **Git nur über die CLI und nur an einer Stelle (ADR 0002):**
@@ -48,7 +48,7 @@ Gleicher Stack wie FerretSharp (Entscheidung des Nutzers, 2026-11-20; ADR 0001).
 |---|---|---|
 | Runtime | **.NET 10 (LTS)**, C# 14 | SDK per `global.json` (`rollForward: latestFeature`). |
 | Solution | **`RepoBoard.slnx`**, Central Package Management | Repo-lokales `nuget.config` (nur nuget.org, Source Mapping: `build-release.md`). |
-| UI | **Blazor Hybrid**: WPF-Host mit `BlazorWebView`, Komponenten in einer Razor Class Library | `BlazorWebView` aus dem Fork `Scarlet.AspNetCore.Components.WebView.Wpf` (HWND-WebView2 statt Composition-Control; ADR 0020, Entscheidung des Nutzers 2026-12-01). App-TFM **`net10.0-windows10.0.19041.0`** (mit Microsofts Paket und `net10.0-windows` stürzte BlazorWebView beim Start ab). |
+| UI | **Blazor Hybrid**: WPF-Host mit `BlazorWebView`, Komponenten in einer Razor Class Library | `BlazorWebView` aus dem Fork `Scarlet.AspNetCore.Components.WebView.Wpf` (HWND-WebView2 statt Composition-Control; ADR 0020, Entscheidung des Nutzers 2026-12-01). App-TFM **`net10.0-windows`** (Nachtrag ADR 0020). |
 | Theme, UI-Zustand | eigenes CSS mit Design-Tokens (`repoboard.css`, aus FerretSharp); Komponenten + schlanke State-Klassen | **Nicht verwenden:** WPF-UI, CommunityToolkit.Mvvm, CSS-Frameworks, MVVM-Frameworks. |
 | Git | **git-CLI** des Nutzers über `GitRunner` (ADR 0002) | Kein libgit2/LibGit2Sharp: Credential Manager, SSH, Hooks und LFS wie im Terminal. |
 | Hosting, Logging | `Microsoft.Extensions.Hosting`; **Serilog** (Datei unter `%APPDATA%\RepoBoard\logs`) | Die BlazorWebView nutzt den Service Provider des Hosts. |
@@ -67,7 +67,7 @@ src/RepoBoard.Core/   net10.0 – reine Logik, KEIN WPF, KEINE Windows-only-APIs
   im Wurzelordner: CommandLine, AppPaths, Autostart, ProjectSite
 src/RepoBoard.UI/     net10.0 Razor Class Library, plattformneutral: Shell.razor, Components/ (Ordner = Namespace),
                       State/ (Namespace `UI.State`, testbare Logik, Host-Schnittstellen), Resources/, wwwroot/
-src/RepoBoard.App/    net10.0-windows10.0.19041.0 – schlanker WPF-Host (Program.Main, Generic Host, Serilog, Host-Dienste)
+src/RepoBoard.App/    net10.0-windows – schlanker WPF-Host (Program.Main, Generic Host, Serilog, Host-Dienste)
 tests/                Core.Tests, UI.Tests (State ohne Rendern), Shared/ (TestFolder, GitSandbox, …)
 tools/                linux/ (Build und Tests im Linux-Container wie die CI), e2e/ (Testinstanz, echte Klicks, CDP), icon/ (Programmsymbol)
 ```

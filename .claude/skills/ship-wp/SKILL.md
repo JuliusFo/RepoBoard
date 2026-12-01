@@ -11,6 +11,7 @@ disable-model-invocation: true
    is filtered (an anti-cheat driver), ask the user to click and read the effect via CDP.
 4. Run `pwsh -NoProfile -File tools/linux/Test-Linux.ps1` (build and tests under Linux, like the CI's first job) and fix
    what fails there.
-5. Push, open the PR and enable auto-fix.
-6. Run `/branch-code-review` (separate agent, findings by severity, wait for approval, fix, second pass).
-7. Push and watch CI to green.
+5. Run `/branch-code-review` (separate agent, findings by severity, wait for approval, fix, second pass) – before the
+   push, as `branch-code-review` and `complete-code-review` say (review 1.3.0, D13).
+6. Ask before pushing; then push, open the PR and enable auto-fix.
+7. Watch CI to green.
