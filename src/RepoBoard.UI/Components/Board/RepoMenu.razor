@@ -1,6 +1,7 @@
-@* The menu of a repository's row (WP-27, as FerretSharp's connection menu): its name, branch and group in the head; "Move
-   to group" as chips – each other group, "No group", "New group …". Behind "⋯" of the row and on a right-click of it; not
-   for a worktree, which goes with its repository. *@
+@* The menu of a repository's row (WP-27, as FerretSharp's connection menu): its name, branch and group in the head; up and
+   down within its group (decision of the user, 2026-12-01); "Move to group" as chips – each other group, "No group", "New
+   group …"; while there are no groups, "Sort all by name" (no group menu then). Behind "⋯" of the row and on a right-click
+   of it; not for a worktree, which goes with its repository. *@
 @inherits BoardComponent
 
 <div class="ctx-head-block">
@@ -20,6 +21,19 @@
     </div>
 </div>
 
+@{
+    var members = Board.InGroup(Repo.Entry.Group).ToList();
+    var place = members.IndexOf(Repo);
+    var grouped = Board.Groups.Count > 0;
+}
+<QuickBar>
+    <QuickAction Icon="@(Icons.Fragment(Icons.ArrowUp))" Label="@(grouped ? BoardText.RepoMenu_MoveUp : BoardText.RepoMenu_MoveUpNoGroups)"
+                 Caption="@BoardText.GroupMenu_MoveUpCaption" Unavailable="@(place <= 0 ? BoardText.RepoMenu_IsFirst : null)" OnClick="() => MoveByAsync(-1)" />
+    <QuickAction Icon="@(Icons.Fragment(Icons.ArrowDown))" Label="@(grouped ? BoardText.RepoMenu_MoveDown : BoardText.RepoMenu_MoveDownNoGroups)"
+                 Caption="@BoardText.GroupMenu_MoveDownCaption" Unavailable="@(place < 0 || place >= members.Count - 1 ? BoardText.RepoMenu_IsLast : null)"
+                 OnClick="() => MoveByAsync(1)" />
+</QuickBar>
+
 <div class="ctx-section">
     <div class="ctx-label">@BoardText.RepoMenu_MoveToGroup</div>
     <div class="menu-chips">
@@ -37,6 +51,13 @@
     </div>
 </div>
 
+@if (!grouped)
+{
+    @* Without groups there is no group menu: sorting all by name is here (decision of the user, 2026-12-01). *@
+    <MenuEntry Icon="@(Icons.Fragment(Icons.SortByName))" Label="@BoardText.RepoMenu_SortAllByName" Title="@BoardText.RepoMenu_SortAllByName_Hint"
+               Unavailable="@(BoardSections.IsSortedByName(members) ? BoardText.GroupMenu_IsSorted : null)" OnClick="SortAllAsync" />
+}
+
 @code {
     /// <summary>The menu's width, also on a right-click.</summary>
     public const double Width = 320;
@@ -53,6 +74,19 @@
     {
         await OnClose.InvokeAsync();
         await Board.SetGroupAsync(Repo, group, default);
+    });
+
+    /// <summary>Closes first, as "up" and "down" of a group's menu: the row moves away from under the open menu.</summary>
+    private Task MoveByAsync(int step) => GuardAsync(async () =>
+    {
+        await OnClose.InvokeAsync();
+        await Board.MoveRepoByAsync(Repo, step, default);
+    });
+
+    private Task SortAllAsync() => GuardAsync(async () =>
+    {
+        await OnClose.InvokeAsync();
+        await Board.SortByNameAsync(null, default);
     });
 
     private Task NewGroupAsync() => GuardAsync(async () =>

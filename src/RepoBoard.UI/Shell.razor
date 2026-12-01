@@ -43,7 +43,7 @@
                        user, 2026-11-30, WP-11). *@
                     <button class="btn icon-only" title="@BoardText.FetchAll_IconHint" aria-label="@BoardText.FetchAll" @onclick="FetchAll">@Icons.Fetch</button>
                     <button class="btn" title="@BoardText.UpdateAll_Hint" disabled="@(Board.Repos.Count == 0)"
-                            @onclick="() => _update = new(BoardText.UpdateAll_Title, Board.Repos)">@Icons.Pull @BoardText.UpdateAll</button>
+                            @onclick="() => _update = new(BoardText.UpdateAll_Title, BoardSections.BoardOrder(Board.Repos, Board.Groups))">@Icons.Pull @BoardText.UpdateAll</button>
                     <button class="btn primary" title="@BoardText.Add_Hint" @onclick="Add">@Icons.Plus @BoardText.Add</button>
                     <button class="btn icon-only" title="@SettingsText.Open_Hint" aria-label="@SettingsText.Open_Hint" @onclick="() => _settingsOpen = true" @ref="_settingsButton">@Icons.Settings</button>
                 </div>
@@ -82,7 +82,7 @@
                             @if (section.HasHeader)
                             {
                                 var group = section.Group?.Name;
-                                <GroupHeader @key="@("h:" + section.Key)" Section="section" Drop="@DropOf(group)"
+                                <GroupHeader @key="@("h:" + section.Key)" Section="section" Drop="@BoardSections.HeaderDrop(group)"
                                              OnToggle="() => ToggleSectionAsync(section)"
                                              OnDragStart="e => DragGroupAsync(group, e)"
                                              OnMenu="e => _groupMenu!.OpenAsync(e, section)"
@@ -96,7 +96,7 @@
                                 <RepoRow @key="repo" Repo="repo" Now="now" Expanded="_expanded.Contains(repo)" OnToggle="() => Toggle(repo)"
                                          ScrollRequest="repo == _scrollTo ? _scrollRequest : 0"
                                          WorktreesOpen="worktreesOpen" OnToggleWorktrees="() => ToggleWorktrees(repo)"
-                                         Draggable="Board.Groups.Count > 0" OnDragStart="e => DragRepoAsync(repo, e)"
+                                         OnDragStart="e => DragRepoAsync(repo, e)"
                                          OnMenu="e => _repoMenu!.OpenAsync(e, repo)" OnNewGroup="r => _groupName = new(null, r)" />
                                 @foreach (var worktree in BoardFilter.VisibleWorktrees(repo, worktreesOpen, _filter, _search))
                                 {
@@ -235,10 +235,6 @@
 
     private DomModule Dom => _dom ??= new(JS);
 
-    /// <summary>What a drop on a section's header names (dom.js reads data-drop): "g:" and the group's name, or "none".</summary>
-    private const string NoGroup = "none";
-
-    private static string DropOf(string? group) => group is null ? NoGroup : "g:" + group;
     private BoardFilterKind _filter = BoardFilterKind.All;
     private string _search = "";
     private int _renderQueued;
@@ -379,7 +375,7 @@
             return;
         }
 
-        var index = BoardSections.MoveIndex(Board.Groups, group, drop == NoGroup ? null : drop[2..]);
+        var index = BoardSections.MoveIndex(Board.Groups, group, drop == BoardSections.NoGroup ? null : drop[2..]);
         if (index >= 0)
         {
             await Board.MoveGroupAsync(group, index, default);
@@ -387,8 +383,10 @@
     });
 
     /// <summary>
-    /// A repository's row dragged onto a header goes into that group – onto the header of the repositories in none, out of
-    /// its group. Only once the pointer moved: a click opens the row as before (dom.js dragAfter).
+    /// A repository's row dragged onto a header goes into that group, last there – also onto its own group's header; onto
+    /// the header of the repositories in none, out of its group. Onto another repository's row: before or after it, by the half under the pointer, and into
+    /// its group (decision of the user, 2026-12-01). Only once the pointer moved: a click opens the row as before (dom.js
+    /// dragAfter).
     /// </summary>
     private Task DragRepoAsync(RepoState repo, PointerEventArgs e) => GuardAsync(async () =>
     {
@@ -397,10 +395,18 @@
             return;
         }
 
-        var drop = await Dom.InvokeAsync<string?>("dragAfter", _table, e.PointerId, e.ClientX, e.ClientY, ".group-head[data-drop]", "drop-into");
-        if (drop is not null)
+        var drop = BoardSections.ParseRepoDrop(await Dom.InvokeAsync<string?>("dragAfter", _table, e.PointerId, e.ClientX, e.ClientY,
+            ".group-head[data-drop], .row.repo[data-drop]", "drop-into"));
+        if (drop is { Path: { } path })
         {
-            await Board.SetGroupAsync(repo, drop == NoGroup ? null : drop[2..], default);
+            if (Board.Repos.FirstOrDefault(r => Paths.Same(r.Path, path)) is { } target)
+            {
+                await Board.MoveRepoAsync(repo, target, drop.After, default);
+            }
+        }
+        else if (drop is not null)
+        {
+            await Board.MoveToEndOfGroupAsync(repo, drop.Group, default);
         }
     });
 

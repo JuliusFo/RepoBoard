@@ -1,8 +1,8 @@
 @* The menu of a group (WP-27, as FerretSharp's group menu, WP-66 there): its name and facts in the head; rename, add
    repositories, up and down as a bar with captions; its color below (decision of the user, 2026-12-01: a palette and
-   "None"; the menu stays open, so the header behind it shows each color as it is chosen); removing as a line below that.
-   For the repositories in none: taking
-   repositories out of their groups. Behind "⋯" of the group's header and on a right-click of it. *@
+   "None"; the menu stays open, so the header behind it shows each color as it is chosen); "Sort by name" (decision of the
+   user, 2026-12-01) and removing as lines below that. For the repositories in none: taking repositories out of their
+   groups, and "Sort by name". Behind "⋯" of the group's header and on a right-click of it. *@
 @inherits BoardComponent
 
 @{
@@ -65,6 +65,14 @@
             }
         </div>
     </div>
+}
+
+<MenuEntry Icon="@(Icons.Fragment(Icons.SortByName))" Label="@BoardText.GroupMenu_SortByName" Title="@BoardText.GroupMenu_SortByName_Hint"
+           Unavailable="@(BoardSections.IsSortedByName(Section.Members) ? BoardText.GroupMenu_IsSorted : null)"
+           OnClick="() => RunAsync(() => Board.SortByNameAsync(name, default))" />
+
+@if (name is not null)
+{
     <MenuEntry Icon="@(Icons.Fragment(Icons.RemoveFromBoard))" Label="@BoardText.GroupMenu_Remove" Title="@BoardText.Group_Remove_Hint" Danger="true"
                OnClick="() => RunAsync(() => Board.RemoveGroupAsync(name, default))" />
 }

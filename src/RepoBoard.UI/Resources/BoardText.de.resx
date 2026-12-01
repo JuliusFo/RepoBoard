@@ -1023,7 +1023,7 @@ Log: {1}</value>
     <value>{0} Repos herausnehmen</value>
   </data>
   <data name="Repo_Drag_Hint" xml:space="preserve">
-    <value>Auf den Kopf einer Gruppe ziehen, um das Repo hineinzuschieben</value>
+    <value>Auf ein anderes Repo ziehen, um es davor oder dahinter zu setzen, in dessen Gruppe; auf den Kopf einer Gruppe, um es hineinzuschieben</value>
   </data>
   <data name="FetchAll_IconHint" xml:space="preserve">
     <value>Alle fetchen: git fetch --all --prune in allen Repos</value>
@@ -1153,5 +1153,41 @@ Log: {1}</value>
   </data>
   <data name="RepoMenu_NewGroupTitle" xml:space="preserve">
     <value>Legt eine Gruppe dafür an – oder steckt es in die Gruppe des Namens, den du eingibst</value>
+  </data>
+  <data name="RepoMenu_MoveUp" xml:space="preserve">
+    <value>Repo innerhalb seiner Gruppe nach oben schieben</value>
+  </data>
+  <data name="RepoMenu_MoveDown" xml:space="preserve">
+    <value>Repo innerhalb seiner Gruppe nach unten schieben</value>
+  </data>
+  <data name="RepoMenu_IsFirst" xml:space="preserve">
+    <value>Es steht schon ganz oben</value>
+  </data>
+  <data name="RepoMenu_IsLast" xml:space="preserve">
+    <value>Es steht schon ganz unten</value>
+  </data>
+  <data name="GroupMenu_SortByName" xml:space="preserve">
+    <value>Nach Namen sortieren</value>
+  </data>
+  <data name="GroupMenu_SortByName_Hint" xml:space="preserve">
+    <value>Bringt die Repos hier in die Reihenfolge ihrer Namen; Ziehen oder „Nach oben“ und „Nach unten“ ändern sie wieder</value>
+  </data>
+  <data name="GroupMenu_IsSorted" xml:space="preserve">
+    <value>Sie stehen schon in der Reihenfolge ihrer Namen</value>
+  </data>
+  <data name="Repo_Drag_HintNoGroups" xml:space="preserve">
+    <value>Auf ein anderes Repo ziehen, um es davor oder dahinter zu setzen</value>
+  </data>
+  <data name="RepoMenu_MoveUpNoGroups" xml:space="preserve">
+    <value>Repo nach oben schieben</value>
+  </data>
+  <data name="RepoMenu_MoveDownNoGroups" xml:space="preserve">
+    <value>Repo nach unten schieben</value>
+  </data>
+  <data name="RepoMenu_SortAllByName" xml:space="preserve">
+    <value>Alle nach Namen sortieren</value>
+  </data>
+  <data name="RepoMenu_SortAllByName_Hint" xml:space="preserve">
+    <value>Bringt alle Repos in die Reihenfolge ihrer Namen; Ziehen oder „Nach oben“ und „Nach unten“ ändern sie wieder</value>
   </data>
 </root>

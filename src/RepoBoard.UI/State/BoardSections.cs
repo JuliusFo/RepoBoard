@@ -18,9 +18,46 @@ public sealed record BoardSection(RepoGroup? Group, IReadOnlyList<RepoState> Mem
     public string Key => Group?.Name ?? "";
 }
 
-/// <summary>How the board falls into sections, and what a drop on a section's header does.</summary>
+/// <summary>
+/// Where a dragged repository was dropped (dom.js resolves with the target's data-drop): onto a header – <see cref="Path"/>
+/// null, <see cref="Group"/> the group's name or null for the repositories in none – or onto a repository's row, before or
+/// <see cref="After"/> it (decision of the user, 2026-12-01).
+/// </summary>
+public sealed record RepoDrop(string? Group, string? Path, bool After);
+
+/// <summary>How the board falls into sections, and what a drop on a section's header or a repository's row does.</summary>
 public static class BoardSections
 {
+    /// <summary>What a drop on the header of the repositories in none names (data-drop).</summary>
+    public const string NoGroup = "none";
+
+    /// <summary>What a drop on a section's header names (data-drop): "g:" and the group's name, or "none".</summary>
+    public static string HeaderDrop(string? group) => group is null ? NoGroup : "g:" + group;
+
+    /// <summary>What a drop on a repository's row names (data-drop, with data-drop-sides): "r:" and its path.</summary>
+    public static string RowDrop(RepoState repo) => "r:" + repo.Path;
+
+    /// <summary>What dom.js resolved with after dragging a repository; null for nothing it knows.</summary>
+    public static RepoDrop? ParseRepoDrop(string? drop) => drop switch
+    {
+        NoGroup => new(null, null, false),
+        ['g', ':', .. var group] => new(group, null, false),
+        [('<' or '>') and var side, 'r', ':', _, ..] => new(null, drop[3..], side == '>'),
+        _ => null,
+    };
+
+    /// <summary>
+    /// Every repository in the order the board shows them – the groups in their order, then the ones in none – whatever a
+    /// filter or folded group hides: the list of "Update all" (code review feat/repo-order; the board's list itself mixes
+    /// the groups).
+    /// </summary>
+    public static IReadOnlyList<RepoState> BoardOrder(IReadOnlyList<RepoState> repos, IReadOnlyList<RepoGroup> groups) =>
+        [.. Of(repos, groups, BoardFilterKind.All, "", ungroupedOpen: true).SelectMany(s => s.Members)];
+
+    /// <summary>Its repositories are in the order of their names already ("Sort by name" of a group's menu has nothing to do).</summary>
+    public static bool IsSortedByName(IReadOnlyList<RepoState> members) =>
+        members.Zip(members.Skip(1)).All(p => StringComparer.OrdinalIgnoreCase.Compare(p.First.Name, p.Second.Name) <= 0);
+
     /// <summary>
     /// The sections in the board's order: the groups as the user ordered them, then the repositories in none. A collapsed
     /// section shows only what a chip or the search narrows to (as a closed worktree group, WP-04); a section the chip or

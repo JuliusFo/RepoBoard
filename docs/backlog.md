@@ -20,7 +20,6 @@ Ideen und Themen, die nicht zum aktuellen Paket gehören – nach Bereich. Gepla
 
 ## Gruppen (Fortsetzung von WP-11)
 
-- Reihenfolge der Repos innerhalb einer Gruppe per Ziehen (heute nach Namen).
 - Menü der Repo-Zeile (WP-27) um weitere Einträge erweitern wie FerretSharps Verbindungsmenü (Ordner, Terminal, Editor, Entfernen als Leiste) – die Zeile würde schmaler. Vorschlag (nicht bestätigt).
 - Menü auch für Worktree-Zeilen (heute keins; ein Rechtsklick zeigt das Menü der WebView).
 - Beim Hinzufügen und Scannen gleich eine Gruppe wählen.

@@ -31,6 +31,11 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
     private readonly SemaphoreSlim _network = new(MaxParallelNetwork);
     private readonly SemaphoreSlim _saveGate = new(1, 1);
     private readonly Lock _settingsLock = new();
+    /// <summary>
+    /// The repositories in the user's order – within a group, the order the board shows (decision of the user, 2026-12-01).
+    /// Never sorted: the order of <c>repos</c> in the configuration is that order. Files saved before it were saved in the
+    /// order of the names, so they read as before.
+    /// </summary>
     private ImmutableList<RepoState> _repos = [];
     private ImmutableList<RepoGroup> _groups = [];
     private int _autoSyncMinutes = BoardConfig.DefaultAutoSyncMinutes;
@@ -63,7 +68,7 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
         _autoSyncMinutes = load.Config.AutoSyncMinutes;
         _settings = load.Config.Settings;
         _groups = [.. load.Config.Groups];
-        _repos = [.. load.Config.Repos.Select(e => new RepoState(e)).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)];
+        _repos = [.. load.Config.Repos.Select(e => new RepoState(e))];
         if (load.Problem is { } problem)
         {
             Log(AppPaths.AppFolderName, problem, ActivityKind.Error);
@@ -117,7 +122,8 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
             ImmutableInterlocked.Update(ref _repos, list =>
             {
                 exists = list.Any(r => Paths.Same(r.Path, root));
-                return exists ? list : [.. list.Add(repo).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)];
+                // At the end: last of the repositories in none (decision of the user, 2026-12-01).
+                return exists ? list : list.Add(repo);
             });
             if (!exists)
             {

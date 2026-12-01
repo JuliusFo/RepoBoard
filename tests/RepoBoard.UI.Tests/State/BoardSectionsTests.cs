@@ -39,6 +39,8 @@ public sealed class BoardSectionsTests
         Assert.Equal("Private (closed):  | Work: api,web | Empty:  | -: tools", Shape(sections));
         Assert.Single(sections[0].Members);
         Assert.All(sections, s => Assert.True(s.HasHeader));
+        // "Update all" lists in this order, folded ones too – not in the list's, which mixes the groups (code review feat/repo-order).
+        Assert.Equal(["blog", "api", "web", "tools"], BoardSections.BoardOrder(Repos, groups).Select(r => r.Name));
     }
 
     /// <summary>A search shows its hits also in a folded section (as in a closed worktree group) and leaves out sections without any.</summary>
@@ -62,6 +64,31 @@ public sealed class BoardSectionsTests
     [InlineData("Gone", "A", -1)]
     public void A_dragged_group_takes_the_place_of_the_one_it_is_dropped_on(string dragged, string? target, int index) =>
         Assert.Equal(index, BoardSections.MoveIndex([new("A"), new("B"), new("C")], dragged, target));
+
+    /// <summary>
+    /// A dragged repository (decision of the user, 2026-12-01): onto a header into that group or none, onto a row before or
+    /// after it – dom.js puts the side in front of the row's data-drop. Anything else drops nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("g:Work", true, "Work", null, false)]
+    [InlineData("none", true, null, null, false)]
+    [InlineData("<r:/repos/api", true, null, "/repos/api", false)]
+    [InlineData(">r:/repos/api", true, null, "/repos/api", true)]
+    [InlineData("r:/repos/api", false, null, null, false)] // a row without its side
+    [InlineData("<r:", false, null, null, false)]
+    [InlineData("<g:Work", false, null, null, false)]
+    [InlineData("", false, null, null, false)]
+    [InlineData(null, false, null, null, false)]
+    public void A_dropped_repository_goes_into_the_group_or_before_or_after_the_row(string? drop, bool drops, string? group, string? path, bool after) =>
+        Assert.Equal(drops ? new RepoDrop(group, path, after) : null, BoardSections.ParseRepoDrop(drop));
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("api", true)]
+    [InlineData("api,Blog,web", true)] // without case
+    [InlineData("web,api", false)]
+    public void A_group_is_sorted_by_name_when_its_names_ascend(string names, bool sorted) =>
+        Assert.Equal(sorted, BoardSections.IsSortedByName([.. names.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(n => Repo(n))]));
 
     /// <summary>The head of a group's menu (WP-27): changed, behind and auto-fetch counted; a repository without a status yet counts for neither.</summary>
     [Fact]

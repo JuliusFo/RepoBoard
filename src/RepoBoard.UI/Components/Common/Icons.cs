@@ -29,13 +29,20 @@ internal static class Icons
     public static readonly MarkupString More = Svg(
         """<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>""");
 
-    /// <summary>Lucide <c>arrow-up</c>: moves an entry up – a group in the board's order (WP-27; from FerretSharp's <c>Icons.cs</c>).</summary>
+    /// <summary>
+    /// Lucide <c>arrow-up</c>: moves an entry up – a group in the board's order (WP-27), a repository within its group (from
+    /// FerretSharp's <c>Icons.cs</c>).
+    /// </summary>
     public static readonly MarkupString ArrowUp = Svg(
         """<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>""");
 
     /// <summary>Lucide <c>arrow-down</c>: moves an entry down (WP-27; from FerretSharp's <c>Icons.cs</c>).</summary>
     public static readonly MarkupString ArrowDown = Svg(
         """<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>""");
+
+    /// <summary>Lucide <c>arrow-down-a-z</c>: puts the repositories of a group in the order of their names.</summary>
+    public static readonly MarkupString SortByName = Svg(
+        """<path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="M20 8h-5"/><path d="M15 10V6.5a2.5 2.5 0 0 1 5 0V10"/><path d="M15 14h5l-5 6h5"/>""");
 
     /// <summary>Lucide <c>pencil</c>: rename (a group, WP-11; from FerretSharp's <c>Icons.cs</c>).</summary>
     public static readonly MarkupString Rename = Svg(
