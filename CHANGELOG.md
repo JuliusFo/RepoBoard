@@ -13,6 +13,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 - The update dialog lists what is new in every version since yours, not only in the newest – now also in the portable zip and when no delta packages are at hand: the notes come from the release list the check reads anyway. If you skipped more releases than GitHub lists at once (10), it says older ones are on GitHub. This shows from the update after the release that contains it.
 
+### Fixed
+
+- Hovering a branch no longer puts the delete button where “Switch” was: “Switch” keeps its place at the right edge, merge, rebase and delete appear to its left, delete set apart.
+- Hovering a changed file no longer puts “Discard” where the path ended: the button keeps its room, the path does not shrink.
+- Hovering the current branch keeps its tracking and date: it has no buttons that need the room.
+
 ## [1.2.0] - 2026-12-01
 
 ### Added
