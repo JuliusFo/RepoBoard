@@ -66,6 +66,24 @@ public sealed class GitClient(GitRunner runner)
         return (result.Success ? RepoStatus.Parse(result.Output) : null, result);
     }
 
+    /// <summary>
+    /// Whether <paramref name="branch"/> pushes to another remote than its upstream's (<c>remote.pushDefault</c>,
+    /// <c>branch.&lt;name&gt;.pushRemote</c>: a fork). Names, not <c>%(push)</c>: with the default
+    /// <c>push.default=simple</c>, git answers "cannot resolve 'simple' push to a single destination" there (git 2.41),
+    /// though <c>git push</c> pushes. False when git cannot tell.
+    /// </summary>
+    public async Task<bool> PushesElsewhereAsync(string repo, string branch, CancellationToken ct)
+    {
+        var refName = "refs/heads/" + branch;
+        var result = await Local(repo, ct, "for-each-ref", "--format=%(refname)%00%(upstream:remotename)%00%(push:remotename)", refName);
+        return result.Success && ParsePushesElsewhere(result.Output, refName);
+    }
+
+    /// <summary>The line of <paramref name="refName"/> (a pattern also matches below it) from <see cref="PushesElsewhereAsync"/>.</summary>
+    internal static bool ParsePushesElsewhere(string output, string refName) =>
+        output.Split('\n').Select(l => l.Split('\0')).FirstOrDefault(f => f.Length == 3 && f[0] == refName) is [_, var upstream, var push]
+        && upstream.Length > 0 && push.Length > 0 && push != upstream;
+
     /// <summary>The unfinished operation in <paramref name="gitDir"/>, if any (marker files of git).</summary>
     public static GitOperation? OperationIn(string gitDir) =>
         File.Exists(Path.Combine(gitDir, "MERGE_HEAD")) ? GitOperation.Merge

@@ -137,8 +137,10 @@
             {
                 <button class="btn small" title="@BoardText.Fetch_Hint" @onclick="() => GuardAsync(() => Board.FetchAsync(Repo, default))">@Icons.Fetch</button>
             }
+            var pushOff = BoardFilter.PushOffReason(Status);
             <button class="btn small @(Status is { Behind: > 0 } ? "hot" : "")" title="@BoardText.Pull_Hint" @onclick="() => GuardAsync(() => Board.PullAsync(Repo, default))">@Icons.Pull @BoardText.Pull</button>
-            <button class="btn small @(BoardFilter.HasToPush(Status) ? "hot" : "")" title="@BoardText.Push_Hint" @onclick="() => GuardAsync(() => Board.PushAsync(Repo, default))">@Icons.Push @BoardText.Push</button>
+            <button class="btn small @(BoardFilter.HasToPush(Status) ? "hot" : "")" disabled="@(pushOff is not null)"
+                    title="@(pushOff ?? BoardText.Push_Hint)" @onclick="() => GuardAsync(() => Board.PushAsync(Repo, default))">@Icons.Push @BoardText.Push</button>
         }
         <button class="btn small ghost" title="@BoardText.OpenFolder_Hint" disabled="@Repo.Missing" @onclick="() => Guard(() => Desktop.OpenFolder(Repo.Path))">@Icons.Folder</button>
         <button class="btn small ghost" title="@BoardText.OpenTerminal_Hint" disabled="@Repo.Missing" @onclick="() => Guard(() => Desktop.OpenTerminal(Repo.Path))">@Icons.Terminal</button>

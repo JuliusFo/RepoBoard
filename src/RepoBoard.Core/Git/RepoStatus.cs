@@ -36,7 +36,8 @@ public sealed record RepoStatus(
     int Ahead,
     int Behind,
     IReadOnlyList<FileChange> Changes,
-    bool UpstreamGone = false)
+    bool UpstreamGone = false,
+    bool PushesElsewhere = false)
 {
     public bool IsDetached => Branch is null;
     public bool IsInitial => Head is null;

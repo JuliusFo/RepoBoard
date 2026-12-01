@@ -429,6 +429,14 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
             return;
         }
 
+        // "Ahead" counts against the upstream only: whether a push goes to another remote (a fork) is asked where "ahead"
+        // alone would switch the push button off – for the status shown, not for the ones the gates and "Update all" check
+        // (code review, push off in a fork; N1, N2).
+        if (status is { Branch: { } branch, HasUpstream: true, UpstreamGone: false, Ahead: 0, IsInitial: false })
+        {
+            status = status with { PushesElsewhere = await git.PushesElsewhereAsync(repo.Path, branch, ct) };
+        }
+
         repo.Status = status;
         repo.StatusReadAt = started;
         repo.StatusFailed = false;
