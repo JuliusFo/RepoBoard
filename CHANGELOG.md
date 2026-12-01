@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 - `THIRD-PARTY-NOTICES.txt` next to `RepoBoard.exe` (installer and portable zip): the components RepoBoard ships and their licenses.
 - Group menus as in FerretSharp: “⋯” or a right-click on a group’s header shows how many of its repositories have changes, are behind or sync on their own, and renames the group, adds repositories, moves it up or down (also without a mouse) and removes it. Renaming a group onto another’s name merges both after saying so.
 - A repository’s menu (“⋯” or a right-click on its row): move it into another group, out of its group, or into a new one.
-- Settings as a page of their own, as in FerretSharp: the sections at the left, a search over every setting, Esc or “Back to the board” returns.
+- Settings as a page of their own, as in FerretSharp: the sections at the left, a search over every setting, Esc or “Back to the board” returns. The activity log stays in view below it.
 - Color scheme (as Windows, light, dark – switches at once) and language (as Windows, English, Deutsch – after a restart) in the settings. `--theme` and `--lang` still win for their session.
 
 ### Changed
@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ### Fixed
 
+- A notification level edited by hand into `config.json` with a name RepoBoard does not know no longer makes the whole file unreadable (an empty board): it takes the default, as does a color scheme or language it does not know.
 - Over Remote Desktop the window renders on the GPU like at the console: typed text and clicks no longer show late. `--rdp-software` goes back to software rendering.
 - The window’s picture no longer stands still, keeps the old size after maximizing or freezes after sleep or after switching between Remote Desktop and the console: there is no captured picture any more.
 
