@@ -24,7 +24,7 @@ sign-in, SSH, hooks and LFS work exactly as in your terminal.
   was up to date and what was left alone, and why.
 - **Filter and search:** chips with counts – changes, behind, ahead, auto-sync, problems – and a search over name, path and
   branch.
-- **Git actions per repository:** fetch, pull (fast-forward only), push (the first push sets the upstream), fetch all.
+- **Git actions per repository:** fetch, pull (fast-forward only), push (the first push sets the upstream; off while there is nothing to push), fetch all.
   Pull, auto-pull, a branch switch, merge and rebase never overwrite a file you keep ignored (a local `.env`): they say
   which one is in the way. Exiting waits up to 30 seconds for a git operation that runs, and “Restart now” waits until
   none does – git never stops halfway.
