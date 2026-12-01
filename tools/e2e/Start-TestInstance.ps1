@@ -28,8 +28,10 @@ param(
     # Scratch folder for build, data and WebView2 (for example in the session's scratchpad).
     [Parameter(Mandatory)][string]$Root,
     [int]$Port = 9333,
-    [ValidateSet('en', 'de')][string]$Lang = 'en',
-    [ValidateSet('dark', 'light')][string]$Theme = 'dark',
+    # 'none' leaves --lang out: the saved setting decides (WP-28).
+    [ValidateSet('en', 'de', 'none')][string]$Lang = 'en',
+    # 'none' leaves --theme out: the saved setting decides (WP-28).
+    [ValidateSet('dark', 'light', 'none')][string]$Theme = 'dark',
     # Starts the build already in <Root>\app.
     [switch]$NoBuild,
     # The program below <Root>\app: current\RepoBoard.exe for an unzipped portable Velopack version (WP-10).
@@ -63,7 +65,7 @@ $saved = @{
 try {
     $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$Port"
     $env:WEBVIEW2_USER_DATA_FOLDER = $webView
-    $arguments = @("--data-dir=`"$data`"", "--lang=$Lang", "--theme=$Theme") + $AppArgs
+    $arguments = @("--data-dir=`"$data`"") + @(if ($Lang -ne 'none') { "--lang=$Lang" }) + @(if ($Theme -ne 'none') { "--theme=$Theme" }) + $AppArgs
     $process = Start-Process (Join-Path $app $Exe) -ArgumentList $arguments -PassThru
 } finally {
     foreach ($name in $saved.Keys) { Set-Item "env:$name" -Value $saved[$name] }
