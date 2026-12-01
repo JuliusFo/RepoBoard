@@ -47,9 +47,8 @@ public sealed partial class BoardService
     /// <summary>The groups in the order the board shows them.</summary>
     public IReadOnlyList<RepoGroup> Groups => _groups;
 
-    /// <summary>The repositories in <paramref name="group"/>; with null, those in none.</summary>
-    public IReadOnlyList<RepoState> InGroup(string? group) =>
-        [.. _repos.Where(r => group is null ? r.Entry.Group is null : RepoGroup.Names.Equals(r.Entry.Group, group))];
+    /// <summary>The repositories in <paramref name="group"/>, in the board's order; with null, those in none.</summary>
+    public IReadOnlyList<RepoState> InGroup(string? group) => [.. _repos.Where(r => IsIn(r, group))];
 
     /// <summary>A new group at the end; null if made, else why not (for the user).</summary>
     public async Task<string?> AddGroupAsync(string name, CancellationToken ct)
@@ -108,9 +107,16 @@ public sealed partial class BoardService
             }
             else if (plan is not null)
             {
-                foreach (var repo in InGroup(plan.From))
+                var members = InGroup(plan.From);
+                foreach (var repo in members)
                 {
                     repo.Entry = repo.Entry with { Group = plan.To };
+                }
+
+                // Merged: behind the repositories the other group had, in their own order – not mixed in by the list's.
+                if (plan.Merges)
+                {
+                    ToEnd(members);
                 }
 
                 var index = IndexOf(plan.From);
@@ -142,25 +148,32 @@ public sealed partial class BoardService
                     _groups = _groups.Add(new RepoGroup(cleaned));
                 }
 
-                repo.Entry = repo.Entry with { Group = existing?.Name ?? cleaned };
+                var group = existing?.Name ?? cleaned;
+                if (!RepoGroup.Names.Equals(repo.Entry.Group, group))
+                {
+                    repo.Entry = repo.Entry with { Group = group };
+                    ToEnd([repo]);
+                }
             }
         }
 
         return await SavedAsync(problem, ct);
     }
 
-    /// <summary>Removes <paramref name="group"/>; its repositories stay on the board, in no group.</summary>
+    /// <summary>Removes <paramref name="group"/>; its repositories stay on the board, in no group – last there, in their order.</summary>
     public async Task RemoveGroupAsync(string group, CancellationToken ct)
     {
         lock (_groupsLock)
         {
             if (IndexOf(group) is var index and >= 0)
             {
-                foreach (var repo in InGroup(group))
+                var members = InGroup(group);
+                foreach (var repo in members)
                 {
                     repo.Entry = repo.Entry with { Group = null };
                 }
 
+                ToEnd(members);
                 _groups = _groups.RemoveAt(index);
             }
         }
@@ -239,8 +252,9 @@ public sealed partial class BoardService
     public Task SetGroupAsync(RepoState repo, string? group, CancellationToken ct) => SetGroupAsync([repo], group, ct);
 
     /// <summary>
-    /// Puts each of <paramref name="repos"/> into <paramref name="group"/> (the dialog of a group's header), saved once. A
-    /// group removed meanwhile takes nothing; a worktree goes with its repository, never on its own.
+    /// Puts each of <paramref name="repos"/> into <paramref name="group"/> (the dialog of a group's header), saved once: last
+    /// there, in the board's order (decision of the user, 2026-12-01); one already in it keeps its place. A group removed
+    /// meanwhile takes nothing; a worktree goes with its repository, never on its own.
     /// </summary>
     public async Task SetGroupAsync(IEnumerable<RepoState> repos, string? group, CancellationToken ct)
     {
@@ -252,10 +266,72 @@ public sealed partial class BoardService
                 return;
             }
 
-            foreach (var repo in repos.Where(r => !r.IsWorktree))
+            List<RepoState> moved = [.. repos.Where(r => !r.IsWorktree && !IsIn(r, name))];
+            foreach (var repo in moved)
             {
                 repo.Entry = repo.Entry with { Group = name };
             }
+
+            ToEnd(moved);
+        }
+
+        await SavedAsync(null, ct);
+    }
+
+    /// <summary>
+    /// A repository dragged onto another's row (decision of the user, 2026-12-01): right before or, with
+    /// <paramref name="after"/>, right after <paramref name="target"/>, in its group – also from another group. Nothing for a
+    /// worktree, a repository no longer on the board, or the repository itself.
+    /// </summary>
+    public async Task MoveRepoAsync(RepoState repo, RepoState target, bool after, CancellationToken ct)
+    {
+        lock (_groupsLock)
+        {
+            if (repo == target || repo.IsWorktree || target.IsWorktree || !_repos.Contains(repo) || !_repos.Contains(target))
+            {
+                return;
+            }
+
+            repo.Entry = repo.Entry with { Group = target.Entry.Group };
+            ImmutableInterlocked.Update(ref _repos, list => Place(list, repo, target, after));
+        }
+
+        await SavedAsync(null, ct);
+    }
+
+    /// <summary>
+    /// "Up" (-1) or "down" (+1) in a repository's menu: one place within its group, the ends stay ends. Worked out on the list
+    /// as it is when it is its turn, so quick clicks add up (as <see cref="MoveGroupByAsync"/>).
+    /// </summary>
+    public async Task MoveRepoByAsync(RepoState repo, int step, CancellationToken ct)
+    {
+        lock (_groupsLock)
+        {
+            ImmutableInterlocked.Update(ref _repos, list =>
+            {
+                List<RepoState> members = [.. list.Where(r => IsIn(r, repo.Entry.Group))];
+                var from = members.IndexOf(repo);
+                var to = Math.Clamp(from + step, 0, members.Count - 1);
+                return from < 0 || to == from ? list : Place(list, repo, members[to], after: to > from);
+            });
+        }
+
+        await SavedAsync(null, ct);
+    }
+
+    /// <summary>
+    /// "Sort by name" of a group's menu: its repositories in the order of their names, on the places they had in the list –
+    /// nothing else moves. Null: the repositories in none.
+    /// </summary>
+    public async Task SortByNameAsync(string? group, CancellationToken ct)
+    {
+        lock (_groupsLock)
+        {
+            ImmutableInterlocked.Update(ref _repos, list =>
+            {
+                var sorted = new Queue<RepoState>(list.Where(r => IsIn(r, group)).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase));
+                return [.. list.Select(r => IsIn(r, group) ? sorted.Dequeue() : r)];
+            });
         }
 
         await SavedAsync(null, ct);
@@ -281,6 +357,29 @@ public sealed partial class BoardService
     }
 
     private int IndexOf(string group) => _groups.FindIndex(g => RepoGroup.Names.Equals(g.Name, group));
+
+    private static bool IsIn(RepoState repo, string? group) =>
+        group is null ? repo.Entry.Group is null : RepoGroup.Names.Equals(repo.Entry.Group, group);
+
+    /// <summary>
+    /// <paramref name="moved"/> to the end of the list, in the board's order: last in the group they are in now (decision of
+    /// the user, 2026-12-01) – else a repository put into a group would show where the list happened to have it.
+    /// </summary>
+    private void ToEnd(IReadOnlyCollection<RepoState> moved)
+    {
+        if (moved.Count > 0)
+        {
+            ImmutableInterlocked.Update(ref _repos, list => [.. list.Where(r => !moved.Contains(r)), .. list.Where(moved.Contains)]);
+        }
+    }
+
+    /// <summary><paramref name="repo"/> right before or after <paramref name="target"/>; the list as it was if either is gone.</summary>
+    private static ImmutableList<RepoState> Place(ImmutableList<RepoState> list, RepoState repo, RepoState target, bool after)
+    {
+        var rest = list.Remove(repo);
+        var at = rest.IndexOf(target);
+        return at < 0 || rest.Count == list.Count ? list : rest.Insert(at + (after ? 1 : 0), repo);
+    }
 
     private string? NameProblem(string name, out string? cleaned)
     {

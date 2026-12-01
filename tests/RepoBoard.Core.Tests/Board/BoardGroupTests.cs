@@ -15,10 +15,10 @@ public sealed class BoardGroupTests : IDisposable
 
     public void Dispose() => _folder.Dispose();
 
-    /// <summary>A board with repositories a, b, c – folders only: nothing here runs git.</summary>
-    private async Task<BoardService> BoardAsync()
+    /// <summary>A board with repositories a, b, c (or <paramref name="names"/>, in that order) – folders only: nothing here runs git.</summary>
+    private async Task<BoardService> BoardAsync(params string[] names)
     {
-        var config = new BoardConfig { Repos = [new RepoEntry(_folder.Combine("a")), new RepoEntry(_folder.Combine("b")), new RepoEntry(_folder.Combine("c"))] };
+        var config = new BoardConfig { Repos = [.. (names.Length > 0 ? names : ["a", "b", "c"]).Select(n => new RepoEntry(_folder.Combine(n)))] };
         await new ConfigStore(_folder.Combine("config.json"), _time).SaveAsync(config, Ct);
         var board = Boards.New(_folder.Path, _time);
         await board.LoadAsync(Ct);
@@ -33,6 +33,9 @@ public sealed class BoardGroupTests : IDisposable
     }
 
     private static RepoState Repo(BoardService board, string name) => board.Repos.Single(r => r.Name == name);
+
+    /// <summary>The board's order: each repository's name and group.</summary>
+    private static (string, string?)[] Order(BoardService board) => [.. board.Repos.Select(r => (r.Name, r.Entry.Group))];
 
     [Fact]
     public async Task Groups_their_order_state_and_members_are_kept()
@@ -50,7 +53,8 @@ public sealed class BoardGroupTests : IDisposable
         var reloaded = await ReloadAsync();
 
         Assert.Equal([new RepoGroup("Tools"), new RepoGroup("Work"), new RepoGroup("Private", Collapsed: true)], reloaded.Groups);
-        Assert.Equal(["Work", "Tools", null], reloaded.Repos.Select(r => r.Entry.Group));
+        // Each put into a group goes last there (decision of the user, 2026-12-01); b again last, into Tools.
+        Assert.Equal([("c", null), ("a", "Work"), ("b", "Tools")], Order(reloaded));
         Assert.Equal(["c"], reloaded.InGroup(null).Select(r => r.Name));
         Assert.Empty(reloaded.InGroup("Private"));
     }
@@ -70,8 +74,8 @@ public sealed class BoardGroupTests : IDisposable
 
         var reloaded = await ReloadAsync();
         Assert.Equal([new RepoGroup("Job")], reloaded.Groups);
-        Assert.Equal(["Job", null, null], reloaded.Repos.Select(r => r.Entry.Group));
-        Assert.Equal(3, reloaded.Repos.Count);
+        // The members of a removed group go last into none.
+        Assert.Equal([("c", null), ("a", "Job"), ("b", null)], Order(reloaded));
     }
 
     [Theory]
@@ -121,7 +125,8 @@ public sealed class BoardGroupTests : IDisposable
 
         var reloaded = await ReloadAsync();
         Assert.Equal([new RepoGroup("Private", Collapsed: true), new RepoGroup("Tools")], reloaded.Groups);
-        Assert.Equal(["Private", "Private", null], reloaded.Repos.Select(r => r.Entry.Group));
+        // Merged: behind the repositories the group had.
+        Assert.Equal([("c", null), ("b", "Private"), ("a", "Private")], Order(reloaded));
     }
 
     /// <summary>A group's color (decision of the user, 2026-12-01): kept, taken away with null, and a merge keeps the target's.</summary>
@@ -179,7 +184,58 @@ public sealed class BoardGroupTests : IDisposable
 
         var reloaded = await ReloadAsync();
         Assert.Equal(["Tools", "Work"], reloaded.Groups.Select(g => g.Name));
-        Assert.Equal(["Work", "Work", null], reloaded.Repos.Select(r => r.Entry.Group));
+        Assert.Equal([("c", null), ("a", "Work"), ("b", "Work")], Order(reloaded));
+    }
+
+    /// <summary>
+    /// A repository dragged onto another's row (decision of the user, 2026-12-01): before or after it, into its group; the
+    /// order is the list's in the configuration and reads back unsorted. Itself, a worktree, one gone: nothing.
+    /// </summary>
+    [Fact]
+    public async Task A_repository_dragged_onto_a_row_goes_before_or_after_it_into_its_group()
+    {
+        var board = await BoardAsync();
+        await board.AddGroupAsync("Work", Ct);
+        await board.SetGroupAsync([Repo(board, "a"), Repo(board, "b")], "Work", Ct);
+        Assert.Equal([("c", null), ("a", "Work"), ("b", "Work")], Order(board));
+
+        await board.MoveRepoAsync(Repo(board, "b"), Repo(board, "a"), after: false, Ct);
+        await board.MoveRepoAsync(Repo(board, "c"), Repo(board, "b"), after: true, Ct);
+        await board.MoveRepoAsync(Repo(board, "a"), Repo(board, "a"), after: true, Ct);
+        await board.MoveRepoAsync(new RepoState(new RepoEntry(_folder.Combine("w")), Repo(board, "a")), Repo(board, "b"), after: false, Ct);
+        await board.MoveRepoAsync(new RepoState(new RepoEntry(_folder.Combine("gone"))), Repo(board, "b"), after: false, Ct);
+
+        Assert.Equal([("b", "Work"), ("c", "Work"), ("a", "Work")], Order(await ReloadAsync()));
+    }
+
+    /// <summary>"Up" and "down" of a repository's menu: within its group – the ends stay ends –, and two quick clicks both count.</summary>
+    [Fact]
+    public async Task Up_and_down_move_a_repository_within_its_group_and_quick_clicks_add_up()
+    {
+        var board = await BoardAsync("a", "b", "c", "d", "e");
+        await board.AddGroupAsync("Work", Ct);
+        await board.SetGroupAsync(Repo(board, "e"), "Work", Ct);
+
+        await Task.WhenAll(board.MoveRepoByAsync(Repo(board, "d"), -1, Ct), board.MoveRepoByAsync(Repo(board, "d"), -1, Ct));
+        await board.MoveRepoByAsync(Repo(board, "a"), -1, Ct); // first already
+        await board.MoveRepoByAsync(Repo(board, "c"), 1, Ct); // last of none: e is in Work
+
+        Assert.Equal([("a", null), ("d", null), ("b", null), ("c", null), ("e", "Work")], Order(await ReloadAsync()));
+    }
+
+    /// <summary>"Sort by name" of a group's menu: its repositories on the places they had, nothing else moves.</summary>
+    [Fact]
+    public async Task Sorting_by_name_orders_only_the_group()
+    {
+        var board = await BoardAsync("d", "b", "c", "a");
+        await board.AddGroupAsync("Work", Ct);
+        await board.SetGroupAsync([Repo(board, "c"), Repo(board, "a")], "Work", Ct);
+
+        await board.SortByNameAsync("work", Ct);
+        Assert.Equal([("d", null), ("b", null), ("a", "Work"), ("c", "Work")], Order(board));
+
+        await board.SortByNameAsync(null, Ct);
+        Assert.Equal([("b", null), ("d", null), ("a", "Work"), ("c", "Work")], Order(await ReloadAsync()));
     }
 
     /// <summary>A group removed while the row's menu was open takes nothing: the repository stays where it was.</summary>
