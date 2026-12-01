@@ -63,8 +63,35 @@ public sealed class GitClient(GitRunner runner)
     public async Task<(RepoStatus? Status, GitResult Result)> StatusAsync(string repo, CancellationToken ct)
     {
         var result = await Local(repo, ct, "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all");
-        return (result.Success ? RepoStatus.Parse(result.Output) : null, result);
+        var status = result.Success ? RepoStatus.Parse(result.Output) : null;
+
+        // "Ahead" counts against the upstream only. With remote.pushDefault or branch.<name>.pushRemote (a fork), a push
+        // goes to another remote, and nothing here says what it would send (code review: push off in a fork). Asked only
+        // where "ahead" alone would switch the push button off.
+        if (status is { Branch: { } branch, HasUpstream: true, UpstreamGone: false, Ahead: 0, IsInitial: false })
+        {
+            status = status with { PushesElsewhere = await PushesElsewhereAsync(repo, branch, ct) };
+        }
+
+        return (status, result);
     }
+
+    /// <summary>
+    /// Whether <paramref name="branch"/> pushes to another remote than its upstream's. Names, not <c>%(push)</c>: with the
+    /// default <c>push.default=simple</c>, git answers "cannot resolve 'simple' push to a single destination" there
+    /// (git 2.41), though <c>git push</c> pushes. False when git cannot tell.
+    /// </summary>
+    private async Task<bool> PushesElsewhereAsync(string repo, string branch, CancellationToken ct)
+    {
+        var refName = "refs/heads/" + branch;
+        var result = await Local(repo, ct, "for-each-ref", "--format=%(refname)%00%(upstream:remotename)%00%(push:remotename)", refName);
+        return result.Success && ParsePushesElsewhere(result.Output, refName);
+    }
+
+    /// <summary>The line of <paramref name="refName"/> (a pattern also matches below it) from <see cref="PushesElsewhereAsync"/>.</summary>
+    internal static bool ParsePushesElsewhere(string output, string refName) =>
+        output.Split('\n').Select(l => l.Split('\0')).FirstOrDefault(f => f.Length == 3 && f[0] == refName) is [_, var upstream, var push]
+        && upstream.Length > 0 && push.Length > 0 && push != upstream;
 
     /// <summary>The unfinished operation in <paramref name="gitDir"/>, if any (marker files of git).</summary>
     public static GitOperation? OperationIn(string gitDir) =>
