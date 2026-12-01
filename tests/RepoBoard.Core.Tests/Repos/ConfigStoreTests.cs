@@ -105,6 +105,41 @@ public sealed class ConfigStoreTests : IDisposable
     }
 
     /// <summary>
+    /// Code review WP-28: reading the settings at start never throws – a repository path with a NUL character made the
+    /// clean-up throw, and in <c>Program.Main</c> RepoBoard ended before its log existed. The board's load reports it.
+    /// </summary>
+    [Fact]
+    public async Task Reading_the_settings_at_start_never_throws()
+    {
+        var path = (_folder.Combine("a") + "\0b").Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\0", "\\u0000", StringComparison.Ordinal);
+        await File.WriteAllTextAsync(_store.File, $$"""{ "version": 2, "repos": [ { "path": "{{path}}" } ], "settings": { "language": "german" } }""", Ct);
+
+        var settings = await ConfigStore.ReadSettingsAsync(_store.File, Ct);
+
+        Assert.Equal(UiLanguage.System, settings.Language);
+    }
+
+    /// <summary>
+    /// Code review WP-28: a name the enum does not know (<c>"de"</c> as on the command line) takes the default of that
+    /// setting – before, it made the whole file broken, and the board started empty.
+    /// </summary>
+    [Fact]
+    public async Task An_unknown_name_of_a_setting_takes_its_default_and_keeps_the_list()
+    {
+        var path = _folder.Combine("a").Replace("\\", "\\\\", StringComparison.Ordinal);
+        File.WriteAllText(_store.File, $$"""
+            { "version": 2, "settings": { "notifications": "loud", "colorScheme": "auto", "language": "de", "closeToTray": false },
+              "repos": [ { "path": "{{path}}" } ] }
+            """);
+
+        var load = await _store.LoadAsync(Ct);
+
+        Assert.Null(load.Problem);
+        Assert.Single(load.Config.Repos);
+        Assert.Equal(new AppSettings { CloseToTray = false }, load.Config.Settings);
+    }
+
+    /// <summary>
     /// Groups edited by hand (WP-11): null and nameless ones dropped, names trimmed, a name twice (in any case) kept once, a
     /// repository in a group that does not exist in none, one in "work" in "Work".
     /// </summary>

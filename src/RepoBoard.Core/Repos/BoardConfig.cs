@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using RepoBoard.Core.IO;
+
 namespace RepoBoard.Core.Repos;
 
 /// <summary>One repository on the board and its auto-sync switches.</summary>
@@ -63,6 +66,7 @@ public sealed record AppSettings
     /// <summary>Closing the window keeps RepoBoard (and auto-sync) running in the notification area.</summary>
     public bool CloseToTray { get; init; } = true;
 
+    [JsonConverter(typeof(LenientEnumConverter<NotificationLevel>))]
     public NotificationLevel Notifications { get; init; } = NotificationLevel.PullsAndProblems;
 
     /// <summary>The hint "keeps running in the notification area" came once.</summary>
@@ -83,9 +87,11 @@ public sealed record AppSettings
     public string? UpdateNotified { get; init; }
 
     /// <summary>Light or dark; <c>--theme</c> overrides it for one session (WP-28).</summary>
+    [JsonConverter(typeof(LenientEnumConverter<ColorScheme>))]
     public ColorScheme ColorScheme { get; init; }
 
     /// <summary>The UI language from the next start on; <c>--lang</c> overrides it for one session (WP-28, ADR 0005).</summary>
+    [JsonConverter(typeof(LenientEnumConverter<UiLanguage>))]
     public UiLanguage Language { get; init; }
 }
 
