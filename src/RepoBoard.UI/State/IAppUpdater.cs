@@ -44,7 +44,8 @@ public sealed record AppUpdate(string Version, IReadOnlyList<VersionNotes> Notes
     /// The update from <paramref name="installed"/> to <paramref name="target"/> with the notes of every version the release
     /// feed holds after the installed one up to the target – each package of the feed carries its version's notes, full or
     /// delta, so this needs neither a local package nor deltas (portable). Complete only if the feed reaches back to the
-    /// installed version (it holds that or an older one): GitHub's feed covers the last 10 releases only.
+    /// installed version (it holds that or an older one): GitHub's feed covers the last 10 releases only. Complete means
+    /// complete as far as the feed goes: Velopack leaves out a release without <c>releases.win.json</c> without a word.
     /// </summary>
     /// <param name="installed">The installed version, e.g. <c>1.0.1</c>.</param>
     /// <param name="feed">The versions of the release feed, in any order, a version more than once (full and delta).</param>
@@ -57,7 +58,8 @@ public sealed record AppUpdate(string Version, IReadOnlyList<VersionNotes> Notes
 
     /// <summary>
     /// The update to <paramref name="target"/> with the notes of <paramref name="between"/> – the versions after the
-    /// installed one up to the target, in any order (the host knows them from the delta packages). Without them only the
+    /// installed one up to the target, in any order (from the release feed through <see cref="FromFeed"/>, or the delta
+    /// packages where the host has no feed). Without them only the
     /// target's notes are known (<see cref="NotesComplete"/> false). The list is newest first, one entry per version, never
     /// newer than the target; blank notes are none.
     /// </summary>
