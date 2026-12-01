@@ -35,3 +35,19 @@ Frage des Nutzers: lassen sich Repos innerhalb einer Gruppe verschieben? Bisher 
 
 ## Zu testen beim Nutzer
 - Im eigenen Board ziehen: ob die Hälfte der Zeile als Grenze für „davor/dahinter“ gut trifft und die Linie deutlich genug ist.
+
+## Nachtrag: Code-Review (2026-12-01)
+
+Unabhängiger Reviewer über `e0df507..36aa350`, jeder Befund am Code nachgeprüft. Entscheidung des Nutzers: alle beheben, mit Claudes Vorschlägen zu den offenen Fragen („Jo deine Vorschläge passen“).
+1. M – ohne Gruppen kein „Nach Namen sortieren“ (kein Gruppenmenü): **behoben**, „Alle nach Namen sortieren“ im Menü der Repo-Zeile, solange es keine Gruppen gibt (Frage A).
+2. K – `MoveRepoByAsync` warf (`Math.Clamp` mit min > max) für ein Repo, das nicht mehr auf dem Board ist, in einer leeren Gruppe: **behoben**, erst `from < 0` prüfen; `SortByNameAsync` liest die Zugehörigkeit einmal. Test scheitert ohne den Fix.
+3. K – „Alles aktualisieren“ listete in der Reihenfolge der Liste (Gruppen gemischt): **behoben**, `BoardSections.BoardOrder`.
+4. K – Kommentar im Dialog „Repos holen“ („each by name“): **behoben**.
+5. K – ADR führte „Entfernen einer Gruppe → ans Ende“ als entschieden, das Protokoll als Vorschlag: **behoben**, ADR und Code-Kommentar angeglichen.
+6. K – kein Test für „neue Repos ans Ende“ und „schon in der Gruppe behält seinen Platz“: **behoben** (Asserts in `BoardTests.Scan_finds…` und `BoardGroupTests`; beide scheitern ohne den Code).
+7. K – Texte reden von „seiner Gruppe“ ohne Gruppen: **behoben**, eigene Texte für Tooltip und „Nach oben/unten“.
+8. K – Ziehen auf den Kopf der eigenen Gruppe tat nichts, obwohl der Kopf aufleuchtete: **behoben**, das Repo wandert ans Ende (`MoveToEndOfGroupAsync`, Frage B).
+9. K – die gezogene Zeile markierte sich selbst als Ziel: **behoben**, `dragAfter` nimmt das Element unter dem Startpunkt vom Ziel aus (auch beim Ziehen einer Gruppe). Die Linie „dahinter“ an einer aufgeklappten Zielzeile sitzt weiter über dem Detailbereich, das Repo landet darunter – **so gelassen** (nur optisch).
+- Vorher schon da: `SetEntry` (Schalter) schreibt `Entry` ohne `_groupsLock`; praktisch synchron auf dem UI-Thread, nicht verschärft – nicht in den Backlog (keine Entscheidung dazu).
+
+Geprüft nach den Fixes: `dotnet build -warnaserror`, `dotnet test` 876 grün. E2E mit echter Maus: alpha über der eigenen Zeile gehalten → Tabelle `dragging`, keine Zeile markiert; alpha auf den Kopf „Work“ → ans Ende von Work; „Update all“ listet bravo, delta, charlie, alpha, echo (Board-Reihenfolge, die Datei beginnt mit echo); Board ohne Gruppen: Tooltip „Drag onto another repository …“, Menü mit „Move the repository up/down“ und „Sort all by name“ → alpha, bravo, charlie, delta, echo. Log: 0 Warnungen/Fehler.

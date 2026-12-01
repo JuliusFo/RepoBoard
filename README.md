@@ -17,7 +17,8 @@ sign-in, SSH, hooks and LFS work exactly as in your terminal.
 - **Groups:** make groups by hand (work, private, …) – one per repository. Drag a repository by its name onto a group’s
   header, or use the menu of its row (“⋯” or right-click: move to a group or a new one); drag a group’s header to reorder,
   click it to fold. Repositories keep the order you give them: drag one above or below another (also into that one’s
-  group), move it up or down in its menu, or sort a group by name from the group’s menu. A group’s menu (“⋯” or right-click, as in FerretSharp) shows its facts and renames it – onto another group’s
+  group), move it up or down in its menu, or sort a group by name from the group’s menu (without groups: all, from a
+  repository’s menu). A group’s menu (“⋯” or right-click, as in FerretSharp) shows its facts and renames it – onto another group’s
   name merges both –, adds repositories, moves it up or down, gives it a color (a stripe and a tint on its header, eight to
   choose from) and removes it. A group’s header switches auto-fetch and
   auto-pull for all its repositories, fetches and updates them.
