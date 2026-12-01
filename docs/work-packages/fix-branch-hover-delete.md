@@ -34,6 +34,6 @@ Der Nutzer: „Alle vier“.
 
 Zweiter Durchgang: alle vier Fixes bestätigt. Neu: 5. K – Shift+Tab aus der nächsten Zeile erreicht die Hover-Knöpfe nicht (vorher rückwärts Mergen und Rebasen). Der Nutzer: „Nur Regel ergänzen“ – kein Code, die Regel nennt es als gewollt.
 
-Vorher schon da, nicht behoben (offen, ob in den Backlog):
-- „Verwerfen“ in der Dateiliste erscheint beim Hover am rechten Ende der Zeile, der Pfad schrumpft: ein Klick auf das Ende eines langen Pfads kann „Verwerfen“ treffen (Verdacht; fragt nach, ADR 0016).
-- Hover über die aktuelle Branch-Zeile blendet Tracking und Datum aus, obwohl dort keine Knöpfe erscheinen.
+Vorher schon da – der Nutzer: „Ja, beide hier erledigen“ (statt Backlog):
+- V1 – „Verwerfen“ in der Dateiliste erschien beim Hover am rechten Ende der Zeile, der Pfad-Knopf (bis zum Zeilenende) schrumpfte. Nachgestellt mit echter Maus: Maus bei x = 500 auf dem Ende des Pfads, ohne Hover Pfad 126–510 px; mit Hover Pfad 126–479 px, „Verwerfen“ 485–510 px, unter der Maus `f-discard`. Gilt auch für kurze Pfade. Behoben: `visibility: hidden` statt `display: none` – der Knopf behält seinen Platz (Pfad immer 126–479 px), nimmt unsichtbar weder Klick noch Tab; Fokus auf dem Pfad zeigt ihn, Tab erreicht ihn als nächstes (geprüft).
+- V2 – Hover über die aktuelle Branch-Zeile blendete Tracking und Datum aus, obwohl dort keine Knöpfe erscheinen. Behoben: `.branch-item:not(.current)`; mit echter Maus geprüft (aktuelle Zeile zeigt das Datum, andere Zeilen blenden es weiter aus).
