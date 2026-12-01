@@ -127,4 +127,3 @@ export function menuKeys(id, top) {
     menu.style.top = Math.max(8, Math.min(top, window.innerHeight - height - 8)) + 'px';
   }).observe(menu);
 }
-
