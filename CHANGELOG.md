@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 ### Changed
 
 - A group’s header stands apart from the repositories in it: its own background in both color schemes, a stronger line below and a bolder name.
-- Push is off when there is nothing to push (no local commits ahead of the upstream, a detached HEAD, no commit yet); its tooltip says so. A branch never pushed and one whose upstream is gone on the remote can still be pushed.
+- Push is off when there is nothing to push (no local commits ahead of the upstream, a detached HEAD, no commit yet); its tooltip says why. A branch never pushed, one whose upstream is gone on the remote and one that pushes to another remote than it pulls from (a fork with `remote.pushDefault` or `pushRemote`) can still be pushed.
 
 ## [1.2.0] - 2026-12-01
 
