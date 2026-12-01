@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+### Fixed
+
+- Hovering a branch no longer puts the delete button where “Switch” was: “Switch” keeps its place at the right edge, merge, rebase and delete appear to its left, delete set apart.
+
 ## [1.2.0] - 2026-12-01
 
 ### Added

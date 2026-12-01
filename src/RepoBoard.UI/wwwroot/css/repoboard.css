@@ -415,10 +415,13 @@ code { font-family: var(--mono); font-size: 12px; }
 .b-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .b-track { font-size: 11px; color: var(--warn); }
 .b-when { font-size: 11px; color: var(--muted); font-weight: 400; }
-.b-actions { display: flex; gap: 2px; }
+/* Always the last column: with the date hidden on hover, auto-placement moved the actions one column left. */
+.b-actions { display: flex; gap: 2px; grid-column: 4; }
 /* Merge and rebase only on the branch under the mouse or in focus (WP-07); "Switch" always. */
 .branch-item .b-more { display: none; }
 .branch-item:hover .b-more, .branch-item:focus-within .b-more { display: inline-flex; }
+/* Delete stands apart at the left of the actions, away from "Switch" at the right edge. */
+.b-actions .b-delete { margin-right: 8px; }
 /* Their buttons need the room: in German at 1440 px the name shrank to nothing (review 0.5.0, A26). */
 .branch-item:hover .b-track, .branch-item:hover .b-when,
 .branch-item:focus-within .b-track, .branch-item:focus-within .b-when { display: none; }

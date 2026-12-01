@@ -257,7 +257,12 @@
                             @if (!branch.IsCurrent)
                             {
                                 @* Merge and rebase show on hover (WP-07): with every branch at once the list would be all buttons. *@
+                                @* "Switch" stays at the right edge, where it stands without hover: the buttons that appear on hover come
+                                   in to its left, so the mouse aiming at "Switch" never lands on delete. *@
                                 <span class="b-actions">
+                                    @* Deleting asks first, with what it would lose (WP-08, ADR 0017). *@
+                                    <button class="btn small ghost icon-only danger-hover b-more b-delete" title="@(branch.IsRemote ? BoardText.Branch_DeleteRemote_Hint : BoardText.Branch_Delete_Hint)"
+                                            @onclick="() => AskDeleteBranch(branch)">@Icons.Trash</button>
                                     <button class="btn small ghost b-more" disabled="@(mergeBlocker is not null)"
                                             title="@(mergeBlocker ?? TextFormat.Format(BoardText.Branch_Merge_Hint, VisibleText.Of(branch.Name), VisibleText.Of(current)))"
                                             @onclick="() => GuardAsync(() => Board.MergeAsync(Repo, branch, default))">@BoardText.Branch_Merge</button>
@@ -265,9 +270,6 @@
                                             title="@(mergeBlocker ?? TextFormat.Format(BoardText.Branch_Rebase_Hint, VisibleText.Of(branch.Name), VisibleText.Of(current)))"
                                             @onclick="() => GuardAsync(() => Board.RebaseAsync(Repo, branch, default))">@BoardText.Branch_Rebase</button>
                                     <button class="btn small ghost" title="@BoardText.Switch_Hint" @onclick="() => GuardAsync(() => Board.SwitchAsync(Repo, branch, default))">@BoardText.Switch</button>
-                                    @* Deleting asks first, with what it would lose (WP-08, ADR 0017). *@
-                                    <button class="btn small ghost icon-only danger-hover b-more" title="@(branch.IsRemote ? BoardText.Branch_DeleteRemote_Hint : BoardText.Branch_Delete_Hint)"
-                                            @onclick="() => AskDeleteBranch(branch)">@Icons.Trash</button>
                                 </span>
                             }
                         </div>
