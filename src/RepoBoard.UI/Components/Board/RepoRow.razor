@@ -21,10 +21,10 @@
             }
             @if (Repo.Worktree?.Locked is { } locked)
             {
-                <span class="badge warn" title="@(locked.Length > 0 ? TextFormat.Format(BoardText.Worktree_Locked_Reason, locked) : BoardText.Worktree_Locked_Hint)">@Icons.Locked @BoardText.Worktree_Locked</span>
+                <span class="badge warn" title="@(locked.Length > 0 ? TextFormat.Format(BoardText.Worktree_Locked_Reason, VisibleText.Of(locked)) : BoardText.Worktree_Locked_Hint)">@Icons.Locked @BoardText.Worktree_Locked</span>
             }
         </span>
-        <small title="@Repo.Path">@Repo.Path</small>
+        <small title="@VisibleText.Of(Repo.Path)">@VisibleText.Of(Repo.Path)</small>
     </span>
 
     <span class="branch">
@@ -152,7 +152,7 @@
         }
         else
         {
-            <button class="btn small ghost danger-hover" title="@BoardText.Remove_Hint" @onclick="() => GuardAsync(() => Board.RemoveAsync(Repo, default))">@Icons.RemoveFromBoard</button>
+            <button class="btn small ghost danger-hover" title="@BoardText.Remove_Hint" disabled="@(Repo.Busy is not null)" @onclick="() => GuardAsync(() => Board.RemoveAsync(Repo, default))">@Icons.RemoveFromBoard</button>
             <MenuButton Title="@BoardText.RepoMenu_Hint" MenuLabel="@VisibleText.Of(Repo.Name)" Width="RepoMenu.Width">
                 <ChildContent Context="menu">
                     <RepoMenu Repo="Repo" OnClose="menu.Close" OnNewGroup="OnNewGroup" />

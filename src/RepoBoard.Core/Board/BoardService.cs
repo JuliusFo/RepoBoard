@@ -175,10 +175,23 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
         return added;
     }
 
-    /// <summary>Takes a repository off the board (the folder stays); the activity log says so, with its path (review 0.4.0, A10).</summary>
+    /// <summary>
+    /// Takes a repository off the board (the folder stays); the activity log says so, with its path (review 0.4.0, A10).
+    /// After what runs there: an operation of a repository no longer on the board was neither waited for at exit nor
+    /// kept apart from the same repository added again with a gate of its own (review 1.3.0, A15).
+    /// </summary>
     public async Task RemoveAsync(RepoState repo, CancellationToken ct)
     {
-        ImmutableInterlocked.Update(ref _repos, list => list.Remove(repo));
+        await repo.Gate.WaitAsync(ct);
+        try
+        {
+            ImmutableInterlocked.Update(ref _repos, list => list.Remove(repo));
+        }
+        finally
+        {
+            repo.Gate.Release();
+        }
+
         Log(repo.Name, TextFormat.Format(SyncText.RemovedFromBoard, repo.Path), ActivityKind.Info);
         await SaveAsync(ct);
         Notify();
@@ -445,7 +458,7 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
         // (code review, push off in a fork; N1, N2).
         if (status is { Branch: { } branch, HasUpstream: true, UpstreamGone: false, Ahead: 0, IsInitial: false })
         {
-            status = status with { PushesElsewhere = await git.PushesElsewhereAsync(repo.Path, branch, ct) };
+            status = status with { PushesElsewhere = await PushesElsewhereAsync(repo, branch, ct) };
         }
 
         repo.Status = status;
@@ -471,6 +484,44 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
             // The stash is the repository's: every worktree shows the same list (WP-06).
             var stashes = await git.StashesAsync(repo.Path, ct) ?? [];
             repo.Details = new RepoDetails(branches, log, CommitGraph.Build(log), more, onRemote, stashes);
+        }
+    }
+
+    /// <summary>How long a read of the push target counts without a change of the repository's configuration.</summary>
+    private static readonly TimeSpan PushTargetAge = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Whether <paramref name="branch"/> pushes elsewhere (a fork) – asked again only for another branch, a changed
+    /// configuration of the repository, or after <see cref="PushTargetAge"/> (the user's own configuration and includes):
+    /// asked on every status read, it cost about as much as the status itself (measured: 53 ms beside 63 ms; review
+    /// 1.3.0, A19). Only the configuration changes the answer.
+    /// </summary>
+    private async Task<bool> PushesElsewhereAsync(RepoState repo, string branch, CancellationToken ct)
+    {
+        var configs = ConfigWrite(repo.MainRepo?.GitDir ?? repo.GitDir, repo.GitDir);
+        var now = time.GetUtcNow();
+        if (repo.PushTarget is { } known && known.Branch == branch && known.Configs == configs && now - known.At < PushTargetAge)
+        {
+            return known.PushesElsewhere;
+        }
+
+        var value = await git.PushesElsewhereAsync(repo.Path, branch, ct);
+        repo.PushTarget = new PushTargetRead(branch, configs, now, value);
+        return value;
+
+        // The repository's config and the worktree's config.worktree: the newest write of both.
+        static DateTime ConfigWrite(string? common, string? own)
+        {
+            var latest = DateTime.MinValue;
+            foreach (var file in new[] { common is null ? null : Path.Combine(common, "config"), own is null ? null : Path.Combine(own, "config.worktree") })
+            {
+                if (file is not null && File.Exists(file) && File.GetLastWriteTimeUtc(file) is var written && written > latest)
+                {
+                    latest = written;
+                }
+            }
+
+            return latest;
         }
     }
 
@@ -561,11 +612,20 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
     private async Task<bool> RunAsync(RepoState repo, string label, bool network, Func<CancellationToken, Task<GitResult>> operation,
         Func<ActivityNote?>? success, CancellationToken ct)
     {
+        // RepoBoard ending starts nothing more – a click, "Fetch all" in the tray, a group's fetch: the exit waits only for
+        // what runs, and what started meanwhile was cut off after the wait (review 1.3.0, A4). Also after waiting for the
+        // gate and the network: the exit may have begun meanwhile.
+        if (_closing)
+        {
+            return false;
+        }
+
         await repo.Gate.WaitAsync(ct);
         bool succeeded;
         try
         {
-            succeeded = await RunLockedAsync(repo, label, network, operation, success, auto: false, ct);
+            succeeded = await RunLockedAsync(repo, label, network,
+                c => _closing ? Task.FromResult(GitResult.Failed(SyncText.Update_Closing)) : operation(c), success, auto: false, ct);
         }
         finally
         {
@@ -642,10 +702,13 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
         // The same failure on every auto-sync (offline, sign-in needed, a pull local changes keep out) is logged once, not
         // every few minutes – compared with the last one auto-sync logged, which a successful fetch in between does not
         // clear (review 0.4.0, A2).
-        var repeated = auto && error is not null && error == repo.LastAutoError;
-        if (auto && error is not null)
+        // Without its numbers: curl names the milliseconds it waited ("after 2077 ms"), so every tick offline was news – an
+        // entry and a notification each time (review 1.3.0, A7, reproduced). The row still shows git's own message.
+        var failure = error is null ? null : FailureKey(error);
+        var repeated = auto && failure is not null && failure == repo.LastAutoError;
+        if (auto && failure is not null)
         {
-            repo.LastAutoError = error;
+            repo.LastAutoError = failure;
         }
 
         repo.Error = error;
@@ -666,6 +729,12 @@ public sealed partial class BoardService(GitClient git, ConfigStore store, TimeP
 
         return result.Success;
     }
+
+    /// <summary>A failure as auto-sync compares it with the last one: its text without the numbers in it.</summary>
+    internal static string FailureKey(string error) => Digits().Replace(error, "#");
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\d+")]
+    private static partial System.Text.RegularExpressions.Regex Digits();
 
     private async Task<ActivityNote> PulledTextAsync(string repo, string? before, CancellationToken ct)
     {

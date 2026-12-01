@@ -146,7 +146,9 @@ public partial class App : Application
     /// <summary>From the tray, a notification or a second start: the window comes back as it was, in front.</summary>
     private void ShowWindow()
     {
-        if (_window is not { } window)
+        // Ending: the window stays out of reach – the hint "waiting …", the tray icon and a second start brought it back, and
+        // an operation clicked then was cut off after the wait (review 1.3.0, A4).
+        if (_shutdownRequested || _window is not { } window)
         {
             return;
         }
@@ -240,6 +242,10 @@ public partial class App : Application
         }
 
         _shutdownRequested = true;
+        // A second start meanwhile finds nobody listening and waits for the lock (Program.SecondStartWait), so it takes over
+        // once this one has ended – told "shown", it ended, and this one ended seconds later (review 1.3.0, A4).
+        _signal?.Dispose();
+        _signal = null;
         try
         {
             if (_host?.Services.GetRequiredService<BoardService>() is { } board)

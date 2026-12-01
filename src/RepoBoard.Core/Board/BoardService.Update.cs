@@ -109,35 +109,20 @@ public sealed partial class BoardService
                     return fetched;
                 }
 
-                // As the board reads it: a clone of an empty repository counts what the first push brought (review 0.4.0, A18).
-                var (status, read) = await ReadStatusAsync(repo.Path, c);
-                if (status is null)
+                var (plan, failed) = await PullPlanAsync(repo, c);
+                if (plan is null)
                 {
-                    return read;
+                    return failed!;
                 }
 
-                // Deleted on the remote after its pull request: nothing to update from – not "up to date" (code review WP-11, M1).
-                if (status.UpstreamGone)
-                {
-                    outcome = new(repo, UpdateOutcome.Skipped, TextFormat.Format(SyncText.Update_UpstreamGone, status.Upstream));
-                    return Ok;
-                }
-
-                if (status.Behind == 0)
+                if (plan.UpToDate)
                 {
                     outcome = new(repo, UpdateOutcome.UpToDate, SyncText.AlreadyUpToDate);
                     return Ok;
                 }
 
-                // The operation as it is now, not as the last status read it: another session may have started a rebase.
-                var running = repo.GitDir is { } dir ? OperationInfo.Read(dir)?.Kind : repo.Operation;
-                var blocker = _closing ? SyncText.Update_Closing : PullCheck.Blocker(status, running);
-                string? upstream = null;
-                if (blocker is null)
-                {
-                    (upstream, var blocked) = await CheckFastForwardAsync(repo, c);
-                    blocker = blocked?.Message;
-                }
+                var (status, upstream) = (plan.Status, plan.Upstream);
+                var blocker = _closing ? SyncText.Update_Closing : plan.Blocker;
 
                 // A local change in the way: git would refuse anyway, and the change stays – said as a reason, not as a
                 // failure (decision of the user, 2026-11-30). A change elsewhere does not keep the update out.
@@ -188,4 +173,51 @@ public sealed partial class BoardService
     }
 
     private static readonly GitResult Ok = new(0, "", "");
+
+    /// <summary>What a pull would do now – read inside the gate, after the fetch (<see cref="PullPlanAsync"/>).</summary>
+    /// <param name="Upstream">The upstream's commit the fast-forward goes to; null when it must not run.</param>
+    /// <param name="Blocker">Why it must not run, for the user; null if nothing speaks against it.</param>
+    private sealed record PullPlan(RepoStatus Status, string? Upstream, string? Blocker)
+    {
+        /// <summary>Nothing new on the upstream, and nothing wrong with it.</summary>
+        public bool UpToDate => Blocker is null && Upstream is null;
+    }
+
+    /// <summary>
+    /// The one check of a fast-forward to the upstream for Pull, auto-pull and "Update all" (ADR 0003, ADR 0018): the
+    /// status as the board reads it (a clone of an empty repository counts what the first push brought; review 0.4.0, A18),
+    /// an upstream deleted after its pull request (nothing to update from, not "up to date"; code review WP-11, M1),
+    /// <see cref="PullCheck"/> with the operation as it is now – another session may have started a revert or rebase –,
+    /// and no ignored file on the way (<see cref="CheckFastForwardAsync"/>). The click had none but the last: it
+    /// fast-forwarded under a stopped revert (review 1.3.0, A5, reproduced). The result of the status read if it fails.
+    /// </summary>
+    private async Task<(PullPlan? Plan, GitResult? Failed)> PullPlanAsync(RepoState repo, CancellationToken c,
+        GitCallMode mode = GitCallMode.Interactive)
+    {
+        var (status, read) = await ReadStatusAsync(repo.Path, c);
+        if (status is null)
+        {
+            return (null, read);
+        }
+
+        if (status.UpstreamGone)
+        {
+            return (new(status, null, TextFormat.Format(SyncText.Update_UpstreamGone, status.Upstream)), null);
+        }
+
+        // Nothing new: up to date, also with commits of its own (not "diverged").
+        if (status.Behind == 0)
+        {
+            return (new(status, null, null), null);
+        }
+
+        var running = repo.GitDir is { } dir ? OperationInfo.Read(dir)?.Kind : repo.Operation;
+        if (PullCheck.Blocker(status, running) is { } blocker)
+        {
+            return (new(status, null, blocker), null);
+        }
+
+        var (upstream, blocked) = await CheckFastForwardAsync(repo, c, mode);
+        return (new(status, blocked is null ? upstream : null, blocked?.Message), null);
+    }
 }

@@ -57,15 +57,16 @@ public sealed partial class BoardService
 
     public async Task<bool> PullAsync(RepoState repo, CancellationToken ct)
     {
-        var before = repo.Status?.Head;
         ActivityNote? pulled = null;
         return await RunAsync(repo, SyncText.Op_Pull, network: true, async c =>
         {
-            // Fetch, then the same checked fast-forward as auto-pull: git pull would overwrite an ignored file the upstream
-            // brings without a word (review 0.5.0, A4). The user's decision: refuse and name the file.
+            // Fetch, then the same checked fast-forward as auto-pull and "Update all" (PullPlanAsync): git pull would
+            // overwrite an ignored file the upstream brings without a word (review 0.5.0, A4) – the user's decision: refuse
+            // and name it –, and the click fast-forwarded under a stopped revert (review 1.3.0, A5).
             if (await git.UpstreamRemoteAsync(repo.Path, c) is not { } remote)
             {
-                return GitResult.Failed(SyncText.Blocker_NoUpstream);
+                var (now, _) = await git.StatusAsync(repo.Path, c);
+                return GitResult.Failed(now is { IsDetached: true } ? SyncText.Blocker_Detached : SyncText.Blocker_NoUpstream);
             }
 
             var fetched = await git.FetchRemoteAsync(repo.Path, remote, GitCallMode.Interactive, c);
@@ -74,9 +75,27 @@ public sealed partial class BoardService
                 return fetched;
             }
 
-            var (upstream, blocked) = await CheckFastForwardAsync(repo, c);
-            var result = blocked ?? await git.FastForwardAsync(repo.Path, upstream!, GitCallMode.Interactive, c);
-            pulled = result.Success ? await PulledTextAsync(repo.Path, before, c) : null;
+            var (plan, failed) = await PullPlanAsync(repo, c);
+            if (plan is null)
+            {
+                return failed!;
+            }
+
+            if (plan.Blocker is { } blocker)
+            {
+                return GitResult.Failed(blocker);
+            }
+
+            if (plan.UpToDate)
+            {
+                pulled = Info(SyncText.AlreadyUpToDate);
+                return Ok;
+            }
+
+            // HEAD read inside the gate: a click that waited for an auto-pull counted its commits a second time (review
+            // 1.3.0, A5). Once started, only git's own time limit ends it (review 0.5.0, A5).
+            var result = await git.FastForwardAsync(repo.Path, plan.Upstream!, GitCallMode.Interactive, CancellationToken.None);
+            pulled = result.Success ? await PulledTextAsync(repo.Path, plan.Status.Head, CancellationToken.None) : null;
             return result;
         }, () => pulled, ct);
     }
@@ -335,7 +354,8 @@ public sealed partial class BoardService
     /// git would overwrite and, once the upstream drops it again, delete (review 0.5.0, A4, reproduced). Pull and auto-pull
     /// check the same; the merge then gets this commit, not <c>@{u}</c>, which a fetch elsewhere may have moved meanwhile.
     /// </summary>
-    private async Task<(string? Upstream, GitResult? Blocked)> CheckFastForwardAsync(RepoState repo, CancellationToken c)
+    private async Task<(string? Upstream, GitResult? Blocked)> CheckFastForwardAsync(RepoState repo, CancellationToken c,
+        GitCallMode mode = GitCallMode.Interactive)
     {
         if (await git.CommitOfAsync(repo.Path, "@{u}", c) is not { } upstream)
         {
@@ -349,12 +369,13 @@ public sealed partial class BoardService
             return (upstream, null);
         }
 
-        return await IgnoredOnTheWayToAsync(repo, upstream, c) is { } blocked ? (null, blocked) : (upstream, null);
+        return await IgnoredOnTheWayToAsync(repo, upstream, c, mode) is { } blocked ? (null, blocked) : (upstream, null);
     }
 
     /// <summary>An ignored file a checkout of <paramref name="commit"/> would overwrite (fast-forward, branch switch; review 0.5.0, A4).</summary>
-    private async Task<GitResult?> IgnoredOnTheWayToAsync(RepoState repo, string commit, CancellationToken c) =>
-        await git.PathsToAsync(repo.Path, commit, c) is { } paths
+    private async Task<GitResult?> IgnoredOnTheWayToAsync(RepoState repo, string commit, CancellationToken c,
+        GitCallMode mode = GitCallMode.Interactive) =>
+        await git.PathsToAsync(repo.Path, commit, c, mode) is { } paths
             ? await IgnoredInTheWayAsync(repo, paths, c)
             : GitResult.Failed(SyncText.Pick_Unknown);
 
@@ -380,8 +401,9 @@ public sealed partial class BoardService
             return GitResult.Failed(SyncText.Pick_Unknown);
         }
 
-        var hit = ignored.FirstOrDefault(i => files.Contains(i)
-            || paths.Any(p => i == p || i.StartsWith(p + "/", StringComparison.Ordinal)));
+        // Compared as the file system does: Config.json is in the way of config.json on Windows (review 1.3.0, A3).
+        var hit = ignored.FirstOrDefault(i => files.Contains(i, Paths.Comparer)
+            || paths.Any(p => string.Equals(i, p, Paths.Comparison) || i.StartsWith(p + "/", Paths.Comparison)));
         return hit is null ? null : GitResult.Failed(TextFormat.Format(SyncText.Pick_Ignored, hit));
 
         // "a/b/c" → "a", "a/b" (git writes paths with "/" on every platform).

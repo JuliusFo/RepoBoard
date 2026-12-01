@@ -1,4 +1,5 @@
 using System.Globalization;
+using RepoBoard.Core.IO;
 using RepoBoard.Core.Resources;
 
 namespace RepoBoard.Core.Git;
@@ -600,7 +601,13 @@ public sealed class GitClient(GitRunner runner)
         var ignored = new List<string>();
         foreach (var batch in Batches(paths, 16_000))
         {
-            var result = await Local(repo, ct, [LiteralPaths, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", .. batch]);
+            // Where file names ignore case (Windows), git's checkout writes config.json over an ignored Config.json, but a
+            // pathspec matches by case even with core.ignorecase: :(literal,icase) per path, as the file system compares
+            // (review 1.3.0, A3, reproduced). ls-files starts no hooks, so the magic per path changes nothing else.
+            string[] specs = Paths.Comparison == StringComparison.OrdinalIgnoreCase
+                ? ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", .. batch.Select(p => ":(literal,icase)" + p)]
+                : [LiteralPaths, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", .. batch];
+            var result = await Local(repo, ct, specs);
             if (!result.Success)
             {
                 return null;
@@ -782,9 +789,12 @@ public sealed class GitClient(GitRunner runner)
     /// <summary>
     /// The paths a checkout of <paramref name="commit"/> writes or removes: the difference between HEAD and it, or – before
     /// the first commit – all its files. For a fast-forward and a branch switch, which overwrite an ignored file there without a
-    /// word (review 0.5.0, A4). Null if git fails.
+    /// word (review 0.5.0, A4). Null if git fails. In a partial clone git loads the trees of fetched commits here, over the
+    /// network: as <paramref name="mode"/> says (auto-pull: never a sign-in window) and with the network's time limit
+    /// (review 1.3.0, A17, reproduced).
     /// </summary>
-    public async Task<IReadOnlyList<string>?> PathsToAsync(string repo, string commit, CancellationToken ct)
+    public async Task<IReadOnlyList<string>?> PathsToAsync(string repo, string commit, CancellationToken ct,
+        GitCallMode mode = GitCallMode.Interactive)
     {
         if (!IsCommitId(commit))
         {
@@ -792,8 +802,8 @@ public sealed class GitClient(GitRunner runner)
         }
 
         var result = await CommitOfAsync(repo, "HEAD", ct) is null
-            ? await Local(repo, ct, "ls-tree", "-r", "--name-only", "-z", commit, "--")
-            : await Local(repo, ct, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "HEAD", commit, "--");
+            ? await Network(repo, mode, ct, "ls-tree", "-r", "--name-only", "-z", commit, "--")
+            : await Network(repo, mode, ct, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "HEAD", commit, "--");
         return result.Success ? result.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries) : null;
     }
 

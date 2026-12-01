@@ -91,6 +91,63 @@ public sealed class AutoSyncQueueTests : IDisposable
         Assert.Equal(BoardService.MaxParallelNetwork - 1, git.Fetches);
     }
 
+    /// <summary>
+    /// Review 1.3.0, A4: after the exit began, "Fetch all" from the tray went on with every repository still in line, and a
+    /// click started a new operation – cut off after the wait. Nothing new starts, what runs ends.
+    /// </summary>
+    [Fact]
+    public async Task After_the_exit_begins_no_click_and_no_repository_in_line_starts()
+    {
+        var (board, git) = await BoardAsync(repos: 6);
+        git.FetchTime = TimeSpan.FromSeconds(1);
+        var all = board.FetchAllAsync(Ct);
+        await Wait.UntilAsync(() => git.Fetches == BoardService.MaxParallelNetwork, "the first fetches");
+
+        board.BeginClosing();
+        await all;
+        var click = await board.PullAsync(board.Repos[0], Ct);
+
+        Assert.False(click);
+        Assert.Equal(BoardService.MaxParallelNetwork, git.Fetches);
+    }
+
+    /// <summary>
+    /// Review 1.3.0, A15: a repository taken off the board while its fetch ran was no longer waited for at exit, and added
+    /// again it had a gate of its own beside the running fetch. It leaves the board when its operation is done.
+    /// </summary>
+    [Fact]
+    public async Task A_repository_leaves_the_board_after_its_running_operation()
+    {
+        var (board, git) = await BoardAsync(repos: 1);
+        var repo = board.Repos[0];
+        git.FetchTime = TimeSpan.FromSeconds(1);
+        var fetch = board.FetchAsync(repo, Ct);
+        await Wait.UntilAsync(() => repo.Busy is not null, "the fetch");
+
+        var remove = board.RemoveAsync(repo, Ct);
+
+        Assert.Same(repo, board.Working);
+        await Task.WhenAll(fetch, remove);
+        Assert.DoesNotContain(repo, board.Repos);
+    }
+
+    /// <summary>
+    /// Review 1.3.0, A7 (reproduced): curl names the milliseconds it waited, so every tick offline was a new failure – an
+    /// entry and a notification each time. Compared without its numbers, it is said once.
+    /// </summary>
+    [Fact]
+    public async Task A_failure_that_differs_only_in_its_numbers_is_said_once()
+    {
+        var (board, git) = await BoardAsync(repos: 1);
+        var waited = 2077;
+        git.FetchFails = () => $"fatal: unable to access 'https://example.invalid/r.git/': Failed to connect to example.invalid port 443 after {waited++} ms";
+
+        await board.AutoSyncAsync(board.Repos[0], Ct);
+        await board.AutoSyncAsync(board.Repos[0], Ct);
+
+        Assert.Single(board.Activity.Entries, e => e.Kind == ActivityKind.Error);
+        Assert.Contains("2078 ms", board.Repos[0].Error, StringComparison.Ordinal); // the row shows git's own message
+    }
     [Fact]
     public async Task Fetch_all_skips_missing_repositories_and_waits_in_line_without_a_gate()
     {
@@ -144,12 +201,14 @@ public sealed class AutoSyncQueueTests : IDisposable
         git.FetchTime = TimeSpan.FromSeconds(5);
         var click = board.FetchAsync(Assert.Single(repo.Worktrees), Ct); // the worktree's click holds the family's network
         await Wait.UntilAsync(() => git.Fetches == 1, "the click's fetch");
+        var reads = git.StatusReads;
 
         await board.AutoSyncAsync(repo, Ct);
 
         Assert.False(click.IsCompleted); // auto-sync did not wait for it
         Assert.Equal(1, git.Fetches);
         Assert.Null(repo.LastAutoSync); // due again on the next tick
+        Assert.Equal(reads, git.StatusReads); // nor read the worktrees without a fetch (review 1.3.0, A16)
         await click;
     }
 
@@ -411,6 +470,9 @@ public sealed class AutoSyncQueueTests : IDisposable
         /// <summary>How long a fetch takes.</summary>
         public TimeSpan FetchTime { get; set; } = TimeSpan.FromMilliseconds(300);
 
+        /// <summary>A fetch fails with this message (asked each time).</summary>
+        public Func<string>? FetchFails { get; set; }
+
         public int StatusReads { get; private set; }
 
         /// <summary>How long a status read takes – zero unless a test measures how many run at once.</summary>
@@ -501,7 +563,7 @@ public sealed class AutoSyncQueueTests : IDisposable
                 FetchesDone++;
             }
 
-            return new GitResult(0, "", "");
+            return FetchFails is { } fails ? new GitResult(128, "", fails()) : new GitResult(0, "", "");
         }
     }
 

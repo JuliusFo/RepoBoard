@@ -14,8 +14,11 @@ namespace RepoBoard.App;
 /// <summary>Own entry point (as in FerretSharp): Velopack first, then one instance per data folder, then the WPF app.</summary>
 internal static class Program
 {
-    /// <summary>How long a second start waits for the running instance to listen before it says "already running".</summary>
-    private static readonly TimeSpan SecondStartWait = TimeSpan.FromSeconds(10);
+    /// <summary>
+    /// How long a second start waits for the running instance to listen – or to end – before it says "already running": an
+    /// ending one waits up to 30 s for a git operation and 3 s for its services (review 1.3.0, A4).
+    /// </summary>
+    private static readonly TimeSpan SecondStartWait = TimeSpan.FromSeconds(40);
 
     [STAThread]
     public static int Main(string[] args)
