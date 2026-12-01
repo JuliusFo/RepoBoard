@@ -114,6 +114,9 @@
   <data name="NotesOnlyTarget" xml:space="preserve">
     <value>Hier sind nur die Notizen von {0} bekannt; dazwischen erschienene Versionen, falls es welche gibt, stehen auf GitHub.</value>
   </data>
+  <data name="NotesNotAll" xml:space="preserve">
+    <value>Versionen älter als {0}, die nach deiner erschienen sind, fehlen hier; sie stehen auf GitHub.</value>
+  </data>
   <data name="AllReleases" xml:space="preserve">
     <value>Alle Releases auf GitHub</value>
   </data>

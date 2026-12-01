@@ -77,6 +77,30 @@ public sealed class AppUpdateTests
     }
 
     [Theory]
+    // As GitHub's feed: full and delta of each release, the installed version and older ones too.
+    [InlineData("1.0.1", "1.2.0 1.2.0 1.1.0 1.1.0 1.0.1 1.0.1 1.0.0", "1.2.0 1.1.0", true)]
+    // Ten releases skipped: the feed's oldest version is newer than the installed one.
+    [InlineData("0.1.0", "1.2.0 1.1.0 0.5.0", "1.2.0 1.1.0 0.5.0", false)]
+    // The installed release withdrawn later: an older version in the feed shows nothing between is missing.
+    [InlineData("1.0.1", "1.1.0 1.0.0", "1.1.0", true)]
+    // The feed's oldest version is the installed one: it reaches back.
+    [InlineData("1.0.1", "1.1.0 1.0.1", "1.1.0", true)]
+    [InlineData("1.0.1", "1.2.0", "1.2.0", false)]
+    public void The_feed_brings_every_version_after_the_installed_one_up_to_the_target(
+        string installed, string feed, string expected, bool complete)
+    {
+        var target = feed.Split(' ')[0];
+        var update = AppUpdate.FromFeed(
+            installed,
+            new VersionNotes(target, $"- {target}"),
+            feed.Split(' ').Select(v => new VersionNotes(v, $"- {v}")));
+
+        Assert.Equal(target, update.Version);
+        Assert.Equal(complete, update.NotesComplete);
+        Assert.Equal(expected.Split(' ').Select(v => new VersionNotes(v, $"- {v}")), update.Notes);
+    }
+
+    [Theory]
     [InlineData("3.10.0", "3.9.0", 1)]
     [InlineData("3.9.0", "3.10.0", -1)]
     [InlineData("3.30", "3.30.0", 0)]
