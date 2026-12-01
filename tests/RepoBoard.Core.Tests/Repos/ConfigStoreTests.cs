@@ -27,6 +27,8 @@ public sealed class ConfigStoreTests : IDisposable
         Assert.True(load.Config.Settings.CheckForUpdates); // WP-10: automatic, like FerretSharp
         Assert.Equal(4, load.Config.Settings.UpdateCheckHours);
         Assert.Null(load.Config.Settings.UpdateNotified);
+        Assert.Equal(ColorScheme.System, load.Config.Settings.ColorScheme); // WP-28: as Windows until chosen
+        Assert.Equal(UiLanguage.System, load.Config.Settings.Language);
         Assert.True(load.CanSave);
         Assert.Null(load.Problem);
     }
@@ -43,6 +45,7 @@ public sealed class ConfigStoreTests : IDisposable
             {
                 CloseToTray = false, Notifications = NotificationLevel.Problems, TrayHintShown = true,
                 CheckForUpdates = false, UpdateCheckHours = 24, UpdateNotified = "0.2.0",
+                ColorScheme = ColorScheme.Dark, Language = UiLanguage.German,
             },
         };
 
@@ -81,14 +84,15 @@ public sealed class ConfigStoreTests : IDisposable
 
     /// <summary>
     /// A file edited by hand: null entries, empty and relative paths, a repository twice, an interval not offered, a
-    /// notification level that does not exist, an update interval not offered.
+    /// notification level that does not exist, an update interval not offered, a color scheme and a language that do not
+    /// exist (WP-28).
     /// </summary>
     [Fact]
     public async Task A_hand_edited_file_is_cleaned_up_on_reading()
     {
         var path = _folder.Combine("a").Replace("\\", "\\\\", StringComparison.Ordinal);
         File.WriteAllText(_store.File, $$"""
-            { "version": 1, "autoSyncMinutes": 7, "settings": { "notifications": 9, "closeToTray": false, "updateCheckHours": 3 }, "repos": [
+            { "version": 1, "autoSyncMinutes": 7, "settings": { "notifications": 9, "closeToTray": false, "updateCheckHours": 3, "colorScheme": 7, "language": 5 }, "repos": [
               null, { "path": "" }, { "path": "relative" }, { "path": "{{path}}", "autoFetch": true }, { "path": "{{path}}" } ] }
             """);
 
@@ -159,6 +163,28 @@ public sealed class ConfigStoreTests : IDisposable
         await File.WriteAllTextAsync(_store.File, content, Ct);
 
         Assert.Equal(canSave, (await _store.LoadAsync(Ct)).CanSave);
+    }
+
+    /// <summary>
+    /// WP-28: the start reads the settings for the UI language before the board loads – a file it cannot use gives the
+    /// defaults and is left alone (no copy: the board's load keeps one and reports it).
+    /// </summary>
+    [Theory]
+    [InlineData("""{ "version": 2, "settings": { "language": "german", "colorScheme": "dark" } }""", UiLanguage.German)]
+    [InlineData("""{ "version": 99, "settings": { "language": "german" } }""", UiLanguage.System)] // newer
+    [InlineData("{ broken", UiLanguage.System)]
+    [InlineData(null, UiLanguage.System)] // missing
+    public async Task The_start_reads_the_settings_without_touching_the_file(string? content, UiLanguage expected)
+    {
+        if (content is not null)
+        {
+            await File.WriteAllTextAsync(_store.File, content, Ct);
+        }
+
+        var settings = await ConfigStore.ReadSettingsAsync(_store.File, Ct);
+
+        Assert.Equal(expected, settings.Language);
+        Assert.Equal(content is null ? [] : [_store.File], Directory.GetFiles(_folder.Path));
     }
 
     [Fact]

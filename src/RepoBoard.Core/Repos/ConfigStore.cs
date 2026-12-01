@@ -44,6 +44,17 @@ public sealed class ConfigStore(string file, TimeProvider time)
         }
     }
 
+    /// <summary>
+    /// The saved settings before the app starts (WP-28: the UI language is set before anything renders), without the side
+    /// effects of <see cref="LoadAsync"/>: a file that cannot be used gives the defaults and is left alone – the board's load
+    /// keeps a copy and reports it.
+    /// </summary>
+    public static async Task<AppSettings> ReadSettingsAsync(string file, CancellationToken ct)
+    {
+        var read = await VersionedJsonFile.ReadAsync<BoardConfig>(file, BoardConfig.CurrentVersion, JsonFiles.Options, ct, normalize: Normalize);
+        return read.State == JsonFileState.Ok ? read.Document!.Settings : new AppSettings();
+    }
+
     public Task SaveAsync(BoardConfig config, CancellationToken ct) =>
         AtomicJsonFile.WriteAsync(file, config with { Version = BoardConfig.CurrentVersion }, JsonFiles.Options, ct);
 
@@ -76,6 +87,8 @@ public sealed class ConfigStore(string file, TimeProvider time)
                 {
                     Notifications = Enum.IsDefined(settings.Notifications) ? settings.Notifications : new AppSettings().Notifications,
                     UpdateCheckHours = AppSettings.UpdateCheckIntervals.Contains(settings.UpdateCheckHours) ? settings.UpdateCheckHours : AppSettings.DefaultUpdateCheckHours,
+                    ColorScheme = Enum.IsDefined(settings.ColorScheme) ? settings.ColorScheme : ColorScheme.System,
+                    Language = Enum.IsDefined(settings.Language) ? settings.Language : UiLanguage.System,
                 }
                 : new AppSettings(),
         };

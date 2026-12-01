@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -23,6 +24,7 @@ public partial class App : Application
 {
     private readonly AppPaths _paths;
     private readonly string[] _args;
+    private readonly CultureInfo _windowsLanguage;
     private IHost? _host;
     private MainWindow? _window;
     private TrayIcon? _tray;
@@ -33,11 +35,15 @@ public partial class App : Application
     private bool _exiting;
     private bool _shutdownRequested;
 
-    /// <summary>Started by <see cref="Program.Main"/>, which holds the data folder's instance lock.</summary>
-    internal App(AppPaths paths, string[] args)
+    /// <summary>
+    /// Started by <see cref="Program.Main"/>, which holds the data folder's instance lock and set the UI culture –
+    /// <paramref name="windowsLanguage"/> is the one Windows had before (WP-28: "As Windows" in the settings).
+    /// </summary>
+    internal App(AppPaths paths, string[] args, CultureInfo windowsLanguage)
     {
         _paths = paths;
         _args = args;
+        _windowsLanguage = windowsLanguage;
     }
 
     protected override void OnStartup(StartupEventArgs e)
@@ -87,6 +93,7 @@ public partial class App : Application
         builder.Services.AddSingleton(_paths);
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton(theme);
+        builder.Services.AddSingleton<IAppearance>(new WpfAppearance(theme, _args, _windowsLanguage));
         builder.Services.AddSingleton<DisplayWatch>();
         builder.Services.AddSingleton(new GitRunner());
         builder.Services.AddSingleton<GitClient>();
@@ -108,6 +115,7 @@ public partial class App : Application
 
         var board = _host.Services.GetRequiredService<BoardService>();
         await board.LoadAsync(CancellationToken.None);
+        theme.SetScheme(board.Settings.ColorScheme); // before the window and the WebView exist: no flash in the other scheme
         var window = _window = _host.Services.GetRequiredService<MainWindow>();
         MainWindow = window;
         window.Closing += OnWindowClosing;
