@@ -1,0 +1,21 @@
+@* Settings › Auto-sync (WP-28, decision of the user: the interval left the top bar, the pause the settings menu). The pause
+   stays in the tray's menu too, and the top bar still says when auto-sync is paused. *@
+@inherits BoardComponent
+
+<section class="settings-section">
+    <h2>@SettingsText.Part_AutoSync</h2>
+    <SettingsChoice TValue="int" Filter="Filter" Key="SettingKey.AutoSyncInterval" Label="@SettingsText.Interval" Hint="@SettingsText.Interval_Hint"
+                    Options="SettingsOptions.AutoSyncIntervals" Value="Minutes"
+                    OnChange="minutes => GuardAsync(() => Board.SetAutoSyncMinutesAsync(minutes, default))" />
+    <SettingsChoice TValue="bool" Filter="Filter" Key="SettingKey.AutoSyncPause" Label="@SettingsText.Pause" Hint="@SettingsText.Pause_Hint"
+                    Options="SettingsOptions.OnOff" Value="Paused" OnChange="paused => Guard(() => Board.SetAutoSyncPaused(paused))" />
+</section>
+
+@code {
+    /// <summary>From the shell, not read from the board here: a pause from the tray menu shows while the page is open (Review WP-02).</summary>
+    [Parameter, EditorRequired] public int Minutes { get; set; }
+
+    [Parameter, EditorRequired] public bool Paused { get; set; }
+
+    [Parameter, EditorRequired] public SettingsFilter Filter { get; set; } = null!;
+}

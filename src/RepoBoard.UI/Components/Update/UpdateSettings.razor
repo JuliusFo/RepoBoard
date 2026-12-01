@@ -1,31 +1,24 @@
-@* The updates in the settings menu (WP-10): the version, when to check, and what the last check found. *@
+@* Settings › Updates (WP-10, a section of the settings page since WP-28 as in FerretSharp): the version, when to check, and
+   what the last check found. *@
 @inherits UpdateComponent
 
-<div class="setting-head">@UpdateText.Section</div>
-<div class="setting">
-    <span>@TextFormat.Format(UpdateText.Version, AppVersion.Current)</span>
-</div>
-<div class="setting-hint">
-    @(Updates.Phase == UpdatePhase.NotInstalled ? UpdateText.VersionNotInstalled : UpdateText.VersionInstalled)
-</div>
-@if (Updates.Phase != UpdatePhase.NotInstalled)
-{
-    <div class="setting" title="@UpdateText.CheckAutomatically_Hint">
-        <span>@UpdateText.CheckAutomatically</span>
-        <Toggle Value="Settings.CheckForUpdates" Title="@UpdateText.CheckAutomatically_Hint"
-                OnChange="on => GuardAsync(() => Board.UpdateSettingsAsync(s => s with { CheckForUpdates = on }, default))" />
+<section class="settings-section">
+    <h2>@SettingsText.Part_Updates</h2>
+    <div class="settings-row @Filter.HideClass(SettingKey.Version)">
+        <div class="settings-label">
+            <span>@TextFormat.Format(UpdateText.Version, AppVersion.Current)</span>
+            <span class="hint">@(Updates.Phase == UpdatePhase.NotInstalled ? UpdateText.VersionNotInstalled : UpdateText.VersionInstalled)</span>
+        </div>
     </div>
-    <div class="setting" title="@UpdateText.Interval_Hint">
-        <span>@UpdateText.Interval</span>
-        <select value="@Settings.UpdateCheckHours" disabled="@(!Settings.CheckForUpdates)" @onchange="SetInterval">
-            @foreach (var hours in AppSettings.UpdateCheckIntervals)
-            {
-                <option value="@hours">@Label(hours)</option>
-            }
-        </select>
-    </div>
-    <div class="setting update-status @(Updates.Phase is UpdatePhase.CheckFailed or UpdatePhase.DownloadFailed ? "failed" : "")">
-        <span>
+    @if (Updates.Phase != UpdatePhase.NotInstalled)
+    {
+        <SettingsChoice TValue="bool" Filter="Filter" Key="SettingKey.CheckForUpdates" Label="@UpdateText.CheckAutomatically" Hint="@UpdateText.CheckAutomatically_Hint"
+                        Options="SettingsOptions.OnOff" Value="Settings.CheckForUpdates"
+                        OnChange="on => GuardAsync(() => Board.UpdateSettingsAsync(s => s with { CheckForUpdates = on }, default))" />
+        <SettingsChoice TValue="int" Filter="Filter" Key="SettingKey.UpdateCheckInterval" Label="@UpdateText.Interval" Hint="@UpdateText.Interval_Hint"
+                        Options="SettingsOptions.UpdateIntervals" Value="Settings.UpdateCheckHours" Disabled="!Settings.CheckForUpdates"
+                        OnChange="hours => GuardAsync(() => Board.UpdateSettingsAsync(s => s with { UpdateCheckHours = hours }, default))" />
+        <div class="settings-note update-status @(Updates.Phase is UpdatePhase.CheckFailed or UpdatePhase.DownloadFailed ? "error" : "") @Filter.HideClass(SettingKey.CheckForUpdates)">
             @switch (Updates.Phase)
             {
                 case UpdatePhase.Checking:
@@ -54,23 +47,17 @@
                     <button class="link-btn" @onclick="Updates.ShowDetails">@UpdateText.TryAgain</button>
                     break;
             }
-        </span>
-        @if (Updates.CanCheck)
-        {
-            <button class="btn small" @onclick="() => GuardAsync(Updates.CheckAsync)">@UpdateText.CheckNow</button>
-        }
-    </div>
-}
+            @if (Updates.CanCheck)
+            {
+                <button class="btn small update-check" @onclick="() => GuardAsync(Updates.CheckAsync)">@UpdateText.CheckNow</button>
+            }
+        </div>
+    }
+</section>
 
 @code {
-    /// <summary>From the settings menu, which has it from the shell (a component without parameters is not rendered with its parent).</summary>
+    /// <summary>From the shell through the settings page (a component without parameters is not rendered with its parent).</summary>
     [Parameter, EditorRequired] public AppSettings Settings { get; set; } = null!;
 
-    private static string Label(int hours) => UpdateIntervals.Label(hours);
-
-    private Task SetInterval(ChangeEventArgs e) => GuardAsync(() =>
-        int.TryParse((string?)e.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var hours) && AppSettings.UpdateCheckIntervals.Contains(hours)
-            ? Board.UpdateSettingsAsync(s => s with { UpdateCheckHours = hours }, default)
-            : Task.CompletedTask);
-
+    [Parameter, EditorRequired] public SettingsFilter Filter { get; set; } = null!;
 }

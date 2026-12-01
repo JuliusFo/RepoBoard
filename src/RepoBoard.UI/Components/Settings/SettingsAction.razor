@@ -1,0 +1,29 @@
+@* One row of the settings page that starts something (scan a folder, clean up branches) instead of choosing a value (WP-28). *@
+
+<div class="settings-row @Filter.HideClass(Key)">
+    <div class="settings-label">
+        <span>@Label</span>
+        <span class="hint">@Hint</span>
+    </div>
+    <button class="btn" @onclick="OnClick">@Button</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public SettingsFilter Filter { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public SettingKey Key { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Hint { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Button { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public EventCallback OnClick { get; set; }
+}

@@ -1,11 +1,12 @@
-@* The one page (decision of the user: everything on one page): toolbar, filter chips, the table of all repositories, the activity log. *@
+@* The one page (decision of the user: everything on one page): toolbar, filter chips, the table of all repositories, the activity log.
+   The settings lie over it as a page of their own (WP-28, decision of the user); the board stays behind, inert. *@
 @inherits BoardComponent
 @implements IAsyncDisposable
 @inject TimeProvider Time
 @inject BoardNavigation Navigation
 @inject Microsoft.JSInterop.IJSRuntime JS
 
-<div class="app">
+<div class="app" inert="@_settingsOpen" aria-hidden="@(_settingsOpen ? "true" : null)">
     <header class="topbar">
         <div class="brand">Repo<span>Board</span></div>
         <label class="search">
@@ -31,15 +32,7 @@
                     <button class="btn small" @onclick="() => Guard(() => Board.SetAutoSyncPaused(false))">@Icons.Resume @BoardText.Resume</button>
                 </span>
             }
-            <label class="interval" title="@BoardText.Interval_Hint">
-                @BoardText.Interval_Label
-                <select value="@Board.AutoSyncMinutes" @onchange="e => GuardAsync(() => Board.SetAutoSyncMinutesAsync(int.Parse((string)e.Value!, System.Globalization.CultureInfo.InvariantCulture), default))">
-                    @foreach (var minutes in BoardConfig.Intervals)
-                    {
-                        <option value="@minutes">@TextFormat.Format(BoardText.Interval_Minutes, minutes)</option>
-                    }
-                </select>
-            </label>
+            @* The auto-sync interval is in the settings since WP-28 (decision of the user). *@
             <button class="btn icon-only" title="@BoardText.Refresh_Hint" @onclick="() => GuardAsync(() => Board.RefreshAllAsync(default))">@Icons.Refresh</button>
             @* Fetch all as an icon and the scan in the settings menu: the line fits 1440 px again with "Update all" (decision of the
                user, 2026-11-30, WP-11). *@
@@ -47,7 +40,7 @@
             <button class="btn" title="@BoardText.UpdateAll_Hint" disabled="@(Board.Repos.Count == 0)"
                     @onclick="() => _update = new(BoardText.UpdateAll_Title, Board.Repos)">@Icons.Pull @BoardText.UpdateAll</button>
             <button class="btn primary" title="@BoardText.Add_Hint" @onclick="Add">@Icons.Plus @BoardText.Add</button>
-            <SettingsMenu Settings="Board.Settings" Paused="Board.AutoSyncPaused" OnCleanUpBranches="() => _branchCleanup = true" OnScan="Scan" />
+            <button class="btn icon-only" title="@SettingsText.Open_Hint" aria-label="@SettingsText.Open_Hint" @onclick="() => _settingsOpen = true">@Icons.Settings</button>
         </div>
     </header>
 
@@ -137,6 +130,12 @@
     <ActivityPanel Entries="Board.Activity.Entries" />
 </div>
 
+@if (_settingsOpen)
+{
+    <SettingsPage Settings="Board.Settings" Minutes="Board.AutoSyncMinutes" Paused="Board.AutoSyncPaused" OnBack="() => _settingsOpen = false"
+                  OnScan="Scan" OnCleanUpBranches="() => _branchCleanup = true" />
+}
+
 <UpdateDialog />
 
 @* Blazor shows this after an unhandled error; here, not in index.html, so its text follows the UI's language (review 0.4.0, A36). *@
@@ -182,6 +181,9 @@
 
     /// <summary>Branch clean-up over every repository is open (WP-08, decision of the user).</summary>
     private bool _branchCleanup;
+
+    /// <summary>The settings page lies over the board (WP-28).</summary>
+    private bool _settingsOpen;
 
     /// <summary>The repositories a scan found, waiting for the user to tick (review 0.4.0, A9).</summary>
     private sealed record ScanRequest(string Root, ScanSelection Selection);
@@ -253,6 +255,7 @@
 
         _filter = BoardFilterKind.All;
         _search = "";
+        _settingsOpen = false; // the row is on the board, behind the settings page (WP-28)
         // A folded group would hide the row (WP-11).
         if (repo.Entry.Group is { } group && Board.Groups.Any(g => g.Collapsed && RepoGroup.Names.Equals(g.Name, group)))
         {
