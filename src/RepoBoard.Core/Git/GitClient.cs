@@ -63,25 +63,16 @@ public sealed class GitClient(GitRunner runner)
     public async Task<(RepoStatus? Status, GitResult Result)> StatusAsync(string repo, CancellationToken ct)
     {
         var result = await Local(repo, ct, "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all");
-        var status = result.Success ? RepoStatus.Parse(result.Output) : null;
-
-        // "Ahead" counts against the upstream only. With remote.pushDefault or branch.<name>.pushRemote (a fork), a push
-        // goes to another remote, and nothing here says what it would send (code review: push off in a fork). Asked only
-        // where "ahead" alone would switch the push button off.
-        if (status is { Branch: { } branch, HasUpstream: true, UpstreamGone: false, Ahead: 0, IsInitial: false })
-        {
-            status = status with { PushesElsewhere = await PushesElsewhereAsync(repo, branch, ct) };
-        }
-
-        return (status, result);
+        return (result.Success ? RepoStatus.Parse(result.Output) : null, result);
     }
 
     /// <summary>
-    /// Whether <paramref name="branch"/> pushes to another remote than its upstream's. Names, not <c>%(push)</c>: with the
-    /// default <c>push.default=simple</c>, git answers "cannot resolve 'simple' push to a single destination" there
-    /// (git 2.41), though <c>git push</c> pushes. False when git cannot tell.
+    /// Whether <paramref name="branch"/> pushes to another remote than its upstream's (<c>remote.pushDefault</c>,
+    /// <c>branch.&lt;name&gt;.pushRemote</c>: a fork). Names, not <c>%(push)</c>: with the default
+    /// <c>push.default=simple</c>, git answers "cannot resolve 'simple' push to a single destination" there (git 2.41),
+    /// though <c>git push</c> pushes. False when git cannot tell.
     /// </summary>
-    private async Task<bool> PushesElsewhereAsync(string repo, string branch, CancellationToken ct)
+    public async Task<bool> PushesElsewhereAsync(string repo, string branch, CancellationToken ct)
     {
         var refName = "refs/heads/" + branch;
         var result = await Local(repo, ct, "for-each-ref", "--format=%(refname)%00%(upstream:remotename)%00%(push:remotename)", refName);

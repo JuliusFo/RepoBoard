@@ -1,16 +1,20 @@
-using RepoBoard.Core.Git;
+using Microsoft.Extensions.Time.Testing;
+using RepoBoard.Core.Board;
 using RepoBoard.Testing;
 
-namespace RepoBoard.Core.Tests.Git;
+namespace RepoBoard.Core.Tests.Board;
 
 /// <summary>
 /// "Ahead" counts against the upstream only; a branch that pushes to another remote (a fork) must not look like one with
-/// nothing to push (code review: the push button was off there although a push would send commits).
+/// nothing to push (code review: the push button was off there although a push would send commits). The board asks when
+/// it reads the status it shows, not every status a gate reads (second pass, N1).
 /// </summary>
 public sealed class PushTargetTests : IDisposable
 {
     private readonly GitSandbox _git = new();
-    private readonly GitClient _client = new(new GitRunner());
+    private readonly BoardService _board;
+
+    public PushTargetTests() => _board = Boards.New(_git.Root, new FakeTimeProvider());
 
     private CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -34,10 +38,12 @@ public sealed class PushTargetTests : IDisposable
             GitSandbox.Git(_git.Mine, "config", "branch.main.pushRemote", pushRemote);
         }
 
-        var (status, result) = await _client.StatusAsync(_git.Mine, Ct);
+        await _board.AddAsync([_git.Mine], Ct);
+        var repo = Assert.Single(_board.Repos);
+        await _board.RefreshAsync(repo, Ct);
 
-        Assert.True(status is { Ahead: 0, HasUpstream: true }, result.Message);
-        Assert.Equal(elsewhere, status.PushesElsewhere);
+        Assert.True(repo.Status is { Ahead: 0, HasUpstream: true }, repo.Error);
+        Assert.Equal(elsewhere, repo.Status.PushesElsewhere);
     }
 
     public void Dispose() => _git.Dispose();
