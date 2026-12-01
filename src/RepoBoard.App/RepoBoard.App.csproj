@@ -4,8 +4,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <!-- BlazorWebView's WebView2CompositionControl needs the WinRT projection; with net10.0-windows it crashes at start
-         (FerretSharp ADR 0004). -->
+    <!-- Microsoft's BlazorWebView (WebView2CompositionControl) needed the WinRT projection; with net10.0-windows it crashed
+         at start (FerretSharp ADR 0004). Kept with the HWND-based fork (ADR 0020): the way back stays a revert. -->
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <RootNamespace>RepoBoard.App</RootNamespace>
@@ -38,16 +38,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Wpf" />
+    <PackageReference Include="Scarlet.AspNetCore.Components.WebView.Wpf" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Serilog.Extensions.Hosting" />
     <PackageReference Include="Serilog.Sinks.File" />
     <PackageReference Include="Velopack" />
-  </ItemGroup>
-
-  <!-- CopyFence and the WebView2 members WebViewCapture reaches by reflection (ADR 0009). -->
-  <ItemGroup>
-    <InternalsVisibleTo Include="RepoBoard.App.Tests" />
   </ItemGroup>
 
   <ItemGroup>
