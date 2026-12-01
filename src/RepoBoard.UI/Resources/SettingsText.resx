@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Open_Hint" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>Back to the board</value>
+  </data>
+  <data name="Sections" xml:space="preserve">
+    <value>Sections of the settings</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>Search settings</value>
+  </data>
+  <data name="NoMatch" xml:space="preserve">
+    <value>No setting matches “{0}”.</value>
+    <comment>{0} = the search text</comment>
+  </data>
+  <data name="Part_Appearance" xml:space="preserve">
+    <value>Appearance</value>
+    <comment>a section of the settings</comment>
+  </data>
+  <data name="Part_General" xml:space="preserve">
+    <value>General</value>
+    <comment>a section of the settings</comment>
+  </data>
+  <data name="Part_AutoSync" xml:space="preserve">
+    <value>Auto-sync</value>
+    <comment>a section of the settings</comment>
+  </data>
+  <data name="Part_Repos" xml:space="preserve">
+    <value>Repositories</value>
+    <comment>a section of the settings</comment>
+  </data>
+  <data name="Part_Branches" xml:space="preserve">
+    <value>Branches</value>
+    <comment>a section of the settings</comment>
+  </data>
+  <data name="Part_Updates" xml:space="preserve">
+    <value>Updates</value>
+    <comment>a section of the settings</comment>
+  </data>
+  <data name="On" xml:space="preserve">
+    <value>On</value>
+    <comment>a switch is on</comment>
+  </data>
+  <data name="Off" xml:space="preserve">
+    <value>Off</value>
+    <comment>a switch is off</comment>
+  </data>
+  <data name="ColorScheme" xml:space="preserve">
+    <value>Color scheme</value>
+  </data>
+  <data name="ColorScheme_Hint" xml:space="preserve">
+    <value>“As Windows” follows the light or dark mode of Windows, also while RepoBoard runs.</value>
+  </data>
+  <data name="ColorScheme_System" xml:space="preserve">
+    <value>As Windows</value>
+    <comment>color scheme: follow Windows</comment>
+  </data>
+  <data name="ColorScheme_Light" xml:space="preserve">
+    <value>Light</value>
+    <comment>color scheme</comment>
+  </data>
+  <data name="ColorScheme_Dark" xml:space="preserve">
+    <value>Dark</value>
+    <comment>color scheme</comment>
+  </data>
+  <data name="ColorScheme_Forced" xml:space="preserve">
+    <value>{0} sets the color scheme for this session; your choice applies from the next start without it.</value>
+    <comment>{0} = the command line option, e.g. --theme=dark</comment>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Language_Hint" xml:space="preserve">
+    <value>“As Windows” shows German on a German Windows and English everywhere else. Takes effect after a restart.</value>
+  </data>
+  <data name="Language_System" xml:space="preserve">
+    <value>As Windows</value>
+    <comment>language: follow Windows</comment>
+  </data>
+  <data name="Language_AfterRestart" xml:space="preserve">
+    <value>RepoBoard shows the new language after a restart.</value>
+  </data>
+  <data name="Language_Forced" xml:space="preserve">
+    <value>{0} sets the language for this session; your choice applies from the next start without it.</value>
+    <comment>{0} = the command line option, e.g. --lang=en</comment>
+  </data>
+  <data name="CloseToTray" xml:space="preserve">
+    <value>Keep running in the notification area when the window is closed</value>
+  </data>
+  <data name="CloseToTray_Hint" xml:space="preserve">
+    <value>Auto-sync goes on while the window is closed. RepoBoard ends with Exit in the menu of its icon in the notification area.</value>
+  </data>
+  <data name="Autostart" xml:space="preserve">
+    <value>Start with Windows</value>
+  </data>
+  <data name="Autostart_Hint" xml:space="preserve">
+    <value>Starts in the notification area when you sign in, without a window. The entry can also be switched off in the Task Manager.</value>
+  </data>
+  <data name="Notifications" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="Notifications_Hint" xml:space="preserve">
+    <value>Windows notifications about what auto-sync did. None while you look at the window: the activity log shows it there.</value>
+  </data>
+  <data name="Interval" xml:space="preserve">
+    <value>Auto-sync every</value>
+  </data>
+  <data name="Interval_Hint" xml:space="preserve">
+    <value>How often RepoBoard fetches the repositories with auto-fetch and fast-forwards those with auto-pull.</value>
+  </data>
+  <data name="Interval_Minutes" xml:space="preserve">
+    <value>{0} min</value>
+    <comment>{0} = minutes</comment>
+  </data>
+  <data name="Pause" xml:space="preserve">
+    <value>Pause auto-sync</value>
+  </data>
+  <data name="Pause_Hint" xml:space="preserve">
+    <value>Nothing is fetched or pulled until you resume or RepoBoard restarts. The status is still read, and every button works.</value>
+  </data>
+  <data name="Scan" xml:space="preserve">
+    <value>Find repositories in a folder</value>
+  </data>
+  <data name="CleanUp" xml:space="preserve">
+    <value>Clean up the branches of all repositories</value>
+  </data>
+</root>
