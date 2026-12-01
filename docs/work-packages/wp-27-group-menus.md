@@ -39,6 +39,17 @@ Eigene Instanz (`--data-dir`, Scratch-Repos `api`, `web`, `blog`, `tools`, Grupp
 - Log ohne `[ERR]`/`[WRN]`.
 - **Nicht geprüft:** „Gruppe entfernen“ und „Repos holen…“ aus dem Menü (unveränderte Wege aus WP-11), helles Theme, Englisch.
 
+## Nachtrag: Code-Review (2026-12-01)
+Unabhängiger Reviewer über den Branch (`6bf0011..6accd84`), ein zweiter Durchgang über die Fixes (`6accd84..5963614`). Kein S-Befund. Entscheidung des Nutzers: „Alle beheben“.
+1. **M1 – Doppelklick auf einen Menüeintrag trifft die Zeile darunter (Verdacht):** nicht nachgestellt, nichts geändert. Auf dem alten Build mit echter Windows-Eingabe (`Invoke-RealClick.ps1 -Clicks 2`, Abstand 60, 200 und 400 ms über das neue `-GapMs`) auf einen Gruppen-Chip und „Nach unten“ gedoppelt; unter dem Punkt lag danach der Pull-Knopf einer Zeile ohne Upstream, der beim Einzelklick sichtbar „kein Upstream“ meldet – beim Doppelklick nie. Ein schon gebauter Klickschutz in `dom.js` ist wieder heraus.
+2. **K1 – Menü erbt Tooltip, Mauszeiger und Hover seiner Zeile:** behoben (`title=""` an Hintergrund und Menü, `cursor: default`, `:hover:has(.popover)`); mit echter Eingabe nachgeprüft.
+3. **K2 – lange Namen ohne Tooltip:** behoben (Kopfname, Menüköpfe, über `VisibleText`).
+4. **K3 – `MenuPlacement` ohne Test:** `MenuPlacementTests`.
+5. **K4 – Tab verließ das offene Menü:** behoben, Tab und Shift+Tab kreisen in `menuKeys`; mit echter Taste nachgeprüft.
+6. **K5 – Leerzeile im CHANGELOG:** behoben.
+7. **Vorher schon da – abgelehnter Name roh in der Meldung:** behoben, `GroupNameDialog` zeigt die Meldung über `VisibleText`.
+8. **Zweiter Durchgang:** Leerzeile am Ende von `dom.js` entfernt; dieser Nachtrag und zwei Halbsätze in `.claude/rules/ui.md`.
+
 ## Offen
 - Weitere Einträge im Repo-Menü (Ordner, Terminal, Editor, Entfernen) wie in FerretSharps Verbindungsmenü? – Backlog.
 - Einstellungen wie in FerretSharp – eigenes Paket (Backlog).
