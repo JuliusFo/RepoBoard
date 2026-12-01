@@ -34,7 +34,7 @@
         }
         @if (_problem is { } problem)
         {
-            <div class="note failed" role="alert">@problem</div>
+            <div class="note failed" role="alert">@VisibleText.Of(problem)</div>
         }
     </div>
     <footer>
