@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
 using System.IO;
+using System.Runtime.CompilerServices;
 using RepoBoard.Core;
 using RepoBoard.UI.State;
 using Velopack;
+using Velopack.Logging;
 using Velopack.Sources;
 
 namespace RepoBoard.App.Services;
@@ -10,7 +12,8 @@ namespace RepoBoard.App.Services;
 /// <summary>
 /// Updates with Velopack (WP-10, ADR 0007; as FerretSharp's) from the releases of the public GitHub repository, without a
 /// token (60 requests per hour and address). <c>--update-source=&lt;folder&gt;</c> reads a local folder instead, for testing
-/// an update without GitHub.
+/// an update without GitHub. The release notes of the versions between the installed one and the newest come from the
+/// release feed the check reads anyway (<see cref="FeedRecorder"/>), not from the delta packages as in FerretSharp.
 /// </summary>
 internal sealed class VelopackUpdater : IAppUpdater
 {
@@ -29,7 +32,7 @@ internal sealed class VelopackUpdater : IAppUpdater
         IUpdateSource source = string.IsNullOrWhiteSpace(folder)
             ? new GithubSource(ProjectSite.Url, accessToken: null, prerelease: false)
             : new SimpleFileSource(new DirectoryInfo(Path.GetFullPath(folder)));
-        _manager = new UpdateManager(source);
+        _manager = new UpdateManager(new FeedRecorder(source));
         _restartArguments = [.. CommandLine.Restart(args)];
     }
 
@@ -40,6 +43,7 @@ internal sealed class VelopackUpdater : IAppUpdater
 
     public async Task<AppUpdate?> CheckAsync(CancellationToken cancellationToken)
     {
+        var feed = FeedRecorder.Record();
         if (await _manager.CheckForUpdatesAsync() is not { } found)
         {
             return null;
@@ -47,9 +51,12 @@ internal sealed class VelopackUpdater : IAppUpdater
 
         var target = Notes(found.TargetFullRelease);
         _found[target.Version] = found;
-        // The delta packages after the installed version up to the target each carry their version's notes. None without a
-        // full package of the installed version (portable) or without a delta for the target: then only the target's notes.
-        return AppUpdate.From(target, found.DeltasToTarget.Select(Notes));
+        // Every package of the feed carries its version's notes, so the versions after the installed one show also without
+        // a local full package (portable) or deltas, which were the only source before (they need both). Without a feed (a
+        // source that reads it elsewhere) or an installed version the deltas as before.
+        return feed.Value is { } assets && _manager.CurrentVersion is { } installed
+            ? AppUpdate.FromFeed(installed.ToString(), target, assets.Select(Notes))
+            : AppUpdate.From(target, found.DeltasToTarget.Select(Notes));
     }
 
     public Task DownloadAsync(AppUpdate update, Action<int> progress, CancellationToken cancellationToken)
@@ -70,4 +77,34 @@ internal sealed class VelopackUpdater : IAppUpdater
     }
 
     private static VersionNotes Notes(VelopackAsset asset) => new(asset.Version.ToString(), asset.NotesMarkdown);
+
+    /// <summary>
+    /// Hands the release feed of a check to the caller as well: <see cref="UpdateManager.CheckForUpdatesAsync"/> reads it,
+    /// but returns only the target and the deltas from the local full package. No second request (GitHub's limit without a
+    /// token); the feed covers what the source lists, for GitHub the last 10 releases.
+    /// </summary>
+    private sealed class FeedRecorder(IUpdateSource inner) : IUpdateSource
+    {
+        /// <summary>The box of the check in this async flow: a check abandoned after its time limit fills only its own.</summary>
+        private static readonly AsyncLocal<StrongBox<VelopackAsset[]?>?> Current = new();
+
+        /// <summary>A box the next feed read in this async flow is put into.</summary>
+        public static StrongBox<VelopackAsset[]?> Record() => Current.Value = new StrongBox<VelopackAsset[]?>();
+
+        public async Task<VelopackAssetFeed> GetReleaseFeed(
+            IVelopackLogger logger, string? appId, string channel, Guid? stagingId = null, VelopackAsset? latestLocalRelease = null)
+        {
+            var feed = await inner.GetReleaseFeed(logger, appId, channel, stagingId, latestLocalRelease);
+            if (Current.Value is { } box)
+            {
+                box.Value = feed.Assets;
+            }
+
+            return feed;
+        }
+
+        public Task DownloadReleaseEntry(
+            IVelopackLogger logger, VelopackAsset releaseEntry, string localFile, Action<int> progress, CancellationToken cancelToken = default) =>
+            inner.DownloadReleaseEntry(logger, releaseEntry, localFile, progress, cancelToken);
+    }
 }
