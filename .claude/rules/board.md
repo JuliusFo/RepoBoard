@@ -37,7 +37,7 @@ Invarianten: `CLAUDE.md` §2; Begründungen: ADR 0003 (Auto-Sync), ADR 0011 (Dat
 - Ein übersprungenes Lesen kommt mit der Zeit seiner Änderung zurück (`ChangeDebouncer.Retry`), nicht mit der des neuen Versuchs: das Lesen am Ende der Operation deckt es dann schon ab (Review 0.4.0, A14). Der Takt liest ein Repo ohne Wächter erst, wenn sein Status `UnwatchedRefresh` alt ist, und wartet nie auf den Auto-Sync (offline dauert der Minuten; Code-Review R1).
 
 ## Reihenfolge
-- Die Reihenfolge von `_repos` ist die des Nutzers (die Liste `repos` in `config.json`, Nachtrag ADR 0018): nie sortieren, neue ans Ende. Wer die Gruppe wechselt, kommt ans Ende der Liste (`ToEnd`) – sonst stünde er in der neuen Gruppe dort, wo die Liste ihn zufällig hat. Reihenfolge ändern nur unter `_groupsLock` und über `ImmutableInterlocked.Update` (das Hinzufügen und Entfernen läuft ohne die Sperre).
+- Die Reihenfolge von `_repos` ist die des Nutzers (die Liste `repos` in `config.json`, Nachtrag ADR 0018): nie sortieren, neue ans Ende. Wer die Gruppe wechselt, kommt ans Ende der Liste (`ToEnd`) – sonst stünde er in der neuen Gruppe dort, wo die Liste ihn zufällig hat. Auf den eigenen Gruppenkopf gezogen ebenfalls (`MoveToEndOfGroupAsync`, sonst leuchtete der Kopf auf und nichts geschah); über Menü oder Dialog behält ein Repo, das schon drin ist, seinen Platz (`SetGroupAsync`; Code-Review feat/repo-order). Reihenfolge ändern nur unter `_groupsLock` und über `ImmutableInterlocked.Update` (das Hinzufügen und Entfernen läuft ohne die Sperre).
 
 ## Pfade und Scan
 - „Derselbe Pfad?“ und „liegt darunter?“ nur über `Core/IO/Paths`; die Konfiguration hält volle Pfade (Review 0.4.0, B3, A23).
