@@ -193,3 +193,28 @@ export function listKeys(root) {
     next.click();
   }, true); // captured: the diff and commit panes keep their keys to themselves (Esc), not from this
 }
+
+/**
+ * The detail view keeps the keyboard (WP-29, E2E): when a question closes, or the button that had the focus goes with the
+ * status (an operation aborted), the focus falls to the body – outside the page, so Esc no longer went back. A key pressed
+ * there gives the page the focus first; Escape then reaches it as if pressed on it, Tab goes on from it. Not while a
+ * dialog or menu is open (they keep their keys), and gone with the page.
+ */
+export function pageKeys(root) {
+  if (!root || root.dataset.pageKeys === 'on') return;
+  root.dataset.pageKeys = 'on';
+  const onKey = e => {
+    if (!root.isConnected) {
+      document.removeEventListener('keydown', onKey, true);
+      return;
+    }
+    if (e.target !== document.body || e.isComposing || document.querySelector('.dialog, .popover')) return;
+    root.focus({ preventScroll: true });
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      root.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, code: e.code, bubbles: true, cancelable: true }));
+    }
+  };
+  document.addEventListener('keydown', onKey, true);
+}

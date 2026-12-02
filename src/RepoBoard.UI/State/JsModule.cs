@@ -114,3 +114,16 @@ public static class ListKeys
         await dom.InvokeAsync<object?>("listKeys", root);
     }
 }
+
+/// <summary>
+/// The detail view takes the focus back when it fell to the body – a question closed, the focused button went with the status –
+/// so Esc still goes back to the board (WP-29, dom.js pageKeys). Installed once per detail view; gone with it.
+/// </summary>
+public static class PageKeys
+{
+    public static async Task InstallAsync(IJSRuntime js, Microsoft.AspNetCore.Components.ElementReference root)
+    {
+        await using var dom = new DomModule(js);
+        await dom.InvokeAsync<object?>("pageKeys", root);
+    }
+}
