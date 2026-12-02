@@ -15,7 +15,7 @@
   --text: #1d1d22;
   --muted: #6b6b76;
   --faint: #80808a;
-  --accent: #3b6fe0;
+  --accent: #3563d4; /* 4.6:1 on --accent-weak over white (#3b6fe0 was 4.0; review 1.3.0, A25) */
   --accent-text: #ffffff;
   /* At least 4.5:1 on their own weak fill and on the surface in the light mode too (review 0.4.0, A28). */
   --danger: #b83232;
@@ -655,7 +655,6 @@ code { font-family: var(--mono); font-size: 12px; }
 }
 .ctx-fact .icon { width: 11px; height: 11px; flex: none; }
 .ctx-fact.path { font-family: var(--mono); font-size: 11px; }
-.ctx-fact.accent { color: var(--accent); background: var(--accent-weak); }
 .ctx-fact.warn { color: var(--warn); background: var(--warn-weak); }
 .ctx-section { padding: 2px 0 4px; }
 .ctx-label { padding: 6px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--faint); }

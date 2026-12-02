@@ -19,6 +19,8 @@ public sealed class SettingsCatalogTests
         Assert.Equal(Enum.GetValues<SettingKey>(), entries.Select(e => e.Key).Order());
         Assert.Equal(Enum.GetValues<SettingsPart>(), entries.Select(e => e.Part).Distinct().Order());
         Assert.Equal(Enum.GetValues<SettingsPart>(), SettingsCatalog.Parts.Select(p => p.Part));
+        // The rows take their texts from here (review 1.3.0, B6): an action row has its button, and the search finds it.
+        Assert.All(entries.Where(e => e.Key is SettingKey.Scan or SettingKey.CleanUpBranches), e => Assert.Contains(e.Button!, e.Words));
     }
 
     /// <summary>A build shows neither "Check automatically" nor its interval: the search must not find them (FerretSharp WP-34 review).</summary>

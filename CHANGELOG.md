@@ -5,6 +5,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+### Security
+
+- “Scan folder” lets git itself read each repository’s configuration and index – from an empty git folder of RepoBoard’s own, never in the repository – instead of its own reader, which read them differently from git four times; a value like `"/"/host/share` for a file on another computer’s share no longer passes. A proxy, a certificate authority of the repository’s own, `sslVerify = false`, a bundle URI and a gc hook are no longer called harmless: with a proxy and `sslVerify = false` a repository from an archive could pass your GitHub token to whoever runs the proxy. A nested repository at a submodule entry without `.gitmodules` (its fsmonitor ran on the first status), a quoted object folder on a share and a `.git` naming a neighbouring repository are named too.
+- An ignored file whose name differs only in case from an incoming one (`.ENV` against `.env`) is no longer overwritten by a pull, auto-pull, branch switch, merge or rebase on Windows.
+
+### Changed
+
+- A pull by click is checked like auto-pull: it no longer fast-forwards under a stopped revert or rebase, and says why for a detached HEAD or a deleted upstream; a click that waited for an auto-pull no longer reports its commits a second time.
+- Auto-pull fetches the upstream’s remote first and the other remotes after it: a second remote that does not answer no longer keeps every auto-pull out.
+- A dragged group lands right before the group it is dropped on, where the line shows (dragged down it went below it).
+- Renaming a group onto another group’s name and pressing Enter moves the focus to “Merge” first; a second Enter merges.
+- Smaller packages: the app no longer ships the Windows Runtime projection (24 MB) it never used.
+
+### Fixed
+
+- Exiting while a git operation runs keeps the window away and starts nothing new; a second start meanwhile waits and takes over once RepoBoard has ended, instead of being lost.
+- The second click of a double click on a dialog’s button no longer lands on the board behind it (it switched on a row’s auto-fetch).
+- The right-click menu of a group shows the color just picked; repeated connection failures over HTTPS are reported once, not with every auto-fetch; a hook that leaves a program running no longer holds the repository for three minutes and fails a pull that worked; taking a repository off the board waits for its running operation; “Move up/down” have icons of their own; “behind” in a group’s menu has the color of the table.
+- Programs RepoBoard starts (terminal, VS Code, git hooks) no longer inherit its WebView background color.
+
 ## [1.3.0] - 2026-12-01
 
 ### Added

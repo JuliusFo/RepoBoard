@@ -87,7 +87,7 @@ public sealed class ConfigStore(string file, TimeProvider time)
                 {
                     Path = Paths.Full(r.Path),
                     // The group's own spelling: "work" by hand finds "Work".
-                    Group = groups.FirstOrDefault(g => RepoGroup.Names.Equals(g.Name, RepoGroup.Clean(r.Group)))?.Name,
+                    Group = RepoGroup.Find(groups, RepoGroup.Clean(r.Group))?.Name,
                 })
                 .DistinctBy(r => r.Path, Paths.Comparer)],
             Groups = groups,

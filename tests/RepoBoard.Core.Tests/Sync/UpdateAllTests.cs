@@ -69,6 +69,7 @@ public sealed class UpdateAllTests : IDisposable
     [InlineData("untracked")]
     [InlineData("case")]
     [InlineData("upstream gone")]
+    [InlineData("merge running")]
     [InlineData("closing")]
     public async Task What_a_pull_must_not_do_is_skipped_with_the_reason(string state)
     {
@@ -112,6 +113,16 @@ public sealed class UpdateAllTests : IDisposable
                 GitSandbox.Git(_git.Theirs, "push", "origin", "--delete", "feature");
                 expected = TextFormat.Format(SyncText.Update_UpstreamGone, "origin/feature");
                 break;
+            // Review 1.3.0, C8: read from the git folder now – a merge started in the terminal (not detached, no conflict) was
+            // a failure from git's refusal, not a reason, had the last status been asked.
+            case "merge running":
+                GitSandbox.Git(_git.Mine, "switch", "-c", "side");
+                GitSandbox.Commit(_git.Mine, "side.txt", "side");
+                GitSandbox.Git(_git.Mine, "switch", "main");
+                await _board.RefreshAsync(repo, Ct);
+                GitSandbox.Git(_git.Mine, "merge", "--no-commit", "--no-ff", "side");
+                expected = TextFormat.Format(SyncText.Blocker_Operation, OperationText.Name(GitOperation.Merge));
+                break;
             // Code review WP-11, M2: RepoBoard ending starts nothing more – the exit waits only for what runs.
             case "closing":
                 _board.BeginClosing();
@@ -125,7 +136,11 @@ public sealed class UpdateAllTests : IDisposable
                 break;
         }
 
-        await _board.RefreshAsync(repo, Ct);
+        if (state != "merge running") // the merge: as the last status did not see it
+        {
+            await _board.RefreshAsync(repo, Ct);
+        }
+
         var head = GitSandbox.Git(_git.Mine, "rev-parse", "HEAD");
 
         var result = Assert.Single(await _board.UpdateManyAsync(_board.Repos, Ct));
@@ -278,6 +293,25 @@ public sealed class UpdateAllTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_git.Mine, "b.txt")));
     }
 
+    /// <summary>
+    /// Review 1.3.0, C7: the push target is for the status the row shows – "Update all" and the gates read their own status
+    /// without it (code review of the push fix, N1, N2: asked there, every status read in a gate started a second process).
+    /// </summary>
+    [Fact]
+    public async Task Update_all_does_not_ask_for_the_push_target()
+    {
+        var runner = new WatchingGit();
+        var board = new BoardService(new GitClient(runner), new ConfigStore(Path.Combine(_git.Root, "watch.json"), _time), _time);
+        await board.AddAsync([_git.Mine], Ct);
+        TheyPush();
+        var asked = runner.PushTargetAsks;
+
+        var result = Assert.Single(await board.UpdateManyAsync(board.Repos, Ct));
+
+        Assert.Equal(UpdateOutcome.Updated, result.Outcome);
+        Assert.Equal(asked, runner.PushTargetAsks); // the row's read after it knows it already (A19)
+    }
+
     /// <summary>Runs git and records each call's folder and command; <see cref="On"/> runs as its command starts.</summary>
     private sealed class WatchingGit : GitRunner
     {
@@ -287,11 +321,21 @@ public sealed class UpdateAllTests : IDisposable
 
         public (string Command, Action Do)? On { get; set; }
 
+        /// <summary>How often the push target was asked (<c>%(push:remotename)</c>).</summary>
+        public int PushTargetAsks => Volatile.Read(ref _pushTargetAsks);
+
+        private int _pushTargetAsks;
+
         public override Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> args, GitCallMode mode, TimeSpan timeout,
             string? input, CancellationToken cancellationToken)
         {
             var command = Command(args);
             Calls.Enqueue((workingDirectory, command));
+            if (args.Any(a => a.Contains("%(push:remotename)", StringComparison.Ordinal)))
+            {
+                Interlocked.Increment(ref _pushTargetAsks);
+            }
+
             if (On is { } on && on.Command == command)
             {
                 on.Do();

@@ -4,12 +4,12 @@
 
 <section class="settings-section">
     <h2>@SettingsText.Part_General</h2>
-    <SettingsChoice TValue="bool" Filter="Filter" Key="SettingKey.CloseToTray" Label="@SettingsText.CloseToTray" Hint="@SettingsText.CloseToTray_Hint"
+    <SettingsChoice TValue="bool" Filter="Filter" Key="SettingKey.CloseToTray"
                     Options="SettingsOptions.OnOff" Value="Settings.CloseToTray"
                     OnChange="on => GuardAsync(() => Board.UpdateSettingsAsync(s => s with { CloseToTray = on }, default))" />
-    <SettingsChoice TValue="bool" Filter="Filter" Key="SettingKey.Autostart" Label="@SettingsText.Autostart" Hint="@SettingsText.Autostart_Hint"
+    <SettingsChoice TValue="bool" Filter="Filter" Key="SettingKey.Autostart"
                     Options="SettingsOptions.OnOff" Value="_autostart" OnChange="SetAutostart" />
-    <SettingsChoice TValue="NotificationLevel" Filter="Filter" Key="SettingKey.Notifications" Label="@SettingsText.Notifications" Hint="@SettingsText.Notifications_Hint"
+    <SettingsChoice TValue="NotificationLevel" Filter="Filter" Key="SettingKey.Notifications"
                     Options="SettingsOptions.Notifications" Value="Settings.Notifications"
                     OnChange="level => GuardAsync(() => Board.UpdateSettingsAsync(s => s with { Notifications = level }, default))" />
 </section>

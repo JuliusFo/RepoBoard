@@ -1,4 +1,5 @@
 using System.Globalization;
+using RepoBoard.Core.IO;
 using RepoBoard.Core.Resources;
 
 namespace RepoBoard.Core.Git;
@@ -53,6 +54,50 @@ public sealed class GitClient(GitRunner runner)
 
         return (null, null);
     }
+
+    /// <summary>
+    /// The settings in <paramref name="file"/> as git reads them (quotes, escapes, continuations), each as key and value – a
+    /// key without value has null. Run with a git folder of RepoBoard's own (<paramref name="helperGitDir"/>, see
+    /// <see cref="Repos.ScanReader"/>), never in the repository: nothing of the repository's runs, and git looks for no
+    /// repository around the folder. Null if git refuses the file (review 1.3.0, A8: RepoBoard's own reader read it
+    /// differently from git four times).
+    /// </summary>
+    public async Task<IReadOnlyList<(string Key, string? Value)>?> ConfigFileAsync(string helperGitDir, string file, CancellationToken ct)
+    {
+        var result = await runner.RunAsync(helperGitDir, ["--git-dir=" + helperGitDir, "config", "--file", file, "--list", "--null", "--no-includes"],
+            GitCallMode.Background, GitRunner.LocalTimeout, null, ct);
+        return result.Success ? ParseConfigList(result.Output) : null;
+    }
+
+    /// <summary>The output of <c>config --list --null</c>: <c>key\nvalue\0</c>, or <c>key\0</c> without a value.</summary>
+    internal static IReadOnlyList<(string Key, string? Value)> ParseConfigList(string output) =>
+    [
+        .. output.Split('\0', StringSplitOptions.RemoveEmptyEntries).Select(entry => entry.IndexOf('\n') is var at and >= 0
+            ? (entry[..at], (string?)entry[(at + 1)..])
+            : (entry, null)),
+    ];
+
+    /// <summary>
+    /// The gitlinks (submodule entries, mode 160000) in the index that lies in <paramref name="helperGitDir"/> – a copy of a
+    /// scanned repository's, read by git without that repository's settings (review 1.3.0, A2). Null if git cannot read it
+    /// (a split index, a sparse one). Without the fsmonitor: a <c>core.fsmonitor=true</c> of the user's started a daemon on
+    /// the helper folder with every scan, and the folder stayed (code review R3, reproduced).
+    /// </summary>
+    public async Task<IReadOnlyList<string>?> GitlinksAsync(string helperGitDir, CancellationToken ct)
+    {
+        var result = await runner.RunAsync(helperGitDir, ["-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "--git-dir=" + helperGitDir, "ls-files", "--stage", "-z"],
+            GitCallMode.Background, GitRunner.LocalTimeout, null, ct);
+        return result.Success ? ParseGitlinks(result.Output) : null;
+    }
+
+    /// <summary>The paths of mode 160000 in <c>ls-files --stage -z</c> (<c>mode id stage\tpath\0</c>).</summary>
+    internal static IReadOnlyList<string> ParseGitlinks(string output) =>
+    [
+        .. output.Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Where(entry => entry.StartsWith("160000 ", StringComparison.Ordinal) && entry.Contains('\t'))
+            .Select(entry => entry[(entry.IndexOf('\t') + 1)..])
+            .Distinct(),
+    ];
 
     public async Task<string?> GitDirAsync(string repo, CancellationToken ct)
     {
@@ -110,6 +155,31 @@ public sealed class GitClient(GitRunner runner)
         remote.Length > 0 && !remote.StartsWith('-')
             ? Network(repo, mode, ct, "fetch", "--prune", "--", remote)
             : Task.FromResult(GitResult.Failed(SyncText.Blocker_NoUpstream));
+
+    /// <summary>
+    /// Only <paramref name="remotes"/> (<c>--multiple</c>): auto-pull's other remotes after the upstream's own, which
+    /// <c>--all</c> fetched a second time with every tick (code review R3). Nothing to fetch for none.
+    /// </summary>
+    public Task<GitResult> FetchRemotesAsync(string repo, IReadOnlyList<string> remotes, GitCallMode mode, CancellationToken ct) =>
+        remotes.Count == 0 ? Task.FromResult(new GitResult(0, "", ""))
+        : remotes.Any(r => r.Length == 0 || r.StartsWith('-')) ? Task.FromResult(GitResult.Failed(SyncText.Blocker_NoUpstream))
+        : Network(repo, mode, ct, ["fetch", "--prune", "--multiple", "--", .. remotes]);
+
+    /// <summary>
+    /// The remotes <c>fetch --all</c> fetches: all but those with <c>remote.&lt;name&gt;.skipFetchAll</c> or
+    /// <c>skipDefaultUpdate</c> – <c>--multiple</c> with their names fetched those too, a remote the user had taken out on
+    /// purpose (behind a VPN, on a share) with every tick (second pass of the code review R3, reproduced).
+    /// </summary>
+    public async Task<IReadOnlyList<string>> RemotesForAllAsync(string repo, CancellationToken ct)
+    {
+        var remotes = await RemotesAsync(repo, ct);
+        var skips = await Local(repo, ct, "config", "--null", "--get-regexp", @"^remote\..*\.(skipfetchall|skipdefaultupdate)$");
+        var skipped = (skips.Success ? ParseConfigList(skips.Output) : [])
+            .Where(s => s.Value is null || s.Value.ToLowerInvariant() is "true" or "yes" or "on" or "1")
+            .Select(s => s.Key["remote.".Length..s.Key.LastIndexOf('.')])
+            .ToHashSet(StringComparer.Ordinal);
+        return [.. remotes.Where(r => !skipped.Contains(r))];
+    }
 
     /// <summary>The remote of HEAD's upstream (<c>branch.&lt;name&gt;.remote</c>, may be a URL or "."); null without one.</summary>
     public async Task<string?> UpstreamRemoteAsync(string repo, CancellationToken ct)
@@ -553,11 +623,20 @@ public sealed class GitClient(GitRunner runner)
     /// </summary>
     public async Task<IReadOnlyList<string>?> IgnoredAmongAsync(string repo, IReadOnlyList<string> paths, CancellationToken ct)
     {
-        // In batches: a commit with thousands of files would pass the command line's limit on Windows (32,767 characters).
+        // Where file names ignore case (Windows), git's checkout writes config.json over an ignored Config.json, but a
+        // pathspec matches by case even with core.ignorecase: :(literal,icase) per path, as the file system compares
+        // (review 1.3.0, A3, reproduced). ls-files starts no hooks, so the magic per path changes nothing else.
+        var icase = Paths.Comparison == StringComparison.OrdinalIgnoreCase;
+        IReadOnlyList<string> specs = icase ? [.. paths.Select(p => ":(literal,icase)" + p)] : paths;
+        // In batches of the arguments as they go to git, prefix included: a commit with thousands of files would pass the
+        // command line's limit on Windows (32,767 characters) – measured on the bare paths, 1500 short ones did (code review R3).
         var ignored = new List<string>();
-        foreach (var batch in Batches(paths, 16_000))
+        foreach (var batch in Batches(specs, 16_000))
         {
-            var result = await Local(repo, ct, [LiteralPaths, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", .. batch]);
+            string[] args = icase
+                ? ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", .. batch]
+                : [LiteralPaths, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", .. batch];
+            var result = await Local(repo, ct, args);
             if (!result.Success)
             {
                 return null;
@@ -739,9 +818,12 @@ public sealed class GitClient(GitRunner runner)
     /// <summary>
     /// The paths a checkout of <paramref name="commit"/> writes or removes: the difference between HEAD and it, or – before
     /// the first commit – all its files. For a fast-forward and a branch switch, which overwrite an ignored file there without a
-    /// word (review 0.5.0, A4). Null if git fails.
+    /// word (review 0.5.0, A4). Null if git fails. In a partial clone git loads the trees of fetched commits here, over the
+    /// network: as <paramref name="mode"/> says (auto-pull: never a sign-in window) and with the network's time limit
+    /// (review 1.3.0, A17, reproduced).
     /// </summary>
-    public async Task<IReadOnlyList<string>?> PathsToAsync(string repo, string commit, CancellationToken ct)
+    public async Task<IReadOnlyList<string>?> PathsToAsync(string repo, string commit, CancellationToken ct,
+        GitCallMode mode = GitCallMode.Interactive)
     {
         if (!IsCommitId(commit))
         {
@@ -749,8 +831,8 @@ public sealed class GitClient(GitRunner runner)
         }
 
         var result = await CommitOfAsync(repo, "HEAD", ct) is null
-            ? await Local(repo, ct, "ls-tree", "-r", "--name-only", "-z", commit, "--")
-            : await Local(repo, ct, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "HEAD", commit, "--");
+            ? await Network(repo, mode, ct, "ls-tree", "-r", "--name-only", "-z", commit, "--")
+            : await Network(repo, mode, ct, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "HEAD", commit, "--");
         return result.Success ? result.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries) : null;
     }
 

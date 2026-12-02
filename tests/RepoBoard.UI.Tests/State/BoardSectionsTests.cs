@@ -55,14 +55,17 @@ public sealed class BoardSectionsTests
         Assert.Equal(expected, Shape(BoardSections.Of(Repos, groups, BoardFilterKind.All, search, ungroupedOpen: false)));
     }
 
-    /// <summary>A dragged group takes the target's place: before it dragged up, after it dragged down; onto "no group" to the end.</summary>
+    /// <summary>
+    /// A dragged group lands right before the one it is dropped on, where the line shows – dragged down it landed after it
+    /// (review 1.3.0, A22); onto "no group" to the end. The index is one in the list without the dragged group.
+    /// </summary>
     [Theory]
     [InlineData("C", "A", 0)]
-    [InlineData("A", "C", 2)]
-    [InlineData("A", "b", 1)]
+    [InlineData("A", "C", 1)] // B, A, C
+    [InlineData("A", "b", 0)] // right before B is where it is
     [InlineData("A", null, 2)]
     [InlineData("Gone", "A", -1)]
-    public void A_dragged_group_takes_the_place_of_the_one_it_is_dropped_on(string dragged, string? target, int index) =>
+    public void A_dragged_group_lands_before_the_one_it_is_dropped_on(string dragged, string? target, int index) =>
         Assert.Equal(index, BoardSections.MoveIndex([new("A"), new("B"), new("C")], dragged, target));
 
     /// <summary>
@@ -81,6 +84,20 @@ public sealed class BoardSectionsTests
     [InlineData(null, false, null, null, false)]
     public void A_dropped_repository_goes_into_the_group_or_before_or_after_the_row(string? drop, bool drops, string? group, string? path, bool after) =>
         Assert.Equal(drops ? new RepoDrop(group, path, after) : null, BoardSections.ParseRepoDrop(drop));
+
+    /// <summary>
+    /// What a header and a row put in data-drop is what the drop reads (review 1.3.0, C6): with the literals above only, a
+    /// changed prefix in RowDrop left every drop on a row without effect, and the tests green.
+    /// </summary>
+    [Fact]
+    public void What_a_header_and_a_row_name_is_what_a_drop_reads()
+    {
+        var repo = Repo("api");
+
+        Assert.Equal(new RepoDrop("Work", null, false), BoardSections.ParseRepoDrop(BoardSections.HeaderDrop("Work")));
+        Assert.Equal(new RepoDrop(null, null, false), BoardSections.ParseRepoDrop(BoardSections.HeaderDrop(null)));
+        Assert.Equal(new RepoDrop(null, repo.Path, true), BoardSections.ParseRepoDrop(">" + BoardSections.RowDrop(repo)));
+    }
 
     [Theory]
     [InlineData("", true)]

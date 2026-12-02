@@ -29,6 +29,27 @@ public sealed record RepoGroup(
         var cleaned = new string((name ?? "").Where(c => !char.IsControl(c)).ToArray()).Trim();
         return cleaned.Length is 0 or > MaxNameLength ? null : cleaned;
     }
+
+    /// <summary>
+    /// The group named <paramref name="name"/> in <paramref name="groups"/> (compared as <see cref="Names"/>); null if none.
+    /// The one lookup for Core and UI: a change of the comparison lands everywhere (review 1.3.0, B4).
+    /// </summary>
+    public static RepoGroup? Find(IEnumerable<RepoGroup> groups, string? name) =>
+        name is null ? null : groups.FirstOrDefault(g => Names.Equals(g.Name, name));
+
+    /// <summary>Where the group named <paramref name="name"/> is in <paramref name="groups"/>; -1 if it is not there.</summary>
+    public static int IndexIn(IReadOnlyList<RepoGroup> groups, string? name)
+    {
+        for (var i = 0; name is not null && i < groups.Count; i++)
+        {
+            if (Names.Equals(groups[i].Name, name))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
 }
 
 /// <summary>

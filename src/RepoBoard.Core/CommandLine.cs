@@ -84,6 +84,17 @@ public static class CommandLine
         _ => windows.TwoLetterISOLanguageName == "de" ? CultureInfo.GetCultureInfo("de") : CultureInfo.GetCultureInfo("en"),
     };
 
+    /// <summary>
+    /// The colour scheme <c>--theme=dark|light</c> forces for this session; null without it or with another value. Read here
+    /// like <c>--lang</c>, one way for both (review 1.3.0, B7).
+    /// </summary>
+    public static Repos.ColorScheme? ThemeOverride(IEnumerable<string> args) => ValueOf(args, Theme)?.ToLowerInvariant() switch
+    {
+        "dark" => Repos.ColorScheme.Dark,
+        "light" => Repos.ColorScheme.Light,
+        _ => null,
+    };
+
     /// <summary>The language <c>--lang=en|de</c> forces for this session; null without it or with another value.</summary>
     public static CultureInfo? LanguageOverride(IEnumerable<string> args) => ValueOf(args, Language)?.ToLowerInvariant() switch
     {

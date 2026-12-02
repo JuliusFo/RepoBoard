@@ -28,14 +28,15 @@ public enum RepoRuns
     GitDirOnShare,
 
     /// <summary>
-    /// Its <c>.git</c> file names the git folder of another repository outside the scanned folder (not a linked worktree):
-    /// a commit there writes into that repository (review 0.5.0, A11).
+    /// Its <c>.git</c> file names the git folder of another repository (not a linked worktree), outside the scanned folder or
+    /// in it: a commit there writes into that repository (review 0.5.0, A11; review 1.3.0, A10).
     /// </summary>
     GitDirElsewhere,
 }
 
 /// <summary>
-/// A repository a scan found, read without git – git would already run what its configuration names (review 0.4.0, A9).
+/// A repository a scan found, read without running git in it – git would already run what its configuration names (review
+/// 0.4.0, A9; review 1.3.0, A8).
 /// </summary>
 /// <param name="Path">The folder found (a repository or a linked worktree).</param>
 /// <param name="Board">The folder that goes on the board: the repository itself, or the main worktree of a linked one.</param>

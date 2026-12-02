@@ -38,6 +38,24 @@ internal static partial class ResourceChecks
     [GeneratedRegex(@"\{\d")]
     private static partial Regex Placeholder();
 
+    /// <summary>
+    /// The keys of <paramref name="textClass"/> no source under <c>src</c> names as <c>Class.Key</c> (review 1.3.0, B8: two
+    /// texts were left over from WP-11 and WP-28, and "every key is used" was a claim nobody checked).
+    /// </summary>
+    public static IReadOnlyList<string> Unused(Type textClass)
+    {
+        var manager = (ResourceManager)textClass
+            .GetProperty("ResourceManager", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)!
+            .GetValue(null)!;
+        var keys = Read(manager, CultureInfo.InvariantCulture)!.Keys;
+        var sources = string.Join('\n', Directory.EnumerateFiles(Path.Combine(Repository.Root, "src"), "*.*", SearchOption.AllDirectories)
+            .Where(f => (f.EndsWith(".cs", StringComparison.Ordinal) || f.EndsWith(".razor", StringComparison.Ordinal))
+                && !f.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(part => part is "obj" or "bin"))
+            .Select(File.ReadAllText));
+        return [.. keys.Where(key => !Regex.IsMatch(sources, $@"\b{textClass.Name}\.{Regex.Escape(key)}\b"))
+            .Order(StringComparer.Ordinal).Select(key => $"{textClass.Name}.{key}")];
+    }
+
     /// <summary>Everything wrong with the texts of one class, as readable lines; empty if all is well.</summary>
     public static IReadOnlyList<string> Problems(Type textClass)
     {

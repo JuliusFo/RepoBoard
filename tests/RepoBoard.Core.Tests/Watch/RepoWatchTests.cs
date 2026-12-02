@@ -191,9 +191,10 @@ public sealed class RepoWatchTests : IDisposable
             try
             {
                 File.WriteAllText(Path.Combine(_git.Mine, "new.txt"), "new");
-                // The watcher's read comes and is skipped while the test holds the gate. (An assert on the status here could not
-                // fail: nothing can read it meanwhile – review 0.4.0, C13.)
-                await Task.Delay(RepoWatchService.Longest, Ct);
+                // The watcher's read comes and is skipped while the test holds the gate – waited for, not a fixed time: on a slow
+                // machine the change came after the release, and the test passed without the retry (review 1.3.0, C4). (An
+                // assert on the status here could not fail: nothing can read it meanwhile – review 0.4.0, C13.)
+                await Wait.UntilAsync(() => watch.SkippedReads > 0, "the watcher's read skipped for the busy repository");
             }
             finally
             {

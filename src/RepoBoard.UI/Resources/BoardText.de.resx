@@ -39,9 +39,6 @@
   <data name="FetchAll" xml:space="preserve">
     <value>Alle fetchen</value>
   </data>
-  <data name="FetchAll_Hint" xml:space="preserve">
-    <value>git fetch --all --prune in allen Repos</value>
-  </data>
   <data name="Scan" xml:space="preserve">
     <value>Ordner scannen</value>
   </data>
@@ -730,7 +727,7 @@ Log: {1}</value>
     <value>sein Git-Ordner liegt auf der Freigabe eines anderen Rechners – erst nach dem Anhaken gelesen</value>
   </data>
   <data name="Scan_Runs_GitDirElsewhere" xml:space="preserve">
-    <value>sein .git zeigt auf den Git-Ordner eines anderen Repos außerhalb des gescannten Ordners – ein Commit hier schreibt in jenes Repo</value>
+    <value>sein .git zeigt auf den Git-Ordner eines anderen Repos – ein Commit hier schreibt in jenes Repo</value>
   </data>
   <data name="Discard_Hint" xml:space="preserve">
     <value>Änderungen an dieser Datei verwerfen …</value>
@@ -1189,5 +1186,8 @@ Log: {1}</value>
   </data>
   <data name="RepoMenu_SortAllByName_Hint" xml:space="preserve">
     <value>Bringt alle Repos in die Reihenfolge ihrer Namen; Ziehen oder „Nach oben“ und „Nach unten“ ändern sie wieder</value>
+  </data>
+  <data name="GroupName_NothingToSave" xml:space="preserve">
+    <value>Erst einen neuen Namen eingeben</value>
   </data>
 </root>

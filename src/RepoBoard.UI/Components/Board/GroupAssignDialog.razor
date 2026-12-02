@@ -52,15 +52,12 @@
     private string Title => Group is { } group ? TextFormat.Format(BoardText.Group_Assign_Title, VisibleText.Of(group)) : BoardText.Group_TakeOut_Title;
 
     /// <summary>Every repository not in the group, by the board's order of groups (the ones in none last), within each in the board's order.</summary>
-    protected override void OnInitialized()
-    {
-        var order = Board.Groups.Select(g => g.Name).ToList();
+    protected override void OnInitialized() =>
+        // The board's order as the board has it (review 1.3.0, B5: a copy of it here put a repository of an unknown group first).
         _selection = new PickSelection<RepoState>(
-            [.. Board.Repos
-                .Where(r => Group is null ? r.Entry.Group is not null : !RepoGroup.Names.Equals(r.Entry.Group, Group))
-                .OrderBy(r => r.Entry.Group is { } g ? order.FindIndex(n => RepoGroup.Names.Equals(n, g)) : int.MaxValue)],
+            [.. BoardSections.BoardOrder(Board.Repos, Board.Groups)
+                .Where(r => Group is null ? r.Entry.Group is not null : !RepoGroup.Names.Equals(r.Entry.Group, Group))],
             _ => false);
-    }
 
     private Task MoveAsync() => GuardAsync(async () =>
     {

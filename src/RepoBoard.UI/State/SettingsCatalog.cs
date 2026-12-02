@@ -26,7 +26,9 @@ public enum SettingKey
 
 /// <summary>One row of the settings page as the search sees it.</summary>
 /// <param name="Words">What the row shows besides label and hint (the options of a choice, the label of a button).</param>
-public sealed record SettingsEntry(SettingKey Key, SettingsPart Part, string Label, string Hint, IReadOnlyList<string> Words);
+/// <param name="Button">The button of an action row (<c>SettingsAction</c>); null for a choice (code review R3: it was the
+/// first of the words).</param>
+public sealed record SettingsEntry(SettingKey Key, SettingsPart Part, string Label, string Hint, IReadOnlyList<string> Words, string? Button = null);
 
 /// <summary>
 /// Everything the settings page shows, for its search (WP-28, from FerretSharp WP-34): one list, so a row the page shows
@@ -67,8 +69,8 @@ public static class SettingsCatalog
             new(SettingKey.Notifications, SettingsPart.General, SettingsText.Notifications, SettingsText.Notifications_Hint, Labels(SettingsOptions.Notifications)),
             new(SettingKey.AutoSyncInterval, SettingsPart.AutoSync, SettingsText.Interval, SettingsText.Interval_Hint, Labels(SettingsOptions.AutoSyncIntervals)),
             new(SettingKey.AutoSyncPause, SettingsPart.AutoSync, SettingsText.Pause, SettingsText.Pause_Hint, []),
-            new(SettingKey.Scan, SettingsPart.Repos, SettingsText.Scan, BoardText.Scan_Hint, [BoardText.Scan]),
-            new(SettingKey.CleanUpBranches, SettingsPart.Branches, SettingsText.CleanUp, BoardText.Branches_CleanUpAll_Hint, [BoardText.Branches_CleanUp]),
+            new(SettingKey.Scan, SettingsPart.Repos, SettingsText.Scan, BoardText.Scan_Hint, [BoardText.Scan], BoardText.Scan),
+            new(SettingKey.CleanUpBranches, SettingsPart.Branches, SettingsText.CleanUp, BoardText.Branches_CleanUpAll_Hint, [BoardText.Branches_CleanUp], BoardText.Branches_CleanUp),
             new(SettingKey.Version, SettingsPart.Updates, TextFormat.Format(UpdateText.Version, AppVersion.Current),
                 installed ? UpdateText.VersionInstalled : UpdateText.VersionNotInstalled, []),
         ];
@@ -80,6 +82,13 @@ public static class SettingsCatalog
 
         return entries;
     }
+
+    /// <summary>
+    /// The entry of <paramref name="key"/>: a row of the page shows its label, hint and button from here, so the search
+    /// finds what the row shows – the texts stood twice, and a new hint in the row left the search with the old words
+    /// (review 1.3.0, B6).
+    /// </summary>
+    public static SettingsEntry Of(SettingKey key) => Entries(installed: true).First(e => e.Key == key);
 
     private static string[] Labels<T>(IReadOnlyList<(T Value, string Label)> options) => [.. options.Select(o => o.Label)];
 }

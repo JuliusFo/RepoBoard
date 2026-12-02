@@ -19,6 +19,7 @@ public sealed class ThirdPartyNoticesTests
             .ToList();
 
         Assert.NotEmpty(packages);
-        Assert.All(packages, package => Assert.Contains(package, notices, StringComparison.Ordinal));
+        // As a whole version: "X 10.0.1" is not in "X 10.0.14" (review 1.3.0, B11).
+        Assert.All(packages, package => Assert.Matches(new System.Text.RegularExpressions.Regex($@"(?<![\w.]){System.Text.RegularExpressions.Regex.Escape(package)}(?![\d.]*\d)"), notices));
     }
 }

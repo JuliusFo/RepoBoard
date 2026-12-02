@@ -4,10 +4,10 @@
 
 <section class="settings-section">
     <h2>@SettingsText.Part_AutoSync</h2>
-    <SettingsChoice TValue="int" Filter="Filter" Key="SettingKey.AutoSyncInterval" Label="@SettingsText.Interval" Hint="@SettingsText.Interval_Hint"
+    <SettingsChoice TValue="int" Filter="Filter" Key="SettingKey.AutoSyncInterval"
                     Options="SettingsOptions.AutoSyncIntervals" Value="Minutes"
                     OnChange="minutes => GuardAsync(() => Board.SetAutoSyncMinutesAsync(minutes, default))" />
-    <SettingsChoice TValue="bool" Filter="Filter" Key="SettingKey.AutoSyncPause" Label="@SettingsText.Pause" Hint="@SettingsText.Pause_Hint"
+    <SettingsChoice TValue="bool" Filter="Filter" Key="SettingKey.AutoSyncPause"
                     Options="SettingsOptions.OnOff" Value="Paused" OnChange="paused => Guard(() => Board.SetAutoSyncPaused(paused))" />
 </section>
 

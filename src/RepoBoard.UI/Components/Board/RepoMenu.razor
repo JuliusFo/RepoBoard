@@ -17,7 +17,7 @@
         {
             <span class="ctx-fact accent" title="@BoardText.RepoMenu_GroupHint">@VisibleText.Of(group)</span>
         }
-        <span class="ctx-fact path" title="@Repo.Path">@VisibleText.Of(Repo.Path)</span>
+        <span class="ctx-fact path" title="@VisibleText.Of(Repo.Path)">@VisibleText.Of(Repo.Path)</span>
     </div>
 </div>
 
@@ -27,9 +27,9 @@
     var grouped = Board.Groups.Count > 0;
 }
 <QuickBar>
-    <QuickAction Icon="@(Icons.Fragment(Icons.ArrowUp))" Label="@(grouped ? BoardText.RepoMenu_MoveUp : BoardText.RepoMenu_MoveUpNoGroups)"
+    <QuickAction Icon="@(Icons.Fragment(Icons.MoveUp))" Label="@(grouped ? BoardText.RepoMenu_MoveUp : BoardText.RepoMenu_MoveUpNoGroups)"
                  Caption="@BoardText.GroupMenu_MoveUpCaption" Unavailable="@(place <= 0 ? BoardText.RepoMenu_IsFirst : null)" OnClick="() => MoveByAsync(-1)" />
-    <QuickAction Icon="@(Icons.Fragment(Icons.ArrowDown))" Label="@(grouped ? BoardText.RepoMenu_MoveDown : BoardText.RepoMenu_MoveDownNoGroups)"
+    <QuickAction Icon="@(Icons.Fragment(Icons.MoveDown))" Label="@(grouped ? BoardText.RepoMenu_MoveDown : BoardText.RepoMenu_MoveDownNoGroups)"
                  Caption="@BoardText.GroupMenu_MoveDownCaption" Unavailable="@(place < 0 || place >= members.Count - 1 ? BoardText.RepoMenu_IsLast : null)"
                  OnClick="() => MoveByAsync(1)" />
 </QuickBar>

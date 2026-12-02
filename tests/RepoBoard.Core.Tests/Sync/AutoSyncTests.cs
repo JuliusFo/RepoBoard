@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Time.Testing;
 using RepoBoard.Core.Board;
 using RepoBoard.Core.Git;
+using RepoBoard.Core.IO;
 using RepoBoard.Core.Repos;
 using RepoBoard.Core.Resources;
 using RepoBoard.Core.Sync;
@@ -43,7 +44,7 @@ public sealed class AutoSyncTests : IDisposable
     [Fact]
     public async Task The_exit_never_cancels_a_started_fast_forward()
     {
-        var runner = new StopAtMerge();
+        var runner = new StopAt("merge");
         var board = new BoardService(new GitClient(runner), new ConfigStore(Path.Combine(_git.Root, "stop.json"), _time), _time);
         await board.AddAsync([_git.Mine], Ct);
         var repo = Assert.Single(board.Repos);
@@ -51,7 +52,7 @@ public sealed class AutoSyncTests : IDisposable
         GitSandbox.Commit(_git.Theirs, "b.txt", "two");
         GitSandbox.Git(_git.Theirs, "push");
         using var exit = new CancellationTokenSource();
-        runner.OnMerge = exit.Cancel; // the exit comes while git checks out
+        runner.On = exit.Cancel; // the exit comes while git checks out
 
         try
         {
@@ -66,16 +67,24 @@ public sealed class AutoSyncTests : IDisposable
         Assert.Equal(GitSandbox.Git(_git.Mine, "rev-parse", "origin/main"), GitSandbox.Git(_git.Mine, "rev-parse", "HEAD"));
     }
 
-    private sealed class StopAtMerge : GitRunner
+    /// <summary>Runs git, and calls <see cref="On"/> when the command starts.</summary>
+    private sealed class StopAt(string command) : GitRunner
     {
-        public Action? OnMerge { get; set; }
+        public Action? On { get; set; }
+
+        public System.Collections.Concurrent.ConcurrentQueue<string> Commands { get; } = new();
+
+        /// <summary>Every call with its arguments, joined by spaces.</summary>
+        public System.Collections.Concurrent.ConcurrentQueue<string> Calls { get; } = new();
 
         public override Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> args, GitCallMode mode, TimeSpan timeout,
             string? input, CancellationToken cancellationToken)
         {
-            if (args[0] == "merge")
+            Commands.Enqueue(args[0]);
+            Calls.Enqueue(string.Join(' ', args));
+            if (args[0] == command)
             {
-                OnMerge?.Invoke();
+                On?.Invoke();
             }
 
             return base.RunAsync(workingDirectory, args, mode, timeout, input, cancellationToken);
@@ -126,18 +135,23 @@ public sealed class AutoSyncTests : IDisposable
     /// Review 0.5.0, A4 (reproduced with git 2.41): a colleague force-adds the file the user keeps ignored (.env). The fast-forward
     /// overwrote it with exit 0, and once the colleague took it out again the next one deleted it – unattended. Auto-pull
     /// skips with the file as reason, once; a click on Pull refuses and names it (the user's decision).
+    /// Review 1.3.0, A3 (reproduced): where file names ignore case, the colleague's .env overwrote the user's ignored .ENV –
+    /// a pathspec matches by case even with core.ignorecase.
     /// </summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task An_ignored_file_the_upstream_brings_is_never_overwritten(bool auto)
+    [InlineData(true, ".env")]
+    [InlineData(false, ".env")]
+    [InlineData(true, ".ENV")]
+    [InlineData(false, ".ENV")]
+    public async Task An_ignored_file_the_upstream_brings_is_never_overwritten(bool auto, string local)
     {
+        Assert.SkipWhen(local != ".env" && Paths.Comparison != StringComparison.OrdinalIgnoreCase, "File names ignore case only on Windows here.");
         var repo = await AddMineAsync(autoPull: auto);
         File.AppendAllText(Path.Combine(_git.Mine, ".git", "info", "exclude"), ".env\n");
-        File.WriteAllText(Path.Combine(_git.Mine, ".env"), "mine");
+        File.WriteAllText(Path.Combine(_git.Mine, local), "mine");
         GitSandbox.Commit(_git.Theirs, ".env", "theirs");
         GitSandbox.Git(_git.Theirs, "push");
-        var expected = TextFormat.Format(SyncText.Pick_Ignored, ".env");
+        var expected = TextFormat.Format(SyncText.Pick_Ignored, local);
 
         if (auto)
         {
@@ -154,7 +168,7 @@ public sealed class AutoSyncTests : IDisposable
             Assert.Contains(expected, repo.Error, StringComparison.Ordinal);
         }
 
-        Assert.Equal("mine", File.ReadAllText(Path.Combine(_git.Mine, ".env")));
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(_git.Mine, local)));
         Assert.Equal(1, repo.Status!.Behind);
     }
 
@@ -417,6 +431,158 @@ public sealed class AutoSyncTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_git.Mine, "b.txt")));
     }
 
+    /// <summary>
+    /// Review 1.3.0, A5 (reproduced): a click on Pull ran without PullCheck – under a stopped revert git fast-forwarded and
+    /// the revert's abort then named the pulled commits as going; detached and with a deleted upstream it said "no
+    /// upstream". The same check as auto-pull, with the reason.
+    /// </summary>
+    [Theory]
+    [InlineData("revert")]
+    [InlineData("detached")]
+    [InlineData("gone")]
+    public async Task Pull_by_click_is_checked_like_auto_pull(string state)
+    {
+        var repo = await AddMineAsync(autoPull: false);
+        GitSandbox.Commit(_git.Theirs, "b.txt", "two");
+        GitSandbox.Git(_git.Theirs, "push");
+        string expected;
+        switch (state)
+        {
+            case "revert":
+                File.WriteAllText(Path.Combine(_git.Mine, ".git", "REVERT_HEAD"), GitSandbox.Git(_git.Mine, "rev-parse", "HEAD"));
+                expected = TextFormat.Format(SyncText.Blocker_Operation, OperationText.Name(GitOperation.Revert));
+                break;
+            case "detached":
+                GitSandbox.Git(_git.Mine, "switch", "--detach");
+                expected = SyncText.Blocker_Detached;
+                break;
+            default:
+                GitSandbox.Git(_git.Mine, "switch", "-c", "feat");
+                GitSandbox.Git(_git.Mine, "push", "-u", "origin", "feat");
+                GitSandbox.Git(_git.Theirs, "push", "origin", "--delete", "feat");
+                expected = TextFormat.Format(SyncText.Update_UpstreamGone, "origin/feat");
+                break;
+        }
+
+        await _board.RefreshAsync(repo, Ct);
+
+        Assert.False(await _board.PullAsync(repo, Ct));
+        Assert.Contains(expected, repo.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(_git.Mine, "b.txt")));
+    }
+
+    /// <summary>
+    /// Code review R3 (reproduced): with :(literal,icase) in front of each path the batches were measured on the bare paths,
+    /// and an upstream with 2500 short files passed the command line's limit – the check failed, the pull was refused.
+    /// </summary>
+    [Fact]
+    public async Task An_upstream_with_thousands_of_files_is_checked_and_pulled()
+    {
+        var repo = await AddMineAsync(autoPull: false);
+        Directory.CreateDirectory(Path.Combine(_git.Theirs, "i"));
+        for (var n = 0; n < 2500; n++)
+        {
+            File.WriteAllText(Path.Combine(_git.Theirs, "i", $"{n:0000}.svg"), "<svg/>");
+        }
+
+        GitSandbox.Git(_git.Theirs, "add", "-A");
+        GitSandbox.Git(_git.Theirs, "commit", "-q", "-m", "icons");
+        GitSandbox.Git(_git.Theirs, "push");
+
+        Assert.True(await _board.PullAsync(repo, Ct), repo.Error);
+        Assert.True(File.Exists(Path.Combine(_git.Mine, "i", "2499.svg")));
+    }
+
+    /// <summary>
+    /// Review 1.3.0, A5: a click that waited for the gate while an auto-pull brought the commits counted them a second time
+    /// – HEAD was read before the wait. Read inside the gate, the click brings nothing new.
+    /// </summary>
+    [Fact]
+    public async Task A_pull_that_waited_for_the_gate_counts_only_what_it_brought()
+    {
+        var repo = await AddMineAsync(autoPull: false);
+        GitSandbox.Commit(_git.Theirs, "b.txt", "two");
+        GitSandbox.Git(_git.Theirs, "push");
+        await _board.RefreshAsync(repo, Ct);
+
+        await repo.Gate.WaitAsync(Ct);
+        var pull = _board.PullAsync(repo, Ct);
+        GitSandbox.Git(_git.Mine, "pull", "--ff-only"); // what the auto-pull holding the gate did
+        repo.Gate.Release();
+
+        Assert.True(await pull);
+        Assert.DoesNotContain(_board.Activity.Entries, e => e.Kind == ActivityKind.Pulled);
+    }
+
+    /// <summary>
+    /// Review 1.3.0, A6 (reproduced): with fetch --all a second remote that does not answer failed every auto-fetch, and
+    /// the fast-forward never ran. The upstream's remote comes first; the other's failure is said once.
+    /// </summary>
+    [Fact]
+    public async Task A_second_remote_that_does_not_answer_does_not_stop_auto_pull()
+    {
+        var repo = await AddMineAsync(autoPull: true);
+        GitSandbox.Git(_git.Mine, "remote", "add", "dead", Path.Combine(_git.Root, "gone.git"));
+        GitSandbox.Commit(_git.Theirs, "b.txt", "two");
+        GitSandbox.Git(_git.Theirs, "push");
+
+        await _board.AutoSyncAsync(repo, Ct);
+        await _board.AutoSyncAsync(repo, Ct);
+
+        Assert.True(File.Exists(Path.Combine(_git.Mine, "b.txt")));
+        Assert.Single(_board.Activity.Entries, e => e.Kind == ActivityKind.Error);
+    }
+
+    /// <summary>
+    /// Code review R3, both passes: after the upstream's remote, auto-pull fetches the other remotes – not the upstream's a
+    /// second time (fetch --all did), and not one the user took out of fetch --all with skipFetchAll (--multiple with its
+    /// name fetched it, a remote behind a VPN failed every tick; reproduced).
+    /// </summary>
+    [Fact]
+    public async Task Auto_pull_fetches_each_remote_once_and_none_the_user_left_out()
+    {
+        var runner = new StopAt("none");
+        var board = new BoardService(new GitClient(runner), new ConfigStore(Path.Combine(_git.Root, "remotes.json"), _time), _time);
+        await board.AddAsync([_git.Mine], Ct);
+        var repo = Assert.Single(board.Repos);
+        await board.SetAutoPullAsync(repo, true, Ct);
+        GitSandbox.Git(_git.Mine, "remote", "add", "mirror", _git.Remote);
+        GitSandbox.Git(_git.Mine, "remote", "add", "vpn", Path.Combine(_git.Root, "behind-a-vpn.git"));
+        GitSandbox.Git(_git.Mine, "config", "remote.vpn.skipFetchAll", "true");
+        GitSandbox.Commit(_git.Theirs, "b.txt", "two");
+        GitSandbox.Git(_git.Theirs, "push");
+
+        await board.AutoSyncAsync(repo, Ct);
+
+        var fetches = runner.Calls.Where(c => c.StartsWith("fetch", StringComparison.Ordinal)).ToList();
+        Assert.Single(fetches, f => f.Contains("origin", StringComparison.Ordinal));
+        Assert.Single(fetches, f => f.Contains("mirror", StringComparison.Ordinal));
+        Assert.DoesNotContain(fetches, f => f.Contains("vpn", StringComparison.Ordinal) || f.Contains("--all", StringComparison.Ordinal));
+        Assert.True(File.Exists(Path.Combine(_git.Mine, "b.txt")));
+        Assert.DoesNotContain(board.Activity.Entries, e => e.Kind == ActivityKind.Error);
+    }
+
+    /// <summary>
+    /// Review 1.3.0, A14: between the fetch and the fast-forward no operation shows, so the exit did not wait – and the
+    /// fast-forward could start while RepoBoard ended. An exit that began meanwhile starts none.
+    /// </summary>
+    [Fact]
+    public async Task An_exit_during_the_fetch_starts_no_fast_forward()
+    {
+        var runner = new StopAt("fetch");
+        var board = new BoardService(new GitClient(runner), new ConfigStore(Path.Combine(_git.Root, "stop.json"), _time), _time);
+        await board.AddAsync([_git.Mine], Ct);
+        var repo = Assert.Single(board.Repos);
+        await board.SetAutoPullAsync(repo, true, Ct);
+        GitSandbox.Commit(_git.Theirs, "b.txt", "two");
+        GitSandbox.Git(_git.Theirs, "push");
+        runner.On = board.BeginClosing;
+
+        await board.AutoSyncAsync(repo, Ct);
+
+        Assert.False(File.Exists(Path.Combine(_git.Mine, "b.txt")));
+        Assert.DoesNotContain(runner.Commands, c => c == "merge");
+    }
     private async Task<RepoState> AddMineAsync(bool autoPull)
     {
         await _board.AddAsync([_git.Mine], Ct);

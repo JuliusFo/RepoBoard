@@ -54,6 +54,18 @@ public static class BoardSections
     public static IReadOnlyList<RepoState> BoardOrder(IReadOnlyList<RepoState> repos, IReadOnlyList<RepoGroup> groups) =>
         [.. Of(repos, groups, BoardFilterKind.All, "", ungroupedOpen: true).SelectMany(s => s.Members)];
 
+    /// <summary>
+    /// Every row the table shows – the repositories of the open sections and the worktree rows under them. An opened row
+    /// not among them is closed: hidden, it would read branches and history with every status (review WP-04) – also in a
+    /// folded group, which the old <c>BoardFilter.ShownWorktrees</c> did not know (review 1.3.0, B2).
+    /// </summary>
+    public static IReadOnlySet<RepoState> ShownRows(IReadOnlyList<BoardSection> sections, Func<RepoState, bool> worktreesOpen,
+        BoardFilterKind kind, string search)
+    {
+        var repos = sections.SelectMany(s => s.Shown).ToList();
+        return repos.Concat(repos.SelectMany(r => BoardFilter.VisibleWorktrees(r, worktreesOpen(r), kind, search))).ToHashSet();
+    }
+
     /// <summary>Its repositories are in the order of their names already ("Sort by name" of a group's menu has nothing to do).</summary>
     public static bool IsSortedByName(IReadOnlyList<RepoState> members) =>
         members.Zip(members.Skip(1)).All(p => StringComparer.OrdinalIgnoreCase.Compare(p.First.Name, p.Second.Name) <= 0);
@@ -94,18 +106,21 @@ public static class BoardSections
     }
 
     /// <summary>
-    /// Where a group dragged onto <paramref name="target"/>'s header goes: to its place – before it when dragged up, after it
-    /// when dragged down. Onto the repositories in none (null): to the end. -1 if <paramref name="dragged"/> is unknown.
+    /// Where a group dragged onto <paramref name="target"/>'s header goes, as an index in the list without it (what
+    /// <c>BoardService.MoveGroupAsync</c> takes): right before it, where the line shows – dragged down it landed after the
+    /// target while the line stood above (review 1.3.0, A22). Onto the repositories in none (null): to the end. -1 if
+    /// <paramref name="dragged"/> is unknown.
     /// </summary>
     public static int MoveIndex(IReadOnlyList<RepoGroup> groups, string dragged, string? target)
     {
-        if (!groups.Any(g => RepoGroup.Names.Equals(g.Name, dragged)))
+        if (RepoGroup.Find(groups, dragged) is null)
         {
             return -1;
         }
 
-        var index = target is null ? -1 : groups.ToList().FindIndex(g => RepoGroup.Names.Equals(g.Name, target));
-        return index < 0 ? groups.Count - 1 : index;
+        var rest = groups.Where(g => !RepoGroup.Names.Equals(g.Name, dragged)).ToList();
+        var index = RepoGroup.IndexIn(rest, target);
+        return index < 0 ? rest.Count : index;
     }
 
     /// <summary>

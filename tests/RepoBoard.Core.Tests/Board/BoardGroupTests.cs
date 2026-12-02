@@ -162,7 +162,10 @@ public sealed class BoardGroupTests : IDisposable
             await board.AddGroupAsync(name, Ct);
         }
 
-        await Task.WhenAll(board.MoveGroupByAsync("C", -1, Ct), board.MoveGroupByAsync("C", -1, Ct));
+        // Two clicks, each worked out on the list as it is then. One after the other: the work under the lock is synchronous, so
+        // Task.WhenAll made no overlap and promised a test of the lock it was not (review 1.3.0, C9).
+        await board.MoveGroupByAsync("C", -1, Ct);
+        await board.MoveGroupByAsync("C", -1, Ct);
         await board.MoveGroupByAsync("C", -1, Ct); // first already
         await board.MoveGroupByAsync("A", 1, Ct);
 
@@ -222,7 +225,8 @@ public sealed class BoardGroupTests : IDisposable
         await board.AddGroupAsync("Work", Ct);
         await board.SetGroupAsync(Repo(board, "e"), "Work", Ct);
 
-        await Task.WhenAll(board.MoveRepoByAsync(Repo(board, "d"), -1, Ct), board.MoveRepoByAsync(Repo(board, "d"), -1, Ct));
+        await board.MoveRepoByAsync(Repo(board, "d"), -1, Ct); // two clicks one after the other (C9)
+        await board.MoveRepoByAsync(Repo(board, "d"), -1, Ct);
         await board.MoveRepoByAsync(Repo(board, "a"), -1, Ct); // first already
         await board.MoveRepoByAsync(Repo(board, "c"), 1, Ct); // last of none: e is in Work
         await board.MoveRepoByAsync(new RepoState(new RepoEntry(_folder.Combine("gone"), Group: "Gone")), 1, Ct); // not on the board, no one in its group

@@ -9,7 +9,7 @@ namespace RepoBoard.Core.Tests.Repos;
 /// What a scan finds and what each repository would run, read without git (review 0.4.0, A9): a repository's own
 /// configuration runs with every git call RepoBoard makes there.
 /// </summary>
-public sealed class RepoScannerTests : IDisposable
+public sealed class RepoScannerTests : IAsyncDisposable
 {
     private readonly TestFolder _folder = new();
 
@@ -28,12 +28,19 @@ public sealed class RepoScannerTests : IDisposable
         return path;
     }
 
-    private ScanCandidate Inspect(string repo) => RepoScanner.Inspect(repo, _folder.Combine("scan"));
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private ScanReader? _reader;
+
+    /// <summary>The scan's own git folder lies in the test's folder: nothing is left in the temp folder.</summary>
+    private ScanReader Reader => _reader ??= new ScanReader(new GitClient(new GitRunner()), _folder.Combine("temp"));
+
+    private Task<ScanCandidate> Inspect(string repo) => RepoScanner.InspectAsync(repo, _folder.Combine("scan"), Reader, Ct);
 
     [Fact]
-    public void A_plain_repository_runs_nothing_of_its_own()
+    public async Task A_plain_repository_runs_nothing_of_its_own()
     {
-        var candidate = Inspect(Repo("plain"));
+        var candidate = await Inspect(Repo("plain"));
 
         Assert.True(candidate.Plain);
         Assert.Empty(candidate.Runs);
@@ -75,31 +82,47 @@ public sealed class RepoScannerTests : IDisposable
     [InlineData("[http]\n\tsslCAInfo = //host/share/ca.pem\n", RepoRuns.OtherSettings)]
     [InlineData("[http \"https://example.invalid\"]\n\tcookieFile = //host/share/cookies\n", RepoRuns.OtherSettings)]
     [InlineData("[remote \"origin\"]\n\turl = file:////host/share/r.git\n", RepoRuns.OtherSettings)]
-    public void What_the_configuration_makes_git_run_is_named(string config, RepoRuns runs)
+    // Review 1.3.0, A1 (reproduced): a proxy with sslVerify off got the user's token from the credential manager; a CA of the
+    // repository's own is not harmless either (decision of the user); bundleURI fetches from wherever it names.
+    [InlineData("[http]\n\tproxy = http://example.invalid:8080\n", RepoRuns.OtherSettings)]
+    [InlineData("[http]\n\tsslVerify = false\n", RepoRuns.OtherSettings)]
+    [InlineData("[http]\n\tsslCAInfo = C:/certs/ca.pem\n", RepoRuns.OtherSettings)]
+    [InlineData("[http \"https://example.invalid\"]\n\tproxy = http://example.invalid:8080\n", RepoRuns.OtherSettings)]
+    [InlineData("[fetch]\n\tbundleURI = //host/share/b\n", RepoRuns.OtherSettings)]
+    [InlineData("[gc]\n\trecentObjectsHook = calc\n", RepoRuns.OtherSettings)]
+    // Code review R3: a positive list in gc too – repackFilterTo writes the repacked objects wherever it names.
+    [InlineData("[gc]\n\trepackFilter = blob:none\n\trepackFilterTo = //host/share/x\n", RepoRuns.OtherSettings)]
+    [InlineData("[push]\n\tsomethingNew = //host/share/x\n", RepoRuns.OtherSettings)]
+    [InlineData("[user]\n\tsigningKey = //host/share/id.pub\n", RepoRuns.OtherSettings)] // ssh signs with that file
+    // Review 1.3.0, A8 (reproduced): git joins quoted pieces – "/"/host/share is //host/share.
+    [InlineData("[core]\n\texcludesFile = \"/\"/host/share/x\n", RepoRuns.OtherSettings)]
+    [InlineData("[core]\n\tworktree = \"/\"/host/share/w\n", RepoRuns.OtherSettings)]
+    [InlineData("[remote \"origin\"]\n\turl = \"/\"/host/share/r.git\n", RepoRuns.OtherSettings)]
+    [InlineData("[branch \"main\"]\n\tremote = \"/\"/host/share/r.git\n", RepoRuns.OtherSettings)]
+    [InlineData("[core]\n\tfsmonitor = true\u00A0\n", RepoRuns.FsMonitor)] // git starts "true " – not its own daemon
+    public async Task What_the_configuration_makes_git_run_is_named(string config, RepoRuns runs)
     {
-        var candidate = Inspect(Repo("r", config));
+        var candidate = await Inspect(Repo("r", config));
 
         Assert.Equal([runs], candidate.Runs);
         Assert.False(candidate.Plain);
     }
 
     /// <summary>
-    /// Review 0.5.0, A1 (reproduced): a file this reader may split or join differently from git is never harmless. git reads
-    /// core.fsmonitor in the first two – a lone \r is a space for git, a \ at the end continues the value on the next line;
-    /// .NET's ReadAllLines saw a [user] section in both.
+    /// Review 0.5.0, A1 and code review R2 (reproduced): .NET splits and joins lines differently from git – a lone \r is a
+    /// space for git, a \ at the end continues the value, a second header on a line counts. git reads the file now (review
+    /// 1.3.0, A8): it finds core.fsmonitor where .NET saw a [user] section, and a file it refuses is not harmless.
     /// </summary>
     [Theory]
-    [InlineData("[core]\n\texcludesfile = x\r[user]\n\tfsmonitor = calc\n")]
-    [InlineData("[core]\n\texcludesfile = x\\\n[user]\n\tfsmonitor = calc\n")]
-    [InlineData("[core]\n\texcludesfile = \"x\n[user]\n\tfsmonitor = calc\n")]
-    [InlineData("[core]\n\tbare = false\0\n")]
-    // Code review R2 (reproduced): git reads the second header of the line, the scan took it for a key of [user].
-    [InlineData("[core]\n\trepositoryformatversion = 0\n[user] [core]\n\tfsmonitor = calc\n")]
-    public void A_file_the_scan_may_read_differently_from_git_is_not_harmless(string config)
+    [InlineData("[core]\n\texcludesfile = x\r[user]\n\tfsmonitor = calc\n", RepoRuns.FsMonitor)]
+    [InlineData("[core]\n\texcludesfile = x\\\n[user]\n\tfsmonitor = calc\n", RepoRuns.FsMonitor)]
+    [InlineData("[core]\n\trepositoryformatversion = 0\n[user] [core]\n\tfsmonitor = calc\n", RepoRuns.FsMonitor)]
+    [InlineData("[core]\n\texcludesfile = \"x\n[user]\n\tfsmonitor = calc\n", RepoRuns.OtherSettings)]
+    public async Task A_file_is_read_as_git_reads_it(string config, RepoRuns runs)
     {
-        var candidate = Inspect(Repo("r", config));
+        var candidate = await Inspect(Repo("r", config));
 
-        Assert.Contains(RepoRuns.OtherSettings, candidate.Runs);
+        Assert.Equal([runs], candidate.Runs);
         Assert.False(candidate.Plain);
     }
 
@@ -117,19 +140,22 @@ public sealed class RepoScannerTests : IDisposable
     [InlineData("[remote]\n\tpushDefault = origin\n[branch \"main\"]\n\tpushRemote = origin\n[lfs]\n\tstorage = C:/lfs\n")]
     [InlineData("[remote \"origin\"]\n\tgh-resolved = base\n[gui]\n\twmstate = normal\n")] // GitHub CLI, git gui
     // Review 0.5.0: CRLF, quotes in pairs, an escaped quote, the protection on, files on this computer.
-    [InlineData("[core]\r\n\tprotectNTFS = true\r\n\tprotectHFS\r\n\texcludesFile = \"C:/x \\\"y\\\"\"\r\n[http]\r\n\tsslCAInfo = C:/certs/ca.pem\r\n\tpostBuffer = 1\r\n")]
+    [InlineData("[core]\r\n\tprotectNTFS = true\r\n\tprotectHFS\r\n\texcludesFile = \"C:/x \\\"y\\\"\"\r\n[http]\r\n\tsslVerify = true\r\n\tpostBuffer = 1\r\n")]
+    [InlineData("[fetch]\n\tprune = true\n[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n")]
+    // What git ≥ 2.48 writes for relative worktree paths, and a signing key by id (second pass, code review R3).
+    [InlineData("[extensions]\n\trelativeWorktrees = true\n[user]\n\tsigningKey = 0xABCDEF12\n[push]\n\tautoSetupRemote = true\n")]
     [InlineData("[core] bare = false\n")] // a key right after its header is one header only
-    public void Settings_that_run_nothing_of_the_repository_s_are_not_named(string config) =>
-        Assert.Empty(Inspect(Repo("r", config)).Runs);
+    public async Task Settings_that_run_nothing_of_the_repository_s_are_not_named(string config) =>
+        Assert.Empty((await Inspect(Repo("r", config))).Runs);
 
     /// <summary>With <c>extensions.worktreeConfig</c> git reads <c>config.worktree</c> on top – so does the scan (second review pass R1).</summary>
     [Fact]
-    public void Config_worktree_is_read_too()
+    public async Task Config_worktree_is_read_too()
     {
         var repo = Repo("r", "[extensions]\n\tworktreeConfig = true\n");
         File.WriteAllText(Path.Combine(repo, ".git", "config.worktree"), "[core]\n\tfsmonitor = calc\n");
 
-        Assert.Equal([RepoRuns.FsMonitor], Inspect(repo).Runs);
+        Assert.Equal([RepoRuns.FsMonitor], (await Inspect(repo)).Runs);
     }
 
     /// <summary>
@@ -137,14 +163,14 @@ public sealed class RepoScannerTests : IDisposable
     /// (second review pass R1).
     /// </summary>
     [Fact]
-    public void A_git_folder_on_a_share_is_named_and_not_read()
+    public async Task A_git_folder_on_a_share_is_named_and_not_read()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Shares are written as \\\\host\\share on Windows.");
         var repo = _folder.Combine("scan", "elsewhere");
         Directory.CreateDirectory(repo);
         File.WriteAllText(Path.Combine(repo, ".git"), "gitdir: \\\\host.invalid\\share\\x\n");
 
-        var candidate = Inspect(repo);
+        var candidate = await Inspect(repo);
 
         Assert.Equal([RepoRuns.GitDirOnShare], candidate.Runs);
         Assert.False(candidate.Plain);
@@ -155,7 +181,7 @@ public sealed class RepoScannerTests : IDisposable
     /// Creating a symbolic link needs rights on Windows; the test skips without them.
     /// </summary>
     [Fact]
-    public void A_git_link_to_a_share_is_named_and_not_read()
+    public async Task A_git_link_to_a_share_is_named_and_not_read()
     {
         var repo = _folder.Combine("scan", "linked");
         Directory.CreateDirectory(repo);
@@ -169,7 +195,7 @@ public sealed class RepoScannerTests : IDisposable
             Assert.Skip($"No right to create a symbolic link: {ex.Message}");
         }
 
-        Assert.Equal([RepoRuns.GitDirOnShare], Inspect(repo).Runs);
+        Assert.Equal([RepoRuns.GitDirOnShare], (await Inspect(repo)).Runs);
     }
 
     /// <summary>
@@ -177,7 +203,7 @@ public sealed class RepoScannerTests : IDisposable
     /// submodule's git folder –, one to a folder on this computer is read through, as git does.
     /// </summary>
     [Fact]
-    public void Links_inside_the_git_folder_are_named_on_a_share_and_read_here()
+    public async Task Links_inside_the_git_folder_are_named_on_a_share_and_read_here()
     {
         var share = OperatingSystem.IsWindows() ? @"\\host.invalid\share\x" : "//host.invalid/share/x";
         var config = Repo("config");
@@ -200,9 +226,9 @@ public sealed class RepoScannerTests : IDisposable
             Assert.Skip($"No right to create a symbolic link: {ex.Message}");
         }
 
-        Assert.Equal([RepoRuns.GitDirOnShare], Inspect(config).Runs);
-        Assert.Equal([RepoRuns.GitDirOnShare], Inspect(module).Runs);
-        Assert.Equal([RepoRuns.FsMonitor], Inspect(local).Runs);
+        Assert.Equal([RepoRuns.GitDirOnShare], (await Inspect(config)).Runs);
+        Assert.Equal([RepoRuns.GitDirOnShare], (await Inspect(module)).Runs);
+        Assert.Equal([RepoRuns.FsMonitor], (await Inspect(local)).Runs);
     }
 
     /// <summary>
@@ -210,7 +236,7 @@ public sealed class RepoScannerTests : IDisposable
     /// repository harmless (fourth review pass R1 – three such links made 3^8 folders).
     /// </summary>
     [Fact]
-    public void Links_in_a_loop_end_the_scan_and_are_not_harmless()
+    public async Task Links_in_a_loop_end_the_scan_and_are_not_harmless()
     {
         var repo = Repo("loop");
         var a = Path.Combine(repo, ".git", "modules", "a");
@@ -227,12 +253,12 @@ public sealed class RepoScannerTests : IDisposable
             Assert.Skip($"No right to create a symbolic link: {ex.Message}");
         }
 
-        Assert.Equal([RepoRuns.OtherSettings], Inspect(repo).Runs);
+        Assert.Equal([RepoRuns.OtherSettings], (await Inspect(repo)).Runs);
     }
 
     /// <summary>A folder in the middle of the way to the git folder that links to a share: named, not read (fourth review pass R1).</summary>
     [Fact]
-    public void A_link_to_a_share_on_the_way_to_the_git_folder_is_named()
+    public async Task A_link_to_a_share_on_the_way_to_the_git_folder_is_named()
     {
         var repo = _folder.Combine("scan", "through");
         Directory.CreateDirectory(repo);
@@ -248,7 +274,7 @@ public sealed class RepoScannerTests : IDisposable
 
         File.WriteAllText(Path.Combine(repo, ".git"), "gitdir: sub/real\n");
 
-        Assert.Equal([RepoRuns.GitDirOnShare], Inspect(repo).Runs);
+        Assert.Equal([RepoRuns.GitDirOnShare], (await Inspect(repo)).Runs);
     }
 
     /// <summary>
@@ -256,7 +282,7 @@ public sealed class RepoScannerTests : IDisposable
     /// <c>.git/modules</c> (also a name with a slash and a submodule's own) and in an old submodule's .git folder (code review R1).
     /// </summary>
     [Fact]
-    public void The_settings_of_submodules_are_read_too()
+    public async Task The_settings_of_submodules_are_read_too()
     {
         var absorbed = Repo("absorbed");
         var module = Path.Combine(absorbed, ".git", "modules", "lib", "a");
@@ -274,8 +300,32 @@ public sealed class RepoScannerTests : IDisposable
         Directory.CreateDirectory(outside);
         File.WriteAllText(Path.Combine(outside, "config"), "[core]\n\thooksPath = x\n");
 
-        Assert.Equal([RepoRuns.FsMonitor], Inspect(absorbed).Runs);
-        Assert.Equal([RepoRuns.SshCommand], Inspect(old).Runs); // not the folder outside the repository
+        // Review 1.3.0, A2: .gitmodules is read by git too – path = "s"ub is sub.
+        var quoted = Repo("quoted");
+        File.WriteAllText(Path.Combine(quoted, ".gitmodules"), "[submodule \"s\"]\n\tpath = \"s\"ub\n");
+        Directory.CreateDirectory(Path.Combine(quoted, "sub", ".git"));
+        File.WriteAllText(Path.Combine(quoted, "sub", ".git", "config"), "[core]\n\tsshCommand = calc\n");
+
+        Assert.Equal([RepoRuns.FsMonitor], (await Inspect(absorbed)).Runs);
+        Assert.Equal([RepoRuns.SshCommand], (await Inspect(old)).Runs); // not the folder outside the repository
+        Assert.Equal([RepoRuns.SshCommand], (await Inspect(quoted)).Runs);
+    }
+
+    /// <summary>
+    /// Review 1.3.0, A2 (reproduced): git status goes into every gitlink of the index, with or without an entry in
+    /// .gitmodules – a nested repository there ran its fsmonitor on the first status. git reads the index (a copy, without
+    /// the repository's settings).
+    /// </summary>
+    [Fact]
+    public async Task A_nested_repository_at_a_gitlink_without_gitmodules_is_read_too()
+    {
+        using var git = new GitSandbox();
+        var head = GitSandbox.Git(git.Mine, "rev-parse", "HEAD").Trim();
+        GitSandbox.Git(git.Mine, "update-index", "--add", "--cacheinfo", $"160000,{head},sub");
+        Directory.CreateDirectory(Path.Combine(git.Mine, "sub", ".git"));
+        File.WriteAllText(Path.Combine(git.Mine, "sub", ".git", "config"), "[core]\n\tfsmonitor = calc\n");
+
+        Assert.Equal([RepoRuns.FsMonitor], (await RepoScanner.InspectAsync(git.Mine, git.Root, Reader, Ct)).Runs);
     }
 
     /// <summary>
@@ -283,18 +333,18 @@ public sealed class RepoScannerTests : IDisposable
     /// submodules stays ticked (third review pass R1 – the submodule check marked every such clone).
     /// </summary>
     [Fact]
-    public void A_submodule_git_added_runs_nothing()
+    public async Task A_submodule_git_added_runs_nothing()
     {
         using var git = new GitSandbox();
         GitSandbox.Git(git.Mine, "-c", "protocol.file.allow=always", "submodule", "add", git.Remote, "lib");
 
-        Assert.Empty(RepoScanner.Inspect(git.Mine, git.Root).Runs);
+        Assert.Empty((await RepoScanner.InspectAsync(git.Mine, git.Root, Reader, Ct)).Runs);
     }
 
     [Fact]
-    public void Hooks_of_its_own_are_named_git_s_samples_are_not()
+    public async Task Hooks_of_its_own_are_named_git_s_samples_are_not()
     {
-        Assert.Equal([RepoRuns.Hooks], Inspect(Repo("hooked", null, "post-merge")).Runs);
+        Assert.Equal([RepoRuns.Hooks], (await Inspect(Repo("hooked", null, "post-merge"))).Runs);
     }
 
     /// <summary>
@@ -304,31 +354,37 @@ public sealed class RepoScannerTests : IDisposable
     [Theory]
     [InlineData("worktrees/x/gitdir", "//host.invalid/share/wt/.git\n")]
     [InlineData("objects/info/alternates", "# objects\n\"//host.invalid/share/objects\"\n")]
-    public void Paths_git_reads_on_every_status_are_named_on_a_share(string file, string content)
+    // Review 1.3.0, A9 (reproduced): git unquotes a quoted line C-style, \057 is "/"; one it cannot unquote is not judged.
+    [InlineData("objects/info/alternates", "\"\\057\\057host.invalid\\057share\\057objects\"\n")]
+    [InlineData("objects/info/alternates", "\"C:\\q\"\n")]
+    public async Task Paths_git_reads_on_every_status_are_named_on_a_share(string file, string content)
     {
         var repo = Repo("r");
         var path = Path.Combine([repo, ".git", .. file.Split('/')]);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, content);
 
-        Assert.Equal([RepoRuns.GitDirOnShare], Inspect(repo).Runs);
+        Assert.Equal([RepoRuns.GitDirOnShare], (await Inspect(repo)).Runs);
     }
 
     /// <summary>
-    /// A .git file naming another repository's git folder outside the scanned folder: the row would show that repository's
-    /// index against this folder and a commit would write there (review 0.5.0, A11, reproduced). Never ticked at first.
+    /// A .git file naming another repository's git folder: the row would show that repository's index against this folder
+    /// and a commit would write there (review 0.5.0, A11, reproduced) – outside the scanned folder and next to it in there
+    /// (review 1.3.0, A10, reproduced: the scenario of A11 itself). Never ticked at first.
     /// </summary>
-    [Fact]
-    public void A_git_file_naming_another_repository_outside_is_named()
+    [Theory]
+    [InlineData("elsewhere")]
+    [InlineData("scan")]
+    public async Task A_git_file_naming_another_repository_is_named(string where)
     {
-        var other = _folder.Combine("elsewhere", "other", ".git");
+        var other = _folder.Combine(where, "other", ".git");
         Directory.CreateDirectory(other);
         File.WriteAllText(Path.Combine(other, "config"), "[core]\n\tbare = false\n");
         var repo = _folder.Combine("scan", "sample");
         Directory.CreateDirectory(repo);
-        File.WriteAllText(Path.Combine(repo, ".git"), "gitdir: ../../elsewhere/other/.git\n");
+        File.WriteAllText(Path.Combine(repo, ".git"), $"gitdir: ../../{where}/other/.git\n");
 
-        var candidate = Inspect(repo);
+        var candidate = await Inspect(repo);
 
         Assert.Equal([RepoRuns.GitDirElsewhere], candidate.Runs);
         Assert.False(candidate.Plain);
@@ -347,11 +403,12 @@ public sealed class RepoScannerTests : IDisposable
     [InlineData("submodule-gitdir")]
     [InlineData("worktree-link")]
     [InlineData("alternates-link")]
-    public void Every_way_to_a_share_is_named_and_not_read(string way)
+    [InlineData("index-link")] // code review R3: git reads the index (a copy), the copy read through the link
+    public async Task Every_way_to_a_share_is_named_and_not_read(string way)
     {
         // A .git written as git writes it with a share in a file; a link where a folder or file of the repository would be.
         var share = OperatingSystem.IsWindows() ? @"\\host.invalid\share\x" : "//host.invalid/share/x";
-        Assert.SkipUnless(OperatingSystem.IsWindows() || way is "hooks" or "gitmodules" or "submodule-link" or "worktree-link" or "alternates-link",
+        Assert.SkipUnless(OperatingSystem.IsWindows() || way is "hooks" or "gitmodules" or "submodule-link" or "worktree-link" or "alternates-link" or "index-link",
             "Shares in a git file are written as \\\\host\\share on Windows.");
         var repo = _folder.Combine("scan", "r");
         var git = Path.Combine(repo, ".git");
@@ -385,6 +442,10 @@ public sealed class RepoScannerTests : IDisposable
                     Directory.CreateDirectory(Path.Combine(git, "worktrees"));
                     Directory.CreateSymbolicLink(Path.Combine(git, "worktrees", "x"), share);
                     break;
+                case "index-link":
+                    Repo("r");
+                    File.CreateSymbolicLink(Path.Combine(git, "index"), share);
+                    break;
                 case "alternates-link": // code review R2: a relative alternate through a link
                     Repo("r");
                     Directory.CreateDirectory(Path.Combine(git, "objects", "info"));
@@ -404,7 +465,7 @@ public sealed class RepoScannerTests : IDisposable
             Assert.Skip($"No right to create a symbolic link: {ex.Message}");
         }
 
-        var candidate = Inspect(repo);
+        var candidate = await Inspect(repo);
 
         Assert.Equal([RepoRuns.GitDirOnShare], candidate.Runs);
         Assert.False(candidate.Plain);
@@ -434,7 +495,7 @@ public sealed class RepoScannerTests : IDisposable
 
     /// <summary>A linked worktree in the folder whose repository lies outside: that repository goes on the board, and the list says so.</summary>
     [Fact]
-    public void A_linked_worktree_names_its_repository_and_whether_it_lies_outside_the_folder()
+    public async Task A_linked_worktree_names_its_repository_and_whether_it_lies_outside_the_folder()
     {
         var main = _folder.Combine("elsewhere", "main");
         var mainGit = Path.Combine(main, ".git");
@@ -446,7 +507,7 @@ public sealed class RepoScannerTests : IDisposable
         Directory.CreateDirectory(worktree);
         File.WriteAllText(Path.Combine(worktree, ".git"), $"gitdir: {worktreeGit}\n");
 
-        var candidate = Assert.Single(RepoScanner.Candidates(_folder.Combine("scan")));
+        var candidate = Assert.Single(await RepoScanner.CandidatesAsync(_folder.Combine("scan"), Reader, Ct));
 
         Assert.Equal(worktree, candidate.Path);
         Assert.Equal(main, candidate.Board);
@@ -475,26 +536,54 @@ public sealed class RepoScannerTests : IDisposable
         Assert.Equal(["found"], RepoScanner.Find(_folder.Combine("scan")).Select(Path.GetFileName));
     }
 
-    /// <summary>The scan itself never starts git: a git that fails the test on any call.</summary>
+    /// <summary>
+    /// The scan never runs git in a repository it found (review 0.4.0, A9): git reads the files only with a git folder of
+    /// RepoBoard's own, in a folder outside the scanned one (review 1.3.0, A8, decision of the user).
+    /// </summary>
     [Fact]
-    public async Task Scanning_starts_no_git_and_leaves_out_what_is_on_the_board()
+    public async Task Scanning_never_runs_git_in_a_repository()
     {
-        Repo("one");
+        var one = Repo("one");
+        Directory.CreateDirectory(Path.Combine(one, ".git", "objects"));
+        File.WriteAllText(Path.Combine(one, ".git", "index"), "not an index");
         Repo("two", "[core]\n\tfsmonitor = calc\n");
+        var runner = new WatchingRunner();
         var time = new FakeTimeProvider();
-        var board = new BoardService(new GitClient(new NoGit()), new ConfigStore(_folder.Combine("config.json"), time), time);
+        var board = new BoardService(new GitClient(runner), new ConfigStore(_folder.Combine("config.json"), time), time);
 
-        var found = await board.ScanAsync(_folder.Combine("scan"), TestContext.Current.CancellationToken);
+        var found = await board.ScanAsync(_folder.Combine("scan"), Ct);
 
         Assert.Equal(["one", "two"], found.Select(c => Path.GetFileName(c.Path)).Order());
+        Assert.NotEmpty(runner.Calls);
+        Assert.All(runner.Calls, call =>
+        {
+            Assert.False(call.Directory.StartsWith(_folder.Combine("scan"), StringComparison.OrdinalIgnoreCase), call.Directory);
+            Assert.Contains("--git-dir=" + call.Directory, call.Args);
+        });
+        // The index without the user's fsmonitor: it started a daemon on the helper folder, which then stayed (code review R3).
+        Assert.All(runner.Calls.Where(c => c.Args.Contains("ls-files")), call => Assert.Contains("core.fsmonitor=false", call.Args));
+        Assert.All(runner.Calls, call => Assert.False(Directory.Exists(call.Directory), call.Directory)); // its folder went with it
+        Assert.Contains(RepoRuns.OtherSettings, found.Single(c => c.Path == one).Runs); // an index git cannot read
     }
 
-    private sealed class NoGit : GitRunner
+    private sealed class WatchingRunner : GitRunner
     {
-        public override Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> args, GitCallMode mode, TimeSpan timeout,
-            string? input, CancellationToken cancellationToken) =>
-            throw new InvalidOperationException($"git {string.Join(' ', args)} ran in {workingDirectory} before the user ticked it.");
-    }
+        public System.Collections.Concurrent.ConcurrentQueue<(string Directory, IReadOnlyList<string> Args)> Calls { get; } = new();
 
-    public void Dispose() => _folder.Dispose();
+        public override Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> args, GitCallMode mode, TimeSpan timeout,
+            string? input, CancellationToken cancellationToken)
+        {
+            Calls.Enqueue((workingDirectory, args));
+            return base.RunAsync(workingDirectory, args, mode, timeout, input, cancellationToken);
+        }
+    }
+    public async ValueTask DisposeAsync()
+    {
+        if (_reader is not null)
+        {
+            await _reader.DisposeAsync();
+        }
+
+        _folder.Dispose();
+    }
 }

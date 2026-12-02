@@ -39,12 +39,11 @@ Components
    Microsoft.Extensions.Hosting 10.0.14,
    Microsoft.Extensions.Hosting.Abstractions 10.0.14,
    their dependencies (Microsoft.AspNetCore.*, Microsoft.Extensions.*,
-   Microsoft.JSInterop) and C#/WinRT (WinRT.Runtime.dll)
+   Microsoft.JSInterop)
    Copyright (c) .NET Foundation and Contributors; (c) Microsoft Corporation
    License: MIT (section B)
    https://github.com/dotnet/runtime, https://github.com/dotnet/aspnetcore,
-   https://github.com/dotnet/wpf, https://github.com/dotnet/winforms,
-   https://github.com/microsoft/CsWinRT
+   https://github.com/dotnet/wpf, https://github.com/dotnet/winforms
    These components carry notices of their own third-party code:
    https://github.com/dotnet/runtime/blob/main/THIRD-PARTY-NOTICES.TXT
    https://github.com/dotnet/aspnetcore/blob/main/THIRD-PARTY-NOTICES.txt

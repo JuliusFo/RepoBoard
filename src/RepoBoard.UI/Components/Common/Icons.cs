@@ -19,8 +19,9 @@ internal static class Icons
         """<path d="M18 6 6 18"/><path d="m6 6 12 12"/>""");
 
     /// <summary>
-    /// Lucide <c>list-x</c>: takes something off the board and deletes nothing – a repository (its folder stays), a group
-    /// (its repositories stay, WP-11). Its own icon: as an X it stood a row above the X that hides an error (review 0.4.0, A10).
+    /// Lucide <c>list-x</c>: takes something off the board or out of a group and deletes nothing – a repository (its folder
+    /// stays), a group (its repositories stay, WP-11), the repositories out of their group (WP-27). Its own icon: as an X it
+    /// stood a row above the X that hides an error (review 0.4.0, A10).
     /// </summary>
     public static readonly MarkupString RemoveFromBoard = Svg(
         """<path d="M11 12H3"/><path d="M16 6H3"/><path d="M16 18H3"/><path d="m19 10-4 4"/><path d="m15 10 4 4"/>""");
@@ -30,15 +31,15 @@ internal static class Icons
         """<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>""");
 
     /// <summary>
-    /// Lucide <c>arrow-up</c>: moves an entry up – a group in the board's order (WP-27), a repository within its group (from
-    /// FerretSharp's <c>Icons.cs</c>).
+    /// Lucide <c>move-up</c>: moves an entry up – a group in the board's order (WP-27), a repository within its group. Not the
+    /// arrow of push: in the menu it stood beside rows with that arrow on their push button (review 1.3.0, A24).
     /// </summary>
-    public static readonly MarkupString ArrowUp = Svg(
-        """<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>""");
+    public static readonly MarkupString MoveUp = Svg(
+        """<path d="M8 6L12 2L16 6"/><path d="M12 2V22"/>""");
 
-    /// <summary>Lucide <c>arrow-down</c>: moves an entry down (WP-27; from FerretSharp's <c>Icons.cs</c>).</summary>
-    public static readonly MarkupString ArrowDown = Svg(
-        """<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>""");
+    /// <summary>Lucide <c>move-down</c>: moves an entry down (see <see cref="MoveUp"/>).</summary>
+    public static readonly MarkupString MoveDown = Svg(
+        """<path d="M8 18L12 22L16 18"/><path d="M12 2V22"/>""");
 
     /// <summary>Lucide <c>arrow-down-a-z</c>: puts the repositories of a group in the order of their names.</summary>
     public static readonly MarkupString SortByName = Svg(
@@ -84,7 +85,10 @@ internal static class Icons
     public static readonly MarkupString Refresh = Svg(
         """<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>""");
 
-    /// <summary>Lucide <c>plus</c>: add a repository; create a branch.</summary>
+    /// <summary>
+    /// Lucide <c>plus</c>: adds something new to the board – a repository, a scanned folder's, a branch, a group (WP-11), the
+    /// repositories brought into a group (WP-27).
+    /// </summary>
     public static readonly MarkupString Plus = Svg(
         """<path d="M5 12h14"/><path d="M12 5v14"/>""");
 

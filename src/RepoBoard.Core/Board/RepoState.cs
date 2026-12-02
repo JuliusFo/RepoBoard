@@ -92,6 +92,12 @@ public sealed class RepoState(RepoEntry entry, RepoState? mainRepo = null)
     /// </summary>
     internal string? LastAutoError { get; set; }
 
+    /// <summary>
+    /// Whether the branch pushes to another remote, as last asked (<see cref="BoardService"/>, review 1.3.0, A19): for the
+    /// branch, the write time of the repository's configuration and when it was asked.
+    /// </summary>
+    internal PushTargetRead? PushTarget { get; set; }
+
     public bool Missing { get; internal set; }
 
     /// <summary>
@@ -159,3 +165,6 @@ public sealed class RepoState(RepoEntry entry, RepoState? mainRepo = null)
 
     private readonly SemaphoreSlim _familyNetwork = new(1, 1);
 }
+
+/// <summary>A read of the push target (<see cref="RepoState.PushTarget"/>).</summary>
+internal sealed record PushTargetRead(string Branch, DateTime Configs, DateTimeOffset At, bool PushesElsewhere);

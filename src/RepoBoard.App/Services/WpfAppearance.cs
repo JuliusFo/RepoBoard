@@ -12,12 +12,7 @@ namespace RepoBoard.App.Services;
 /// </summary>
 public sealed class WpfAppearance(WindowTheme theme, IReadOnlyList<string> args, CultureInfo windowsLanguage) : IAppearance
 {
-    public string? ThemeOverride => theme.SessionOverride switch
-    {
-        true => "dark",
-        false => "light",
-        null => null,
-    };
+    public string? ThemeOverride => CommandLine.ThemeOverride(args)?.ToString().ToLowerInvariant();
 
     public string? LanguageOverride => CommandLine.LanguageOverride(args)?.Name;
 

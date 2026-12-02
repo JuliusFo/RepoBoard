@@ -4,6 +4,7 @@ paths:
   - "tests/RepoBoard.Core.Tests/Board/**"
   - "tests/RepoBoard.Core.Tests/Sync/**"
   - "tests/RepoBoard.Core.Tests/Watch/**"
+  - "tests/RepoBoard.Core.Tests/Repos/**"
   - "tests/Shared/GitSandbox.cs"
 ---
 

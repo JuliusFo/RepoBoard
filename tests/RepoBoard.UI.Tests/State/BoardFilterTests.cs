@@ -112,20 +112,27 @@ public sealed class BoardFilterTests
     }
 
     /// <summary>
-    /// Review WP-04 #12: only the worktrees of repositories the filter shows count as shown – the shell closes the others, or
-    /// they kept reading branches and history unseen (review 0.4.0, C7).
+    /// Review WP-04 #12: only the rows the table shows count as shown – the shell closes the others, or they kept reading
+    /// branches and history unseen (review 0.4.0, C7): not the worktrees of a repository the search hides, nor a repository
+    /// in a folded group with its worktrees (review 1.3.0, B2 – the old check knew no groups).
     /// </summary>
     [Fact]
-    public void Only_worktrees_of_shown_repositories_are_shown()
+    public void Only_the_rows_the_table_shows_are_shown()
     {
         var shown = WithStatus(Repo("shown"), Status());
         var hidden = WithStatus(Repo("hidden"), Status());
+        var folded = WithStatus(new RepoState(new RepoEntry(Path.Combine(Path.GetTempPath(), "shown-folded"), Group: "Folded")), Status());
         shown.Worktrees = [WithStatus(new RepoState(new RepoEntry(Path.Combine(shown.Path, "..", "shown-wt")), shown), Status(branch: "a"))];
         hidden.Worktrees = [WithStatus(new RepoState(new RepoEntry(Path.Combine(hidden.Path, "..", "hidden-wt")), hidden), Status(branch: "b"))];
+        folded.Worktrees = [WithStatus(new RepoState(new RepoEntry(Path.Combine(folded.Path, "..", "folded-wt")), folded), Status(branch: "c"))];
+        var sections = BoardSections.Of([shown, hidden, folded], [new RepoGroup("Folded", Collapsed: true)], BoardFilterKind.All, "", ungroupedOpen: true);
+        var searched = BoardSections.Of([shown, hidden], [], BoardFilterKind.All, "shown", ungroupedOpen: true);
 
-        var worktrees = BoardFilter.ShownWorktrees([shown, hidden], _ => true, BoardFilterKind.All, "shown");
+        var rows = BoardSections.ShownRows(sections, _ => true, BoardFilterKind.All, "");
+        var found = BoardSections.ShownRows(searched, _ => true, BoardFilterKind.All, "shown");
 
-        Assert.Equal(["shown-wt"], worktrees.Select(w => w.Name));
+        Assert.Equal(["hidden", "hidden-wt", "shown", "shown-wt"], rows.Select(r => r.Name).Order());
+        Assert.Equal(["shown", "shown-wt"], found.Select(r => r.Name).Order());
     }
 
     private static RepoState WithStatus(RepoState repo, RepoStatus status)

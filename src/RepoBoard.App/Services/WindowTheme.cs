@@ -39,10 +39,10 @@ public sealed class WindowTheme
     };
 
     public static WindowTheme Create(IEnumerable<string> args) =>
-        new(CommandLine.ValueOf(args, CommandLine.Theme)?.ToLowerInvariant() switch
+        new(CommandLine.ThemeOverride(args) switch
         {
-            "dark" => true,
-            "light" => false,
+            ColorScheme.Dark => true,
+            ColorScheme.Light => false,
             _ => null,
         });
 
@@ -79,6 +79,10 @@ public sealed class WindowTheme
     public void AttachWebView(Microsoft.Web.WebView2.Wpf.WebView2 webView)
     {
         _webView = webView;
+        // Read once, when the environment was created: every program started afterwards inherited it – Explorer, the
+        // terminal, VS Code, git's hooks – and a WebView2 app started from the terminal got RepoBoard's background (review
+        // 1.3.0, A20). From here on DefaultBackgroundColor sets it.
+        Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", null);
         ApplyWebView();
     }
 
@@ -130,7 +134,6 @@ public sealed class WindowTheme
 
     private void ApplyWebView(Microsoft.Web.WebView2.Wpf.WebView2 webView)
     {
-
         // The background behind the page – the empty frame when shown from the notification area (ADR 0020) – in the scheme
         // shown now: WEBVIEW2_DEFAULT_BACKGROUND_COLOR is read once, at the start (code review WP-28).
         var c = IsDark ? DarkBackground : LightBackground;

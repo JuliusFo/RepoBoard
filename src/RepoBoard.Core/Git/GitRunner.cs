@@ -129,13 +129,25 @@ public class GitRunner(string executable = "git")
 
         using var process = started ?? throw new InvalidOperationException("git could not be started.");
         // Read before writing: git may answer while it still reads, and full pipes on both sides would wait for each other.
-        var output = process.StandardOutput.ReadToEndAsync(token);
-        var error = process.StandardError.ReadToEndAsync(token);
+        var output = new StringBuilder();
+        var error = new StringBuilder();
+        // The reading has a token of its own: after the grace it is cancelled, or both readers kept a pool thread each for as
+        // long as the program a hook left running lives – hours (code review R3, reproduced).
+        using var readSource = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var reading = Task.WhenAll(PumpAsync(process.StandardOutput, output, readSource.Token), PumpAsync(process.StandardError, error, readSource.Token));
         try
         {
             await WriteInputAsync(process, input, token);
             await process.WaitForExitAsync(token);
-            return new GitResult(process.ExitCode, await output, await error);
+            // git has ended; its output ends when every program holding the pipe has – a program a hook left running
+            // (npm run watch &) held the call, and the gate, up to the time limit, which then failed a pull that worked
+            // (review 1.3.0, A18, reproduced). What is in the pipe comes within the grace; the rest is that program's.
+            if (await Task.WhenAny(reading, Task.Delay(OutputGrace, token)) != reading)
+            {
+                await readSource.CancelAsync();
+            }
+
+            return new GitResult(process.ExitCode, Text(output), Text(error));
         }
         catch (OperationCanceledException)
         {
@@ -208,6 +220,48 @@ public class GitRunner(string executable = "git")
         "GIT_CONFIG", "GIT_IMPLICIT_WORK_TREE", "GIT_GRAFT_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE", "GIT_SHALLOW_FILE",
         "GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS",
     ];
+
+    /// <summary>How long a call waits for git's output after git has ended (see <see cref="RunAsync"/>).</summary>
+    private static readonly TimeSpan OutputGrace = TimeSpan.FromSeconds(2);
+
+    /// <summary>Reads <paramref name="reader"/> into <paramref name="into"/> until it ends, is closed or the call is cut off.</summary>
+    private int _reading;
+
+    /// <summary>Readers of git's output of this runner that have not ended yet (tests: none outlives its call).</summary>
+    internal int Reading => Volatile.Read(ref _reading);
+
+    private async Task PumpAsync(StreamReader reader, StringBuilder into, CancellationToken token)
+    {
+        var buffer = new char[8192];
+        Interlocked.Increment(ref _reading);
+        try
+        {
+            int read;
+            while ((read = await reader.ReadAsync(buffer, token)) > 0)
+            {
+                lock (into)
+                {
+                    into.Append(buffer, 0, read);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException or IOException)
+        {
+            // cut off, or the process is gone: what was read stays
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _reading);
+        }
+    }
+
+    private static string Text(StringBuilder text)
+    {
+        lock (text)
+        {
+            return text.ToString();
+        }
+    }
 
     private static async Task WriteInputAsync(Process process, string? input, CancellationToken token)
     {

@@ -96,7 +96,6 @@
         : Repo is { } repo ? TextFormat.Format(BoardText.BranchCleanup_Title, VisibleText.Of(repo.Name))
         : BoardText.BranchCleanup_TitleAll;
 
-
     protected override async Task OnInitializedAsync()
     {
         await GuardAsync(async () =>

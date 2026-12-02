@@ -87,6 +87,27 @@ public sealed class GitRunnerTests : IDisposable
         Assert.StartsWith("git wait:", result.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Review 1.3.0, A18: a hook that leaves a program running (<c>npm run watch &amp;</c>) keeps git's output open after git
+    /// ended – the call waited for that program, held the gate up to the time limit and then reported a pull that worked
+    /// as failed. git's end is the end of the call.
+    /// </summary>
+    [Fact]
+    public async Task A_program_a_hook_leaves_running_does_not_hold_the_call()
+    {
+        var started = DateTime.UtcNow;
+        var runner = new GitRunner();
+        var result = await runner.RunAsync(_git.Mine, ["-c", "alias.bg=!sleep 20 & echo started", "bg"],
+            GitCallMode.Interactive, TimeSpan.FromSeconds(60), null, Ct);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("started", result.Output.Trim());
+        Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(10), $"{DateTime.UtcNow - started}");
+        // Nor do its readers wait for that program: each kept a pool thread for as long as it ran (code review R3).
+        await Wait.UntilAsync(() => runner.Reading == 0, "the readers of the call ended");
+        Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(15), $"readers ended after {DateTime.UtcNow - started}");
+    }
+
     [Theory]
     [InlineData(new[] { "commit", "-m", "text" }, "commit")]
     [InlineData(new[] { "--literal-pathspecs", "add", "-A", "--", "a" }, "add")]

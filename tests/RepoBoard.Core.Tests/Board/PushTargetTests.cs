@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Time.Testing;
 using RepoBoard.Core.Board;
+using RepoBoard.Core.Git;
+using RepoBoard.Core.Repos;
 using RepoBoard.Testing;
 
 namespace RepoBoard.Core.Tests.Board;
@@ -44,6 +46,50 @@ public sealed class PushTargetTests : IDisposable
 
         Assert.True(repo.Status is { Ahead: 0, HasUpstream: true }, repo.Error);
         Assert.Equal(elsewhere, repo.Status.PushesElsewhere);
+    }
+
+    /// <summary>
+    /// Review 1.3.0, A19 (measured: 53 ms beside 63 ms for the status): asked on every status read, the push target
+    /// doubled the cost of reading one. Only the configuration changes it: asked again when that changes.
+    /// </summary>
+    [Fact]
+    public async Task The_push_target_is_asked_again_only_when_the_configuration_changes()
+    {
+        GitSandbox.Git(_git.Mine, "remote", "add", "fork", Path.Combine(_git.Root, "fork.git"));
+        var runner = new AskCounter();
+        var time = new FakeTimeProvider();
+        var board = new BoardService(new GitClient(runner), new ConfigStore(Path.Combine(_git.Root, "count.json"), time), time);
+        await board.AddAsync([_git.Mine], Ct);
+        var repo = Assert.Single(board.Repos);
+
+        await board.RefreshAsync(repo, Ct);
+        await board.RefreshAsync(repo, Ct);
+        var asked = runner.Asked;
+        GitSandbox.Git(_git.Mine, "config", "remote.pushDefault", "fork");
+        File.SetLastWriteTimeUtc(Path.Combine(_git.Mine, ".git", "config"), DateTime.UtcNow.AddMinutes(1)); // a newer write for sure
+        await board.RefreshAsync(repo, Ct);
+
+        Assert.Equal(1, asked);
+        Assert.Equal(2, runner.Asked);
+        Assert.True(repo.Status!.PushesElsewhere);
+    }
+
+    private sealed class AskCounter : GitRunner
+    {
+        private int _asked;
+
+        public int Asked => _asked;
+
+        public override Task<GitResult> RunAsync(string workingDirectory, IReadOnlyList<string> args, GitCallMode mode, TimeSpan timeout,
+            string? input, CancellationToken cancellationToken)
+        {
+            if (args.Any(a => a.Contains("%(push:remotename)", StringComparison.Ordinal)))
+            {
+                Interlocked.Increment(ref _asked);
+            }
+
+            return base.RunAsync(workingDirectory, args, mode, timeout, input, cancellationToken);
+        }
     }
 
     public void Dispose() => _git.Dispose();

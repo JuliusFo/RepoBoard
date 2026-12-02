@@ -95,5 +95,8 @@ public class JsModule(IJSRuntime js, string path) : IAsyncDisposable
     }
 }
 
-/// <summary><c>dom.js</c>: what Blazor cannot do on its own – dragging a group or a repository onto a group's header (WP-11).</summary>
+/// <summary>
+/// <c>dom.js</c>: what Blazor cannot do on its own – dragging a group or a repository onto a header or a row (WP-11, repository
+/// order), the window's size and a place for a menu, the keys of a menu (WP-27).
+/// </summary>
 public sealed class DomModule(IJSRuntime js) : JsModule(js, "./_content/RepoBoard.UI/js/dom.js");

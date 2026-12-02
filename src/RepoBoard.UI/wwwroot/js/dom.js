@@ -104,6 +104,34 @@ function movedAway(pointerId, startX, startY, threshold) {
   });
 }
 
+let doubleClickGuard = false;
+
+/**
+ * The second click of a double click on a dialog's or a menu's button that closes it lands on the board behind it: with a
+ * real mouse Blazor renders between the clicks, and the second one switched on the auto-fetch of the row below (review
+ * 1.3.0, A13, reproduced with Invoke-RealClick -Clicks 2). Such a click (detail 2 or more, outside a dialog or menu, soon
+ * after a click inside one) goes nowhere. Armed once, by the shell.
+ */
+export function guardDoubleClicks() {
+  if (doubleClickGuard) return;
+  doubleClickGuard = true;
+  const inside = target => target instanceof Element && target.closest('.dialog, .modal-backdrop, .popover, .popover-backdrop') !== null;
+  let insideAt = -Infinity;
+  const watch = e => {
+    if (inside(e.target)) {
+      insideAt = e.timeStamp;
+    } else if (e.detail >= 2 && e.timeStamp - insideAt < 600) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  };
+  // Capture on the window: before Blazor's own listeners, and before a checkbox or toggle changes itself.
+  window.addEventListener('pointerdown', watch, true);
+  window.addEventListener('mousedown', watch, true);
+  window.addEventListener('mouseup', watch, true);
+  window.addEventListener('click', watch, true);
+}
+
 /** The size of the window, for placing a right-click menu (Blazor's mouse event does not carry it; WP-27, from FerretSharp). */
 export function viewportSize() {
   return [window.innerWidth, window.innerHeight];

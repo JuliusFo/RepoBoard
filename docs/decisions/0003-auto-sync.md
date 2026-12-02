@@ -35,3 +35,9 @@ Ein Pull, den niemand ansieht, darf nichts kaputt machen: keine Merge-Commits, k
 - **Pull per Klick** ist seitdem Fetch plus derselbe geprüfte Fast-Forward, nicht mehr `git pull`. Der Fast-Forward geht auf den geprüften Commit von `@{u}`, nicht auf `@{u}`: ein Fetch woanders dazwischen brächte ungeprüfte Pfade.
 - **Beenden:** ein gestarteter Fast-Forward endet nur über sein Zeitlimit, nicht über den Stopp der App (sonst halber Checkout und `index.lock`, A5). Beim Beenden startet Auto-Sync nichts mehr, und die App wartet bis zu 30 s auf laufende Operationen, mit Hinweis im Infobereich; „Jetzt neu starten“ ist gesperrt, solange eine läuft (Entscheidung).
 - **Im Tor** prüft Auto-Sync erneut Pause, Schalter und ob das Repo noch auf dem Board ist (A9), und es wartet nicht mit gehaltenem Tor auf die Familie oder einen Netzwerkplatz, sondern lässt das Repo dem nächsten Takt (A15).
+
+## Nachtrag Review 1.3.0 (2026-12-01)
+
+- **Mit Auto-Pull holt der Auto-Fetch zuerst nur das Remote des Upstreams** (`fetch --prune -- <remote>`) und entscheidet darauf; die anderen Remotes holt er danach, ihr Fehler steht einmal im Protokoll und hält den Fast-Forward nicht auf. Mit `fetch --all` ließ ein unerreichbares zweites Remote (ein Fork mit `upstream` im VPN) jeden Auto-Fetch scheitern, und der Fast-Forward lief nie (A6, nachgestellt). Ohne Auto-Pull bleibt es bei `fetch --all --prune`.
+- Pull per Klick, Auto-Pull und „Alles aktualisieren“ entscheiden mit einer Prüfung (`PullPlanAsync`): der Klick lief ohne `PullCheck` und spulte unter einem angehaltenen Revert vor (A5, nachgestellt).
+- Derselbe Fehler gilt ohne seine Zahlen als derselbe: curl schreibt die gewarteten Millisekunden in die Meldung (A7).

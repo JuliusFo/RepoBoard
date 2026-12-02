@@ -105,21 +105,6 @@ public sealed class ConfigStoreTests : IDisposable
     }
 
     /// <summary>
-    /// Code review WP-28: reading the settings at start never throws – a repository path with a NUL character made the
-    /// clean-up throw, and in <c>Program.Main</c> RepoBoard ended before its log existed. The board's load reports it.
-    /// </summary>
-    [Fact]
-    public async Task Reading_the_settings_at_start_never_throws()
-    {
-        var path = (_folder.Combine("a") + "\0b").Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\0", "\\u0000", StringComparison.Ordinal);
-        await File.WriteAllTextAsync(_store.File, $$"""{ "version": 2, "repos": [ { "path": "{{path}}" } ], "settings": { "language": "german" } }""", Ct);
-
-        var settings = await ConfigStore.ReadSettingsAsync(_store.File, Ct);
-
-        Assert.Equal(UiLanguage.System, settings.Language);
-    }
-
-    /// <summary>
     /// Code review WP-28: a name the enum does not know (<c>"de"</c> as on the command line) takes the default of that
     /// setting – before, it made the whole file broken, and the board started empty. An object or a list in its place too.
     /// </summary>
@@ -230,18 +215,22 @@ public sealed class ConfigStoreTests : IDisposable
 
     /// <summary>
     /// WP-28: the start reads the settings for the UI language before the board loads – a file it cannot use gives the
-    /// defaults and is left alone (no copy: the board's load keeps one and reports it).
+    /// defaults and is left alone (no copy: the board's load keeps one and reports it). It never throws: a repository path
+    /// with a NUL character made the clean-up throw, and in <c>Program.Main</c> RepoBoard ended before its log existed (code
+    /// review WP-28; a test of its own before, review 1.3.0, C12).
     /// </summary>
     [Theory]
     [InlineData("""{ "version": 2, "settings": { "language": "german", "colorScheme": "dark" } }""", UiLanguage.German)]
     [InlineData("""{ "version": 99, "settings": { "language": "german" } }""", UiLanguage.System)] // newer
     [InlineData("{ broken", UiLanguage.System)]
     [InlineData(null, UiLanguage.System)] // missing
+    [InlineData("""{ "version": 2, "repos": [ { "path": "<NUL>" } ], "settings": { "language": "german" } }""", UiLanguage.System)]
     public async Task The_start_reads_the_settings_without_touching_the_file(string? content, UiLanguage expected)
     {
         if (content is not null)
         {
-            await File.WriteAllTextAsync(_store.File, content, Ct);
+            var nul = (_folder.Combine("a") + "\0b").Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\0", "\\u0000", StringComparison.Ordinal);
+            await File.WriteAllTextAsync(_store.File, content.Replace("<NUL>", nul, StringComparison.Ordinal), Ct);
         }
 
         var settings = await ConfigStore.ReadSettingsAsync(_store.File, Ct);

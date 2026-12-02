@@ -54,7 +54,7 @@
                             @if (candidate.Ignored.Count > 0)
                             {
                                 @* All of them: what is not shown would be deleted unseen (review WP-04); a long list scrolls. *@
-                                <span class="muted small">@BoardText.Worktrees_Ignored</span>
+                                <span class="muted">@BoardText.Worktrees_Ignored</span>
                                 <PathList Paths="candidate.Ignored" />
                             }
                         </span>
@@ -110,7 +110,6 @@
     private string Title => Worktree is { } one
         ? TextFormat.Format(BoardText.Worktrees_RemoveTitle, VisibleText.Of(one.Name))
         : TextFormat.Format(BoardText.Worktrees_CleanUpTitle, VisibleText.Of(Repo.Name));
-
 
     protected override async Task OnInitializedAsync()
     {
