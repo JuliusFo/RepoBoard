@@ -1,4 +1,5 @@
 using RepoBoard.Core.Board;
+using RepoBoard.Core.Git;
 using RepoBoard.Core.Repos;
 using RepoBoard.Core.Resources;
 using RepoBoard.UI.Resources;
@@ -80,5 +81,21 @@ public sealed class BranchToolsTests
         Assert.Equal([Squashed, Abandoned], selection.Selected);
         Assert.Equal([Abandoned], selection.Losing);
         Assert.Equal(TextFormat.Format(BoardText.BranchCleanup_LosingLine, "repo", "abandoned", Commits(1)), BranchTools.LosingLine(Abandoned));
+    }
+
+    private static BranchInfo Listed(string name, bool isRemote = false) => new(name, false, isRemote, null, 0, 0, false, null);
+
+    [Fact]
+    public void The_branch_search_finds_names_that_contain_it_case_ignored_in_the_order_of_the_list()
+    {
+        BranchInfo main = Listed("main"), login = Listed("feat/Login"), remoteLogin = Listed("origin/feat/login", isRemote: true),
+            remoteMain = Listed("origin/main", isRemote: true);
+        IReadOnlyList<BranchInfo> all = [main, login, remoteLogin, remoteMain];
+
+        Assert.Same(all, BranchTools.Matching(all, ""));
+        Assert.Same(all, BranchTools.Matching(all, "   "));
+        Assert.Equal([login, remoteLogin], BranchTools.Matching(all, " LOGIN "));
+        Assert.Equal([remoteLogin, remoteMain], BranchTools.Matching(all, "origin/"));
+        Assert.Empty(BranchTools.Matching(all, "nothing"));
     }
 }

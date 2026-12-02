@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+### Added
+
+- The branch list of an opened row has a search field: it shows only the branches whose name contains the text, local and remote ones (“origin/” finds the remote ones); Esc empties it.
+
 ## [1.4.0] - 2026-12-02
 
 ### Security

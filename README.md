@@ -50,7 +50,8 @@ sign-in, SSH, hooks and LFS work exactly as in your terminal.
   lists the ignored files git deletes with it, and never removes a worktree with changes. Its branch can go too – “Delete
   branch too” is offered when no commit of it is lost, and ticked when its upstream is gone.
 - **Branches:** switch to a local branch, or to a remote one as a new local branch that tracks exactly it; create a new
-  one. The list shows how far each branch is ahead of or behind its upstream, and when it last changed. Hover a branch to
+  one. The list shows how far each branch is ahead of or behind its upstream, and when it last changed; type in its search
+  field to show only the branches whose name contains the text (Esc empties it). Hover a branch to
   merge it into the current one or rebase the current one onto it – only with no staged or changed files, and a rebase
   only of commits not pushed yet.
 - **Clean up branches:** hover a branch to delete it – RepoBoard asks first and says whether any of its commits are on no

@@ -231,6 +231,12 @@
   <data name="NewBranch_Create" xml:space="preserve">
     <value>Anlegen</value>
   </data>
+  <data name="BranchSearch_Placeholder" xml:space="preserve">
+    <value>Branches filtern …</value>
+  </data>
+  <data name="BranchSearch_NoMatch" xml:space="preserve">
+    <value>Kein Branch passt zur Suche.</value>
+  </data>
   <data name="Switch" xml:space="preserve">
     <value>Wechseln</value>
   </data>
