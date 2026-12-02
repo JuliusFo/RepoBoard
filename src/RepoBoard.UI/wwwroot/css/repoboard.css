@@ -430,6 +430,9 @@ code { font-family: var(--mono); font-size: 12px; }
   border: 1px solid var(--border-strong); background: var(--surface-2); outline: 0;
 }
 .new-branch input:focus { border-color: var(--accent); }
+/* The search of the branch list: a line of its own under "new branch", as high as its field (code review: in the header a
+   1000 px window left it some 160 px). */
+.branch-search { width: auto; height: 26px; padding: 0 8px; margin-bottom: 6px; }
 .branch-list { overflow: auto; flex: 1; }
 .branch-item {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px;

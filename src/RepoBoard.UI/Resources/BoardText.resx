@@ -238,6 +238,17 @@
   <data name="NewBranch_Create" xml:space="preserve">
     <value>Create</value>
   </data>
+  <data name="BranchSearch_Placeholder" xml:space="preserve">
+    <value>Filter branches …</value>
+    <comment>Search field in the branch list of an opened row</comment>
+  </data>
+  <data name="BranchSearch_Label" xml:space="preserve">
+    <value>Filter branches</value>
+    <comment>Accessible name of the search field in the branch list of an opened row</comment>
+  </data>
+  <data name="BranchSearch_NoMatch" xml:space="preserve">
+    <value>No branch matches the search.</value>
+  </data>
   <data name="Switch" xml:space="preserve">
     <value>Switch</value>
   </data>

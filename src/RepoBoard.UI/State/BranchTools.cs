@@ -1,4 +1,5 @@
 using RepoBoard.Core.Board;
+using RepoBoard.Core.Git;
 using RepoBoard.Core.Resources;
 using RepoBoard.UI.Resources;
 
@@ -6,10 +7,27 @@ namespace RepoBoard.UI.State;
 
 /// <summary>
 /// What deleting branches shows (WP-08, ADR 0017): the question before one branch, the lines of clean-up. The board checks
-/// everything again inside the gate; this is the text for what it found when the question opened.
+/// everything again inside the gate; this is the text for what it found when the question opened. And which branches the
+/// search of the branch list finds.
 /// </summary>
 public static class BranchTools
 {
+    /// <summary>
+    /// The branches of the list whose name contains the search, case ignored, in the order of the list; all of them for an
+    /// empty search. The name with its remote (<c>origin/feat</c>), so "origin/" finds the remote ones.
+    /// </summary>
+    public static IReadOnlyList<BranchInfo> Matching(IReadOnlyList<BranchInfo> branches, string search)
+    {
+        var text = search.Trim();
+        return text.Length == 0 ? branches : [.. branches.Where(b => b.Name.Contains(text, StringComparison.OrdinalIgnoreCase))];
+    }
+
+    /// <summary>
+    /// The <c>@key</c> of a row of the branch list, so that a focused button stays with its branch when the search or a new
+    /// branch moves the rows (code review). A local branch may be called "origin/feat" like the remote one, hence the prefix.
+    /// </summary>
+    public static string Key(BranchInfo branch) => (branch.IsRemote ? "r:" : "l:") + branch.Name;
+
     /// <summary>The question before deleting one local branch; without a confirm button (empty) when it must stay.</summary>
     public static (string Text, string Confirm) DeleteQuestion(BranchCandidate branch, string? defaultBranch)
     {

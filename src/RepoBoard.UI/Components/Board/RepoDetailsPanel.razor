@@ -243,14 +243,27 @@
                 <input placeholder="@BoardText.NewBranch_Placeholder" @bind="_newBranch" @bind:event="oninput" />
                 <button class="btn small" type="submit" disabled="@string.IsNullOrWhiteSpace(_newBranch)">@Icons.Plus @BoardText.NewBranch_Create</button>
             </form>
+            @* Filters the list below by name; Esc empties it. Page state only, like the board's search. A line of its own: in the
+               header beside "Clean up …" it had some 160 px in a 1000 px window (code review). *@
+            <label class="search branch-search">
+                @Icons.Search
+                <input placeholder="@BoardText.BranchSearch_Placeholder" aria-label="@BoardText.BranchSearch_Label"
+                       @bind="_branchSearch" @bind:event="oninput" @onkeydown="OnBranchSearchKey" />
+            </label>
             @if (Repo.Details is { } details)
             {
                 var mergeBlocker = OperationTools.MergeBlocker(Repo);
                 var current = Status?.Branch ?? "HEAD";
+                var branches = BranchTools.Matching(details.Branches, _branchSearch);
                 <div class="branch-list">
-                    @foreach (var branch in details.Branches)
+                    @if (branches.Count == 0 && details.Branches.Count > 0)
                     {
-                        <div class="branch-item @(branch.IsCurrent ? "current" : "") @(branch.IsRemote ? "remote" : "")">
+                        <p class="muted">@BoardText.BranchSearch_NoMatch</p>
+                    }
+                    @foreach (var branch in branches)
+                    {
+                        @* Keyed: the search and new branches move rows, and a focused "Merge" must stay with its branch. *@
+                        <div @key="BranchTools.Key(branch)" class="branch-item @(branch.IsCurrent ? "current" : "") @(branch.IsRemote ? "remote" : "")">
                             <span class="b-name" title="@VisibleText.Of(branch.Name)">@(branch.IsCurrent ? Icons.Check : Icons.Branch) @VisibleText.Of(branch.Name)</span>
                             <span class="b-track">@RelativeTime.Track(branch)</span>
                             <span class="b-when" title="@RelativeTime.Exact(branch.LastCommit)">@(branch.LastCommit is null ? "" : RelativeTime.Text(branch.LastCommit, Now))</span>
@@ -345,6 +358,17 @@
 
     private string _message = "";
     private string _newBranch = "";
+
+    /// <summary>The search of the branch list (page state only): the names that contain it show.</summary>
+    private string _branchSearch = "";
+
+    private void OnBranchSearchKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            _branchSearch = "";
+        }
+    }
 
     /// <summary>The file whose diff is open (page state only); resolved against each new status.</summary>
     private DiffTarget? _diffTarget;
@@ -683,6 +707,8 @@
         if (await Board.CreateBranchAsync(Repo, _newBranch.Trim(), default))
         {
             _newBranch = "";
+            // The new branch is the current one: a search it does not match would hide it, as if creating it failed (code review).
+            _branchSearch = "";
         }
     });
 }
