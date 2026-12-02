@@ -1,6 +1,6 @@
 # R3 Gesamt-Review 1.3.0 umgesetzt
 
-Branch `wp/r3-review-1.3`, 2026-12-01/02, Release 1.4.0 (geplant; der Release läuft getrennt über `/release`).
+Branch `wp/r3-review-1.3`, 2026-12-01/02, Release 1.4.0.
 
 ## Anlass
 - Gesamt-Review nach `/complete-code-review`: acht Agenten nach Themen auf `29b22c7` (= v1.3.0), ohne eigenen Schwerpunkt, besonders das seit 0.5.0 Neue (R2, Fix 1.0.1, WP-11, WP-26, WP-27, WP-28, die Pakete von 1.3). Befunde, Vorschläge und Fragen in [`docs/review-1.3.0.md`](../review-1.3.0.md).
