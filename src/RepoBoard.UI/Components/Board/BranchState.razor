@@ -22,7 +22,8 @@ else
 {
     @if (OnResolve.HasDelegate && Repo.Status is { Conflicts: > 0 })
     {
-        <button class="badge warn resolve" title="@TextFormat.Format(BoardText.RepoPage_Resolve_Hint, OperationText.Name(op))"
+        @* data-opens-page: the second click of a double click lands nowhere, not on the page just opened (dom.js guardDoubleClicks). *@
+        <button class="badge warn resolve" data-opens-page title="@TextFormat.Format(BoardText.RepoPage_Resolve_Hint, OperationText.Name(op))"
                 @onclick="OnResolve" @onclick:stopPropagation>@Icons.Warning @BoardText.RepoPage_Resolve</button>
     }
     else

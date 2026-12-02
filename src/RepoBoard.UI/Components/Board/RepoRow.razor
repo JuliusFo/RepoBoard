@@ -51,7 +51,7 @@
         <SyncButtons Repo="Repo" />
         <OpenButtons Repo="Repo" />
         @* The detail view (WP-29): everything of this row over the whole page. *@
-        <button class="btn small ghost" title="@BoardText.RepoPage_Open_Hint" disabled="@Repo.Missing" @onclick="OnOpenPage">@Icons.Maximize</button>
+        <button class="btn small ghost" data-opens-page title="@BoardText.RepoPage_Open_Hint" disabled="@Repo.Missing" @onclick="OnOpenPage">@Icons.Maximize</button>
         @if (Repo.IsWorktree)
         {
             <button class="btn small ghost danger-hover" title="@BoardText.Worktree_Remove_Hint" disabled="@(Repo.Busy is not null)" @onclick="OnRemoveWorktree">@Icons.Trash</button>

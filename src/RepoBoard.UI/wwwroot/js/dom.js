@@ -110,12 +110,15 @@ let doubleClickGuard = false;
  * The second click of a double click on a dialog's or a menu's button that closes it lands on the board behind it: with a
  * real mouse Blazor renders between the clicks, and the second one switched on the auto-fetch of the row below (review
  * 1.3.0, A13, reproduced with Invoke-RealClick -Clicks 2). Such a click (detail 2 or more, outside a dialog or menu, soon
- * after a click inside one) goes nowhere. Armed once, by the shell.
+ * after a click inside one) goes nowhere. The same after a click on what opens the detail view (data-opens-page, WP-29): the
+ * second click landed on the page drawn meanwhile (code review WP-29, K4, reproduced with a real double click). Armed once,
+ * by the shell.
  */
 export function guardDoubleClicks() {
   if (doubleClickGuard) return;
   doubleClickGuard = true;
-  const inside = target => target instanceof Element && target.closest('.dialog, .modal-backdrop, .popover, .popover-backdrop') !== null;
+  const inside = target =>
+    target instanceof Element && target.closest('.dialog, .modal-backdrop, .popover, .popover-backdrop, [data-opens-page]') !== null;
   let insideAt = -Infinity;
   const watch = e => {
     if (inside(e.target)) {
