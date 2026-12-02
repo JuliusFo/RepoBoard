@@ -66,6 +66,10 @@ sign-in, SSH, hooks and LFS work exactly as in your terminal.
   conflict markers. “Continue” commits with git’s message and goes on; “Skip” leaves out the commit it stopped at;
   “Abort” goes back to the state before. Skip and abort ask first and list every changed file that may go back – and
   the commits a cherry-pick or revert of several commits already made, which an abort takes off the branch.
+- **Detail view:** one repository over the whole window – from the row’s button, its menu, or “Resolve conflicts” at
+  the branch while a merge or rebase stops at a conflict. Changes and commit box at the left (fold them to a strip), at
+  the right a tab each for the diff, the history with a commit’s files and diff, the branches and the stash; ↑ and ↓ move
+  through a file list. “Board” or Esc go back, to the repository’s row. The opened row stays for quick work.
 - **History:** the commits of the current branch – or of all branches – with a graph of their branches and merges, and
   their refs; “Load 50 more” goes further back. Click a commit for its whole message, author, parents, the files it changed
   and their diff. Revert a commit of the branch (a new commit that undoes it) or cherry-pick one of another branch onto

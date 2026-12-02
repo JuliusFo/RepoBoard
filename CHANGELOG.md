@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 ### Added
 
 - The branch list of an opened row has a search field: it shows only the branches whose name contains the text, local and remote ones (“origin/” finds the remote ones); Esc empties it.
+- A detail view of one repository over the whole window, for conflicts and long file lists: open it from the row’s new button, the row’s menu, or “Resolve conflicts” at the branch while a merge, rebase, cherry-pick or revert has conflicts. The changes and the commit box sit at the left (fold them to a strip to give the diff the width), the right has a tab each for the diff, the history with a commit’s files and diff, the branches and the stash. “Board” or Esc go back, to the repository’s row.
+- ↑ and ↓ on a file of the changes or of a commit move to the next file and show its diff – in the detail view and in the opened row.
 
 ### Fixed
 
