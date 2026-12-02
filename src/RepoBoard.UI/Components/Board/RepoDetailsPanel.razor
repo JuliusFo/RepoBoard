@@ -6,7 +6,9 @@
 @{
     var selected = DiffSelection.Resolve(_diffTarget, Repo.Status);
 }
-<div class="details @(selected is not null || _commitId is not null ? "diff-open" : "")" @ref="_root">
+@* Esc on the file list closes the diff or commit shown beside it: by keyboard the focus stays in the list (↑ ↓), and
+   only the diff's own Esc closed it before (code review WP-29, K8). Panes, fields and dialogs keep their Esc. *@
+<div class="details @(selected is not null || _commitId is not null ? "diff-open" : "")" @ref="_root" @onkeydown="OnKeyDown">
     <section class="pane">
         <ChangeList Repo="Repo" Questions="_questions" Selected="selected" OnSelect="Select">
             <AfterHeader>
@@ -108,6 +110,23 @@
     {
         _diffTarget = DiffSelection.Pick(_diffTarget, pick);
         _focusDiff = _diffTarget is not null && pick.ByMouse;
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key != "Escape")
+        {
+            return;
+        }
+
+        if (_diffTarget is not null)
+        {
+            CloseDiff();
+        }
+        else if (_commitId is not null)
+        {
+            CloseCommit();
+        }
     }
 
     private void CloseDiff()
