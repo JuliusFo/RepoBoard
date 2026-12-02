@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 - The branch list of an opened row has a search field: it shows only the branches whose name contains the text, local and remote ones (“origin/” finds the remote ones); Esc empties it.
 
+### Fixed
+
+- With the keyboard on a branch’s “Merge” or “Rebase”, a branch created meanwhile (in another window or terminal) no longer moves the focus to the button of another branch.
+
 ## [1.4.0] - 2026-12-02
 
 ### Security
