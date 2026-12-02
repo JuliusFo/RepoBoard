@@ -16,10 +16,17 @@ public static class BranchTools
     /// The branches of the list whose name contains the search, case ignored, in the order of the list; all of them for an
     /// empty search. The name with its remote (<c>origin/feat</c>), so "origin/" finds the remote ones.
     /// </summary>
-    public static IReadOnlyList<BranchInfo> Matching(IReadOnlyList<BranchInfo> branches, string search) =>
-        string.IsNullOrWhiteSpace(search)
-            ? branches
-            : [.. branches.Where(b => b.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))];
+    public static IReadOnlyList<BranchInfo> Matching(IReadOnlyList<BranchInfo> branches, string search)
+    {
+        var text = search.Trim();
+        return text.Length == 0 ? branches : [.. branches.Where(b => b.Name.Contains(text, StringComparison.OrdinalIgnoreCase))];
+    }
+
+    /// <summary>
+    /// The <c>@key</c> of a row of the branch list, so that a focused button stays with its branch when the search or a new
+    /// branch moves the rows (code review). A local branch may be called "origin/feat" like the remote one, hence the prefix.
+    /// </summary>
+    public static string Key(BranchInfo branch) => (branch.IsRemote ? "r:" : "l:") + branch.Name;
 
     /// <summary>The question before deleting one local branch; without a confirm button (empty) when it must stay.</summary>
     public static (string Text, string Confirm) DeleteQuestion(BranchCandidate branch, string? defaultBranch)

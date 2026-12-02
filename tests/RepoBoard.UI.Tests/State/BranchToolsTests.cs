@@ -98,4 +98,8 @@ public sealed class BranchToolsTests
         Assert.Equal([remoteLogin, remoteMain], BranchTools.Matching(all, "origin/"));
         Assert.Empty(BranchTools.Matching(all, "nothing"));
     }
+
+    [Fact]
+    public void A_local_branch_named_like_a_remote_one_gets_a_row_key_of_its_own() =>
+        Assert.NotEqual(BranchTools.Key(Listed("origin/feat")), BranchTools.Key(Listed("origin/feat", isRemote: true)));
 }
