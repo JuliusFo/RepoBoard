@@ -5,6 +5,12 @@ namespace RepoBoard.UI.State;
 /// <summary>The file whose diff the opened row shows: its path and which side of the index.</summary>
 public sealed record DiffTarget(string Path, bool Staged);
 
+/// <summary>
+/// A click on a file of the list: its diff. By mouse the focus goes to the diff (Esc closes it); by keyboard – ↑ ↓, Enter –
+/// it stays in the list, so the next key reaches the next file (WP-29).
+/// </summary>
+public sealed record FilePick(DiffTarget Target, bool ByMouse);
+
 /// <summary>Keeps the diff of the opened row on its file while the status changes underneath (WP-05).</summary>
 public static class DiffSelection
 {

@@ -1,0 +1,161 @@
+@* The stash (WP-06, ADR 0016): stash the changes, with new files or without; the entries with their files, "Apply", "Pop" and
+   drop after a question. In the opened row below the commit box, folded at first; in the detail view (WP-29) a tab of its own. *@
+@inherits BoardComponent
+@implements IDisposable
+
+@{
+    var stashes = Repo.Details?.Stashes ?? [];
+}
+@if (!Foldable || stashes.Count > 0 || Status is { IsClean: false })
+{
+    var open = !Foldable || Layout.StashOpen;
+    var createBlocker = StashTools.CreateBlocker(Repo, _stashUntracked);
+    var applyBlocker = StashTools.ApplyBlocker(Repo);
+    <div class="stash">
+        @if (Foldable)
+        {
+            @* Folded at first: open, it took the room of the files above (E2E WP-06). Open or closed holds for every row. *@
+            <button class="files-head stash-head" title="@BoardText.Stash_Shared_Hint" aria-expanded="@(Layout.StashOpen ? "true" : "false")"
+                    @onclick="() => Layout.StashOpen = !Layout.StashOpen">
+                @(Layout.StashOpen ? Icons.ChevronDown : Icons.ChevronRight) @TextFormat.Format(BoardText.Stash_Head, stashes.Count)
+            </button>
+        }
+        @if (open && Status is { IsClean: false })
+        {
+            <form class="stash-new" @onsubmit="StashChanges">
+                <input placeholder="@BoardText.Stash_Message_Placeholder" @bind="_stashMessage" @bind:event="oninput" @onkeydown:stopPropagation />
+                <label title="@BoardText.Stash_WithNew_Hint">
+                    <input type="checkbox" checked="@_stashUntracked" @onchange="e => _stashUntracked = e.Value is true" />
+                    @BoardText.Stash_WithNew
+                </label>
+                <button class="btn small" type="submit" disabled="@(createBlocker is not null)"
+                        title="@(createBlocker ?? BoardText.Stash_Create_Hint)">@BoardText.Stash_Create</button>
+            </form>
+        }
+        @if (open)
+        {
+            @if (!Foldable && Repo.Details is null)
+            {
+                <p class="muted">@BoardText.Loading</p>
+            }
+            else if (!Foldable && stashes.Count == 0)
+            {
+                <p class="muted">@BoardText.Stash_Empty</p>
+            }
+            <div class="stash-list">
+                @foreach (var entry in stashes)
+                {
+                    var shown = _openStash == entry.Id;
+                    <div class="stash-item" @key="entry.Id">
+                        <button class="s-msg" title="@BoardText.Stash_Files_Hint" @onclick="() => ToggleStash(entry)">
+                            @(shown ? Icons.ChevronDown : Icons.ChevronRight) <span title="@VisibleText.Of(entry.Message)">@VisibleText.Of(entry.Message)</span>
+                        </button>
+                        <span class="b-when" title="@RelativeTime.Exact(entry.Created)">@(entry.Created is null ? "" : RelativeTime.Text(entry.Created, Now))</span>
+                        <button class="btn small ghost" disabled="@(applyBlocker is not null)" title="@(applyBlocker ?? BoardText.Stash_Apply_Hint)"
+                                @onclick="() => GuardAsync(() => Board.ApplyStashAsync(Repo, entry, pop: false, default))">@BoardText.Stash_Apply</button>
+                        <button class="btn small ghost" disabled="@(applyBlocker is not null)" title="@(applyBlocker ?? BoardText.Stash_Pop_Hint)"
+                                @onclick="() => GuardAsync(() => Board.ApplyStashAsync(Repo, entry, pop: true, default))">@BoardText.Stash_Pop</button>
+                        <button class="btn small ghost icon-only danger-hover" title="@BoardText.Stash_Drop_Hint" @onclick="() => AskDrop(entry)">@Icons.Trash</button>
+                    </div>
+                    @if (shown)
+                    {
+                        <div class="stash-files">
+                            @if (_stashFilesFailed)
+                            {
+                                <span class="muted">@BoardText.Stash_FilesUnreadable</span>
+                            }
+                            else if (_stashFiles is null)
+                            {
+                                <span class="muted">@BoardText.Loading</span>
+                            }
+                            else
+                            {
+                                @foreach (var file in _stashFiles)
+                                {
+                                    <code>@VisibleText.Of(file)</code>
+                                }
+                            }
+                        </div>
+                    }
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public RepoState Repo { get; set; } = null!;
+    [Parameter, EditorRequired] public RepoQuestions Questions { get; set; } = null!;
+
+    /// <summary>The shell's clock: an entry's date counts from it.</summary>
+    [Parameter] public DateTimeOffset Now { get; set; }
+
+    /// <summary>
+    /// Behind a head to fold it, and only with entries or changes (the opened row); always open and always there in the detail
+    /// view, where it is a tab of its own.
+    /// </summary>
+    [Parameter] public bool Foldable { get; set; }
+
+    /// <summary>Open or closed sections, shared by every opened row; a change in another row draws this one again.</summary>
+    [Inject] private PanelLayout Layout { get; set; } = null!;
+
+    private RepoStatus? Status => Repo.Status;
+
+    private string _stashMessage = "";
+    private bool _stashUntracked;
+
+    /// <summary>The stash entry whose files are shown (by its commit), and those files once read.</summary>
+    private string? _openStash;
+
+    private IReadOnlyList<string>? _stashFiles;
+    private bool _stashFilesFailed;
+
+    protected override void OnInitialized() => Layout.Changed += OnLayoutChanged;
+
+    private void OnLayoutChanged() => Fire(() =>
+    {
+        StateHasChanged();
+        return Task.CompletedTask;
+    });
+
+    public void Dispose() => Layout.Changed -= OnLayoutChanged;
+
+    private Task StashChanges() => GuardAsync(async () =>
+    {
+        if (await Board.StashAsync(Repo, _stashMessage, _stashUntracked, default))
+        {
+            _stashMessage = "";
+        }
+    });
+
+    /// <summary>A click on an entry shows its files; on the open one, hides them.</summary>
+    private Task ToggleStash(StashEntry entry) => GuardAsync(async () =>
+    {
+        if (_openStash == entry.Id)
+        {
+            _openStash = null;
+            return;
+        }
+
+        _openStash = entry.Id;
+        _stashFiles = null;
+        _stashFilesFailed = false;
+        var files = await Board.StashFilesAsync(Repo, entry, default);
+        // Only if it is still the open one: a click on another entry meanwhile wins.
+        if (_openStash == entry.Id)
+        {
+            _stashFiles = files ?? [];
+            _stashFilesFailed = files is null;
+        }
+    });
+
+    /// <summary>Drop: asks with the entry's files; the board drops the entry by its commit, wherever it is in the list by then.</summary>
+    private Task AskDrop(StashEntry entry) => GuardAsync(async () =>
+    {
+        var ticket = Questions.Asking();
+        var files = await Board.StashFilesAsync(Repo, entry, default);
+        // Without its files the question says so instead of "these files" over an empty list (code review WP-06).
+        var text = TextFormat.Format(files is null ? BoardText.Stash_DropTextNoFiles : BoardText.Stash_DropText, entry.Message);
+        Questions.Show(ticket, new RepoQuestion(BoardText.Stash_DropTitle, text, BoardText.Stash_DropConfirm, files, () => Board.DropStashAsync(Repo, entry, default)));
+    });
+}

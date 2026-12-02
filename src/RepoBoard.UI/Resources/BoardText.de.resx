@@ -1199,4 +1199,7 @@ Log: {1}</value>
   <data name="GroupName_NothingToSave" xml:space="preserve">
     <value>Erst einen neuen Namen eingeben</value>
   </data>
+  <data name="Stash_Empty" xml:space="preserve">
+    <value>Keine Stash-Einträge.</value>
+  </data>
 </root>

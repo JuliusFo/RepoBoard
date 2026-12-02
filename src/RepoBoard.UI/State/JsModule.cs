@@ -100,3 +100,17 @@ public class JsModule(IJSRuntime js, string path) : IAsyncDisposable
 /// order), the window's size and a place for a menu, the keys of a menu (WP-27).
 /// </summary>
 public sealed class DomModule(IJSRuntime js) : JsModule(js, "./_content/RepoBoard.UI/js/dom.js");
+
+/// <summary>
+/// ↑ and ↓ on a file of a list (marked <c>data-list-keys</c>) below <c>root</c> go to the next file and show its diff (WP-29,
+/// dom.js listKeys). Installed once per opened row or detail view: the listener sits on that element, the lists inside it come
+/// and go with the status.
+/// </summary>
+public static class ListKeys
+{
+    public static async Task InstallAsync(IJSRuntime js, Microsoft.AspNetCore.Components.ElementReference root)
+    {
+        await using var dom = new DomModule(js);
+        await dom.InvokeAsync<object?>("listKeys", root);
+    }
+}

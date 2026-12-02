@@ -1,227 +1,20 @@
-@* The opened row: changes and commit, branches, history; a selected file's diff or commit in place of the last two. *@
+@* The opened row: changes and commit, branches, history; a selected file's diff or commit in place of the last two. Its
+   sections are shared with the detail view (WP-29), which lays them out over the whole page. *@
 @inherits BoardComponent
-@implements IDisposable
+@inject IJSRuntime JS
 
 @{
-    var selected = DiffSelection.Resolve(_diffTarget, Status);
+    var selected = DiffSelection.Resolve(_diffTarget, Repo.Status);
 }
-<div class="details @(selected is not null || _commitId is not null ? "diff-open" : "")">
+<div class="details @(selected is not null || _commitId is not null ? "diff-open" : "")" @ref="_root">
     <section class="pane">
-        <header>
-            <h3>@BoardText.Changes</h3>
-            @if (Status is { IsClean: false })
-            {
-                var stageAll = StageAllPaths;
-                @* A closed button says why (review 0.5.0, A28). *@
-                <button class="btn small ghost" disabled="@(stageAll is null)" title="@(stageAll is null ? BoardText.StageAll_OnlyConflicts : null)"
-                        @onclick="() => GuardAsync(() => Board.StageAsync(Repo, stageAll!, default))">@BoardText.StageAll</button>
-                var unstageAll = UnstageAllPaths;
-                <button class="btn small ghost" disabled="@(unstageAll is null)"
-                        title="@(unstageAll is not null ? null : Repo.Operation is { } blocking ? OperationText.Running(blocking) : BoardText.UnstageAll_Nothing)"
-                        @onclick="() => GuardAsync(() => Board.UnstageAsync(Repo, unstageAll!, default))">@BoardText.UnstageAll</button>
-            }
-        </header>
-        @if (Repo.Unfinished is { } op)
-        {
-            var continueBlocker = OperationTools.ContinueBlocker(Repo);
-            var name = OperationText.Name(op.Kind);
-            <div class="operation-bar">
-                <div class="op-title">@Icons.Warning <span title="@VisibleText.Of(OperationTools.Title(op))">@VisibleText.Of(OperationTools.Title(op))</span></div>
-                <div class="op-line">
-                    @if (Status is { Conflicts: > 0 } open)
-                    {
-                        <span class="op-state open">@TextFormat.Plural(open.Conflicts, BoardText.Operation_ConflictsOne, BoardText.Operation_ConflictsOther)</span>
-                    }
-                    else
-                    {
-                        <span class="op-state done">@Icons.Check @BoardText.Operation_AllResolved</span>
-                    }
-                    <span class="spacer"></span>
-                    <button class="btn small primary" disabled="@(continueBlocker is not null || Repo.Busy is not null)"
-                            title="@(continueBlocker ?? BoardText.Operation_Continue_Hint)"
-                            @onclick="() => GuardAsync(() => Board.ContinueAsync(Repo, op.Kind, default))">@BoardText.Operation_Continue</button>
-                    @if (OperationTools.CanSkip(op))
-                    {
-                        <button class="btn small" disabled="@(Status is null)" title="@BoardText.Operation_Skip_Hint" @onclick="() => Ask(QuestionKind.Skip, op)">@BoardText.Operation_Skip</button>
-                    }
-                    <button class="btn small danger-hover" disabled="@(Status is null)" title="@TextFormat.Format(BoardText.Operation_Abort_Hint, name)"
-                            @onclick="() => Ask(QuestionKind.Abort, op)">@BoardText.Operation_Abort</button>
-                </div>
-            </div>
-        }
-        @if (Status is null)
-        {
-            <p class="muted">@BoardText.Loading</p>
-        }
-        else if (Status.IsClean)
-        {
-            <p class="muted">@BoardText.NoChanges</p>
-        }
-        else
-        {
-            var staged = Status.Changes.Where(c => c.IsStaged).ToList();
-            var unstaged = Status.Changes.Where(c => c.IsUnstaged && !c.Conflict).ToList();
-            var conflicts = Status.Changes.Where(c => c.Conflict).ToList();
-            <div class="files">
-                @if (conflicts.Count > 0)
-                {
-                    <div class="files-head conflicts-head">@TextFormat.Format(BoardText.Conflicts_Head, conflicts.Count)</div>
-                    @foreach (var file in conflicts)
-                    {
-                        var kind = OperationTools.ConflictKind(file);
-                        <div class="file conflict @(IsSelected(selected, file, false) ? "selected" : "")" @key="ConflictKey(file)">
-                            <span class="letter l-U" title="@kind">U</span>
-                            <button class="path" title="@($"{VisibleText.Of(file.Path)} – {kind}")" @onclick="() => Select(file, false)"><span>@VisibleText.Of(file.Path)</span></button>
-                            <button class="btn small ghost" disabled="@(file is { Index: 'D', WorkTree: 'D' })"
-                                    title="@(file is { Index: 'D', WorkTree: 'D' } ? BoardText.Conflict_Open_BothDeleted : BoardText.Conflict_Open_Hint)"
-                                    @onclick="() => Guard(() => Desktop.OpenInEditor(Repo.Path, file.Path))">@Icons.Code @BoardText.Conflict_Open</button>
-                            <button class="btn small ghost" title="@BoardText.Conflict_Resolved_Hint" disabled="@(Repo.Busy is not null)"
-                                    @onclick="() => MarkResolved(file)">@BoardText.Conflict_Resolved</button>
-                        </div>
-                    }
-                }
-                @if (staged.Count > 0)
-                {
-                    <div class="files-head">@TextFormat.Format(BoardText.Staged_Head, staged.Count)</div>
-                    @foreach (var file in staged)
-                    {
-                        <div class="file @(IsSelected(selected, file, true) ? "selected" : "")" @key="StagedKey(file)">
-                            <label title="@Title(file)">
-                                <input type="checkbox" checked @onchange="() => StageAsync(file, stage: false)" />
-                                <span class="letter l-@LetterClass(file.Letter(true))">@file.Letter(true)</span>
-                            </label>
-                            <button class="path" title="@BoardText.Diff_Show_Hint" @onclick="() => Select(file, true)"><span>@VisibleText.Of(file.Path)</span></button>
-                        </div>
-                    }
-                }
-                @if (unstaged.Count > 0)
-                {
-                    var discardable = unstaged.Where(StashCheck.CanDiscard).ToList();
-                    var trackedBlocker = StashTools.DiscardBlocker(Repo, tracked: true);
-                    var newBlocker = StashTools.DiscardBlocker(Repo, tracked: false);
-                    var discardAllBlocker = discardable.Any(f => !f.Untracked) ? trackedBlocker : newBlocker;
-                    <div class="files-head with-action">
-                        <span>@TextFormat.Format(BoardText.Unstaged_Head, unstaged.Count)</span>
-                        @if (discardable.Count > 0)
-                        {
-                            <button class="btn small ghost danger-hover" disabled="@(discardAllBlocker is not null)"
-                                    title="@(discardAllBlocker ?? BoardText.Discard_All_Hint)" @onclick="() => AskDiscard(discardable)">@BoardText.Discard_All</button>
-                        }
-                    </div>
-                    @foreach (var file in unstaged)
-                    {
-                        <div class="file @(IsSelected(selected, file, false) ? "selected" : "")" @key="UnstagedKey(file)">
-                            <label title="@Title(file)">
-                                <input type="checkbox" @onchange="() => StageAsync(file, stage: true)" />
-                                <span class="letter l-@LetterClass(file.Letter(false))">@file.Letter(false)</span>
-                            </label>
-                            <button class="path" title="@BoardText.Diff_Show_Hint" @onclick="() => Select(file, false)"><span>@VisibleText.Of(file.Path)</span></button>
-                            @if (StashCheck.CanDiscard(file))
-                            {
-                                @* Shows on hover and focus, as merge and rebase in the branch list (WP-07). *@
-                                var discardBlocker = file.Untracked ? newBlocker : trackedBlocker;
-                                <button class="btn small ghost icon-only danger-hover f-discard" disabled="@(discardBlocker is not null)"
-                                        title="@(discardBlocker ?? BoardText.Discard_Hint)" @onclick="() => AskDiscard([file])">@Icons.Undo</button>
-                            }
-                        </div>
-                    }
-                }
-            </div>
-        }
-        <div class="commit">
-            <textarea rows="3" placeholder="@BoardText.CommitMessage_Placeholder" @bind="_message" @bind:event="oninput"
-                      disabled="@(Status is null || (Status.IsClean && !_draft.On))"></textarea>
-            @{
-                var amendBlocker = CommitTools.AmendBlocker(Repo);
-            }
-            <label class="amend" title="@(amendBlocker ?? BoardText.Amend_Hint)">
-                <input type="checkbox" checked="@_draft.On" disabled="@(amendBlocker is not null && !_draft.On)" @onchange="ToggleAmend" />
-                @BoardText.Amend_Label
-            </label>
-            @if (_draft.Note is { } note)
-            {
-                <p class="amend-note">@note</p>
-            }
-            @if (Repo.Operation is { } running)
-            {
-                <p class="amend-note">@TextFormat.Format(BoardText.Operation_CommitNote, OperationText.Name(running))</p>
-            }
-            <div class="commit-actions">
-                <button class="btn primary" disabled="@(!CanCommit)" @onclick="() => Commit(push: false)">
-                    @(_draft.On ? BoardText.Amend_Commit
-                        : Status is { Staged: > 0 } ? TextFormat.Format(BoardText.CommitStaged, Status.Staged) : BoardText.CommitAll)
-                </button>
-                <button class="btn" disabled="@(!CanCommit)" @onclick="() => Commit(push: true)">@(_draft.On ? BoardText.Amend_CommitPush : BoardText.CommitPush)</button>
-            </div>
-        </div>
-        @{
-            var stashes = Repo.Details?.Stashes ?? [];
-        }
-        @if (stashes.Count > 0 || Status is { IsClean: false })
-        {
-            @* The stash (WP-06): stash the changes, the list with apply, pop and drop. *@
-            var createBlocker = StashTools.CreateBlocker(Repo, _stashUntracked);
-            var applyBlocker = StashTools.ApplyBlocker(Repo);
-            <div class="stash">
-                @* Collapsed at first: open, it took the room of the files above (E2E WP-06). Open or closed holds for every row. *@
-                <button class="files-head stash-head" title="@BoardText.Stash_Shared_Hint" aria-expanded="@(Layout.StashOpen ? "true" : "false")"
-                        @onclick="() => Layout.StashOpen = !Layout.StashOpen">
-                    @(Layout.StashOpen ? Icons.ChevronDown : Icons.ChevronRight) @TextFormat.Format(BoardText.Stash_Head, stashes.Count)
-                </button>
-                @if (Layout.StashOpen && Status is { IsClean: false })
-                {
-                    <form class="stash-new" @onsubmit="StashChanges">
-                        <input placeholder="@BoardText.Stash_Message_Placeholder" @bind="_stashMessage" @bind:event="oninput" />
-                        <label title="@BoardText.Stash_WithNew_Hint">
-                            <input type="checkbox" checked="@_stashUntracked" @onchange="e => _stashUntracked = e.Value is true" />
-                            @BoardText.Stash_WithNew
-                        </label>
-                        <button class="btn small" type="submit" disabled="@(createBlocker is not null)"
-                                title="@(createBlocker ?? BoardText.Stash_Create_Hint)">@BoardText.Stash_Create</button>
-                    </form>
-                }
-                @if (Layout.StashOpen)
-                {
-                <div class="stash-list">
-                    @foreach (var entry in stashes)
-                    {
-                        var open = _openStash == entry.Id;
-                        <div class="stash-item" @key="entry.Id">
-                            <button class="s-msg" title="@BoardText.Stash_Files_Hint" @onclick="() => ToggleStash(entry)">
-                                @(open ? Icons.ChevronDown : Icons.ChevronRight) <span title="@VisibleText.Of(entry.Message)">@VisibleText.Of(entry.Message)</span>
-                            </button>
-                            <span class="b-when" title="@RelativeTime.Exact(entry.Created)">@(entry.Created is null ? "" : RelativeTime.Text(entry.Created, Now))</span>
-                            <button class="btn small ghost" disabled="@(applyBlocker is not null)" title="@(applyBlocker ?? BoardText.Stash_Apply_Hint)"
-                                    @onclick="() => GuardAsync(() => Board.ApplyStashAsync(Repo, entry, pop: false, default))">@BoardText.Stash_Apply</button>
-                            <button class="btn small ghost" disabled="@(applyBlocker is not null)" title="@(applyBlocker ?? BoardText.Stash_Pop_Hint)"
-                                    @onclick="() => GuardAsync(() => Board.ApplyStashAsync(Repo, entry, pop: true, default))">@BoardText.Stash_Pop</button>
-                            <button class="btn small ghost icon-only danger-hover" title="@BoardText.Stash_Drop_Hint" @onclick="() => AskDrop(entry)">@Icons.Trash</button>
-                        </div>
-                        @if (open)
-                        {
-                            <div class="stash-files">
-                                @if (_stashFilesFailed)
-                                {
-                                    <span class="muted">@BoardText.Stash_FilesUnreadable</span>
-                                }
-                                else if (_stashFiles is null)
-                                {
-                                    <span class="muted">@BoardText.Loading</span>
-                                }
-                                else
-                                {
-                                    @foreach (var file in _stashFiles)
-                                    {
-                                        <code>@VisibleText.Of(file)</code>
-                                    }
-                                }
-                            </div>
-                        }
-                    }
-                </div>
-                }
-            </div>
-        }
+        <ChangeList Repo="Repo" Questions="_questions" Selected="selected" OnSelect="Select">
+            <AfterHeader>
+                <OperationBar Repo="Repo" Questions="_questions" />
+            </AfterHeader>
+        </ChangeList>
+        <CommitBox Repo="Repo" />
+        <StashSection Repo="Repo" Questions="_questions" Now="Now" Foldable="true" />
     </section>
 
     @if (selected is { } diff)
@@ -234,121 +27,12 @@
     }
     else
     {
-        <section class="pane">
-            <header>
-                <h3>@BoardText.Branches</h3>
-                <button class="btn small ghost" title="@BoardText.Branches_CleanUp_Hint" @onclick="() => _branchCleanup = true">@BoardText.Branches_CleanUp</button>
-            </header>
-            <form class="new-branch" @onsubmit="CreateBranch">
-                <input placeholder="@BoardText.NewBranch_Placeholder" @bind="_newBranch" @bind:event="oninput" />
-                <button class="btn small" type="submit" disabled="@string.IsNullOrWhiteSpace(_newBranch)">@Icons.Plus @BoardText.NewBranch_Create</button>
-            </form>
-            @* Filters the list below by name; Esc empties it. Page state only, like the board's search. A line of its own: in the
-               header beside "Clean up …" it had some 160 px in a 1000 px window (code review). *@
-            <label class="search branch-search">
-                @Icons.Search
-                <input placeholder="@BoardText.BranchSearch_Placeholder" aria-label="@BoardText.BranchSearch_Label"
-                       @bind="_branchSearch" @bind:event="oninput" @onkeydown="OnBranchSearchKey" />
-            </label>
-            @if (Repo.Details is { } details)
-            {
-                var mergeBlocker = OperationTools.MergeBlocker(Repo);
-                var current = Status?.Branch ?? "HEAD";
-                var branches = BranchTools.Matching(details.Branches, _branchSearch);
-                <div class="branch-list">
-                    @if (branches.Count == 0 && details.Branches.Count > 0)
-                    {
-                        <p class="muted">@BoardText.BranchSearch_NoMatch</p>
-                    }
-                    @foreach (var branch in branches)
-                    {
-                        @* Keyed: the search and new branches move rows, and a focused "Merge" must stay with its branch. *@
-                        <div @key="BranchTools.Key(branch)" class="branch-item @(branch.IsCurrent ? "current" : "") @(branch.IsRemote ? "remote" : "")">
-                            <span class="b-name" title="@VisibleText.Of(branch.Name)">@(branch.IsCurrent ? Icons.Check : Icons.Branch) @VisibleText.Of(branch.Name)</span>
-                            <span class="b-track">@RelativeTime.Track(branch)</span>
-                            <span class="b-when" title="@RelativeTime.Exact(branch.LastCommit)">@(branch.LastCommit is null ? "" : RelativeTime.Text(branch.LastCommit, Now))</span>
-                            @if (!branch.IsCurrent)
-                            {
-                                @* Merge and rebase show on hover (WP-07): with every branch at once the list would be all buttons. *@
-                                @* "Switch" stays at the right edge, where it stands without hover: the buttons that appear on hover come
-                                   in to its left, so the mouse aiming at "Switch" never lands on delete. The DOM order is reversed
-                                   (row-reverse in the CSS): Tab from "Switch" reaches the buttons that focus reveals. *@
-                                <span class="b-actions">
-                                    <button class="btn small ghost" title="@BoardText.Switch_Hint" @onclick="() => GuardAsync(() => Board.SwitchAsync(Repo, branch, default))">@BoardText.Switch</button>
-                                    <button class="btn small ghost b-more" disabled="@(mergeBlocker is not null)"
-                                            title="@(mergeBlocker ?? TextFormat.Format(BoardText.Branch_Rebase_Hint, VisibleText.Of(branch.Name), VisibleText.Of(current)))"
-                                            @onclick="() => GuardAsync(() => Board.RebaseAsync(Repo, branch, default))">@BoardText.Branch_Rebase</button>
-                                    <button class="btn small ghost b-more" disabled="@(mergeBlocker is not null)"
-                                            title="@(mergeBlocker ?? TextFormat.Format(BoardText.Branch_Merge_Hint, VisibleText.Of(branch.Name), VisibleText.Of(current)))"
-                                            @onclick="() => GuardAsync(() => Board.MergeAsync(Repo, branch, default))">@BoardText.Branch_Merge</button>
-                                    @* Deleting asks first, with what it would lose (WP-08, ADR 0017). *@
-                                    <button class="btn small ghost icon-only danger-hover b-more b-delete" title="@(branch.IsRemote ? BoardText.Branch_DeleteRemote_Hint : BoardText.Branch_Delete_Hint)"
-                                            @onclick="() => AskDeleteBranch(branch)">@Icons.Trash</button>
-                                </span>
-                            }
-                        </div>
-                    }
-                </div>
-            }
-            else
-            {
-                <p class="muted">@BoardText.Loading</p>
-            }
-        </section>
-
-        <section class="pane">
-            <header>
-                <h3>@BoardText.RecentCommits</h3>
-                <label class="log-all" title="@BoardText.History_AllBranches_Hint">
-                    <input type="checkbox" checked="@Repo.LogAll"
-                           @onchange="e => GuardAsync(() => Board.SetLogAsync(Repo, Repo.LogLength, e.Value is true, default))" />
-                    @BoardText.History_AllBranches
-                </label>
-            </header>
-            @if (Repo.Details is null)
-            {
-                <p class="muted">@BoardText.Loading</p>
-            }
-            else if (Repo.Details.Log.Count == 0)
-            {
-                <p class="muted">@BoardText.NoCommits</p>
-            }
-            else
-            {
-                var history = Repo.Details;
-                var lanes = GraphDrawing.Lanes(history.Graph);
-                <div class="log">
-                    @for (var i = 0; i < history.Log.Count; i++)
-                    {
-                        var commit = history.Log[i];
-                        <HistoryRow @key="commit.Id" Commit="commit" Graph="history.Graph[i]" Lanes="lanes" Now="Now"
-                                    OnSelect="() => OpenCommit(commit.Id)" />
-                    }
-                    @if (history.HasMore && Repo.LogLength < BoardService.MaxLogLength)
-                    {
-                        <button class="btn small ghost load-more"
-                                @onclick="() => GuardAsync(() => Board.SetLogAsync(Repo, Repo.LogLength + BoardService.LogStep, Repo.LogAll, default))">
-                            @TextFormat.Format(BoardText.History_LoadMore, BoardService.LogStep)
-                        </button>
-                    }
-                </div>
-            }
-        </section>
+        <BranchList Repo="Repo" Questions="_questions" Now="Now" />
+        <HistoryList Repo="Repo" Now="Now" OnSelect="OpenCommit" />
     }
 </div>
 
-@if (_branchCleanup)
-{
-    <BranchCleanupDialog Repo="Repo" OnClose="() => _branchCleanup = false" />
-}
-
-@if (_question is { } question)
-{
-    <ConfirmDialog @key="question" Title="@question.Title" Text="@question.Text" Files="question.Files" ConfirmLabel="@question.Confirm"
-                   Danger="question.Kind != QuestionKind.Markers"
-                   CancelLabel="@(question.Confirm.Length == 0 ? BoardText.Dialog_Close : question.Kind is QuestionKind.Abort or QuestionKind.Skip ? BoardText.Dialog_Back : null)"
-                   OnConfirm="Confirm" OnCancel="() => _question = null" />
-}
+<QuestionDialog Questions="_questions" />
 
 @code {
     [Parameter, EditorRequired] public RepoState Repo { get; set; } = null!;
@@ -356,19 +40,10 @@
     /// <summary>The shell's clock (it renders every 30 s): commit dates count from it.</summary>
     [Parameter] public DateTimeOffset Now { get; set; }
 
-    private string _message = "";
-    private string _newBranch = "";
+    /// <summary>The open question of this row's sections (abort, discard, drop, delete …).</summary>
+    private readonly RepoQuestions _questions = new();
 
-    /// <summary>The search of the branch list (page state only): the names that contain it show.</summary>
-    private string _branchSearch = "";
-
-    private void OnBranchSearchKey(KeyboardEventArgs e)
-    {
-        if (e.Key == "Escape")
-        {
-            _branchSearch = "";
-        }
-    }
+    private ElementReference _root;
 
     /// <summary>The file whose diff is open (page state only); resolved against each new status.</summary>
     private DiffTarget? _diffTarget;
@@ -380,29 +55,21 @@
 
     private CommitPanel? _commitPanel;
 
-    /// <summary>"Amend last commit" (WP-09): for which HEAD, with which message (review WP-09).</summary>
-    private readonly AmendDraft _draft = new();
-
-    /// <summary>A commit or amend of this box runs: the new HEAD it makes is no other session's.</summary>
-    private bool _committing;
-
     /// <summary>Only a click on a file moves the focus to its diff (for Esc) – never a diff that a new status brought.</summary>
     private bool _focusDiff;
 
     private bool _focusCommit;
 
-    protected override void OnParametersSet()
-    {
-        _diffTarget = DiffSelection.Next(_diffTarget, Status);
-        if (!_committing)
-        {
-            // Another commit is the last one now: the message filled in belongs to the one before.
-            _message = _draft.Follow(_message, Status?.Head);
-        }
-    }
+    protected override void OnParametersSet() => _diffTarget = DiffSelection.Next(_diffTarget, Repo.Status);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+        {
+            // ↑ and ↓ on a file of a list move to the next one (WP-29).
+            await GuardAsync(() => ListKeys.InstallAsync(JS, _root));
+        }
+
         if (_focusDiff)
         {
             _focusDiff = false;
@@ -422,222 +89,11 @@
         }
     }
 
-    /// <summary>
-    /// Bumped after a stage or unstage git refused: the file's row gets a new key, so its checkbox shows the file's real
-    /// state again – Blazor leaves an unchanged <c>checked</c> as the click set it (review 0.4.0, A31).
-    /// </summary>
-    private int _fileRound;
-
-    private Task StageAsync(FileChange file, bool stage) => GuardAsync(async () =>
-    {
-        var done = stage ? await Board.StageAsync(Repo, [file.Path], default) : await Board.UnstageAsync(Repo, [file.Path], default);
-        if (!done)
-        {
-            _fileRound++;
-        }
-    });
-
-    private RepoStatus? Status => Repo.Status;
-
-    // While an operation is unfinished, "Continue" commits (WP-07): a commit in the middle of a rebase would be one too many.
-    private bool CanCommit => !string.IsNullOrWhiteSpace(_message) && Repo.Busy is null && Repo.Operation is null
-        && (_draft.On
-            ? CommitTools.AmendBlocker(Repo) is null && Status is { Conflicts: 0 }
-            : Status is { IsClean: false, Conflicts: 0 });
-
-    // A row per file and side (a partly staged file is in both lists, which share one parent): without a key Blazor reuses
-    // the row of a file that moved to the other list for the next file – with the checkbox the click left ticked (E2E
-    // review WP-05; a click on it would have staged that next file).
-    private string StagedKey(FileChange file) => $"s{_fileRound}:{file.Path}";
-    private string UnstagedKey(FileChange file) => $"u{_fileRound}:{file.Path}";
-    private static string ConflictKey(FileChange file) => "c:" + file.Path;
-
-    private IReadOnlyList<string>? StageAllPaths => OperationTools.StageAllPaths(Repo);
-    private IReadOnlyList<string>? UnstageAllPaths => OperationTools.UnstageAllPaths(Repo);
-
-    private enum QuestionKind { Abort, Skip, Markers, Discard, DropStash, DeleteBranch, DeleteRemoteBranch }
-
-    /// <summary>
-    /// An open question (WP-07, WP-06, WP-08) and its action, which carries what the board checks again when it runs (ADR 0015,
-    /// ADR 0016, ADR 0017): the key of the operation, the files, the stash entry, the branch as it was read. The action
-    /// travels with the question: a switch over the kind ran "mark resolved" for any kind it did not list (review 0.5.0, B10).
-    /// Null for a question that only says why the action cannot go.
-    /// </summary>
-    private sealed record Question(QuestionKind Kind, string Title, string Text, string Confirm, IReadOnlyList<string>? Files,
-        Func<Task>? Act);
-
-    /// <summary>Open or closed sections, shared by every opened row; a change in another row draws this one again.</summary>
-    [Inject] private PanelLayout Layout { get; set; } = null!;
-
-    protected override void OnInitialized() => Layout.Changed += OnLayoutChanged;
-
-    private void OnLayoutChanged() => Fire(() => { StateHasChanged(); return Task.CompletedTask; });
-
-    public void Dispose() => Layout.Changed -= OnLayoutChanged;
-
-    private string _stashMessage = "";
-    private bool _stashUntracked;
-
-    /// <summary>The stash entry whose files are shown (by its commit), and those files once read.</summary>
-    private string? _openStash;
-
-    private IReadOnlyList<string>? _stashFiles;
-    private bool _stashFilesFailed;
-
-    /// <summary>Discard: asks with every file and where its changes go (ADR 0016); the board acts only on files that still have them.</summary>
-    private void AskDiscard(IReadOnlyList<FileChange> files) =>
-        Open(Asking(), new Question(QuestionKind.Discard,
-            TextFormat.Plural(files.Count, BoardText.Discard_TitleOne, BoardText.Discard_TitleOther), StashTools.DiscardText(files),
-            BoardText.Discard_Confirm, [.. files.Select(f => f.Path)], () => Board.DiscardChangesAsync(Repo, [.. files.Select(f => f.Path)], default)));
-
-    private int _asked;
-
-    /// <summary>
-    /// A ticket for a question that may read first (review 0.5.0, A8): only the click asked last opens its question, and never
-    /// over one that is open – a late answer replaced the open question in place, and the next click confirmed what the user
-    /// had not read. Negative while a question is open.
-    /// </summary>
-    private int Asking() => _question is null ? ++_asked : -1;
-
-    private void Open(int ticket, Question question)
-    {
-        if (ticket >= 0 && ticket == _asked && _question is null)
-        {
-            _question = question;
-        }
-    }
-
-    /// <summary>Drop: asks with the entry's files; the board drops the entry by its commit, wherever it is in the list by then.</summary>
-    private Task AskDrop(StashEntry entry) => GuardAsync(async () =>
-    {
-        var ticket = Asking();
-        var files = await Board.StashFilesAsync(Repo, entry, default);
-        // Without its files the question says so instead of "these files" over an empty list (code review WP-06).
-        var text = TextFormat.Format(files is null ? BoardText.Stash_DropTextNoFiles : BoardText.Stash_DropText, entry.Message);
-        Open(ticket, new Question(QuestionKind.DropStash, BoardText.Stash_DropTitle, text, BoardText.Stash_DropConfirm, files, () => Board.DropStashAsync(Repo, entry, default)));
-    });
-
-    /// <summary>Branch clean-up of this repository is open (WP-08).</summary>
-    private bool _branchCleanup;
-
-    /// <summary>
-    /// Delete a branch (WP-08, ADR 0017): a local one asks with what it would lose, read now – or says why it stays; a remote
-    /// one asks before it goes on the remote for everyone.
-    /// </summary>
-    private Task AskDeleteBranch(BranchInfo branch) => GuardAsync(async () =>
-    {
-        var ticket = Asking();
-        if (branch.IsRemote)
-        {
-            // Read when the question opens: the board deletes only this commit (code review WP-08).
-            var (remote, problem) = await Board.InspectRemoteBranchAsync(Repo, branch, default);
-            var (remoteText, remoteConfirm) = remote is null ? (problem!, "") : BranchTools.DeleteRemoteQuestion(remote);
-            Open(ticket, new Question(QuestionKind.DeleteRemoteBranch, TextFormat.Format(BoardText.Branch_DeleteRemoteTitle, branch.Name),
-                remoteText, remoteConfirm, null, remote is null ? null : () => Board.DeleteRemoteBranchAsync(remote, default)));
-            return;
-        }
-
-        var found = await Board.InspectBranchAsync(Repo, branch, default);
-        var candidate = found.Candidates[0];
-        var (text, confirm) = BranchTools.DeleteQuestion(candidate, found.DefaultBranch);
-        Open(ticket, new Question(QuestionKind.DeleteBranch, TextFormat.Format(BoardText.Branch_DeleteTitle, branch.Name), text, confirm,
-            null, () => Board.DeleteBranchAsync(candidate, default)));
-    });
-
-    private Task StashChanges() => GuardAsync(async () =>
-    {
-        if (await Board.StashAsync(Repo, _stashMessage, _stashUntracked, default))
-        {
-            _stashMessage = "";
-        }
-    });
-
-    /// <summary>A click on an entry shows its files; on the open one, hides them.</summary>
-    private Task ToggleStash(StashEntry entry) => GuardAsync(async () =>
-    {
-        if (_openStash == entry.Id)
-        {
-            _openStash = null;
-            return;
-        }
-
-        _openStash = entry.Id;
-        _stashFiles = null;
-        _stashFilesFailed = false;
-        var files = await Board.StashFilesAsync(Repo, entry, default);
-        // Only if it is still the open one: a click on another entry meanwhile wins.
-        if (_openStash == entry.Id)
-        {
-            _stashFiles = files ?? [];
-            _stashFilesFailed = files is null;
-        }
-    });
-
-    private Question? _question;
-
-    /// <summary>
-    /// Abort or skip: asks with the files that may go back, as git sees them now; the board acts only if they still are (and
-    /// the operation is still the one shown, <see cref="OperationInfo.Key"/>).
-    /// </summary>
-    private Task Ask(QuestionKind kind, OperationInfo op) => GuardAsync(async () =>
-    {
-        var ticket = Asking();
-        if (await Board.DiscardedFilesAsync(Repo, default) is not { } files
-            || (kind == QuestionKind.Abort ? await Board.AbortedCommitsAsync(Repo, default) : []) is not { } lost)
-        {
-            // Not silently: the click on Abort or Skip did nothing at all (code review R2).
-            Board.ReportError(Repo.Name, SyncText.Pick_Unknown);
-            return;
-        }
-
-        var name = OperationText.Name(op.Kind);
-        Open(ticket, kind == QuestionKind.Abort
-            ? new Question(kind, TextFormat.Format(BoardText.Operation_AbortTitle, name), OperationTools.AbortText(op, lost),
-                TextFormat.Format(BoardText.Operation_AbortConfirm, name), files, () => Board.AbortAsync(Repo, op.Key, files, default))
-            : new Question(kind, BoardText.Operation_SkipTitle, TextFormat.Format(BoardText.Operation_SkipText, OperationTools.SkippedCommit(op)),
-                BoardText.Operation_SkipConfirm, files, () => Board.SkipAsync(Repo, op.Key, files, default)));
-    });
-
-    /// <summary>
-    /// "Resolved": stages the file, after a question if git still finds conflict markers in it – or cannot tell (review WP-07).
-    /// </summary>
-    private Task MarkResolved(FileChange file) => GuardAsync(async () =>
-    {
-        var ticket = Asking();
-        if (await Board.HasConflictMarkersAsync(Repo, file.Path, default) is var markers and not false)
-        {
-            var text = markers is true ? BoardText.Conflict_MarkersText : BoardText.Conflict_MarkersUnknownText;
-            Open(ticket, new Question(QuestionKind.Markers, BoardText.Conflict_MarkersTitle, TextFormat.Format(text, file.Path),
-                BoardText.Conflict_MarkersConfirm, null, () => Board.MarkResolvedAsync(Repo, file.Path, default)));
-            return;
-        }
-
-        await Board.MarkResolvedAsync(Repo, file.Path, default);
-    });
-
-    private Task Confirm() => GuardAsync(async () =>
-    {
-        if (_question is not { } question)
-        {
-            return;
-        }
-
-        _question = null;
-        if (question.Act is { } act)
-        {
-            await act();
-        }
-    });
-
-    private static bool IsSelected((FileChange Change, bool Staged)? selected, FileChange file, bool staged) =>
-        selected is { } s && s.Staged == staged && s.Change.Path == file.Path;
-
     /// <summary>A click on a file opens its diff; on the open one, closes it.</summary>
-    private void Select(FileChange file, bool staged)
+    private void Select(FilePick pick)
     {
-        var target = new DiffTarget(file.Path, staged);
-        _diffTarget = _diffTarget == target ? null : target;
-        _focusDiff = _diffTarget is not null;
+        _diffTarget = _diffTarget == pick.Target ? null : pick.Target;
+        _focusDiff = _diffTarget is not null && pick.ByMouse;
     }
 
     private void CloseDiff()
@@ -659,56 +115,4 @@
         _commitId = null;
         _commitPanel = null;
     }
-
-    /// <summary>Amend starts from the last commit's message; unticked, an unedited one goes again.</summary>
-    private Task ToggleAmend(ChangeEventArgs e) => GuardAsync(async () =>
-    {
-        if (e.Value is not true)
-        {
-            _message = _draft.Untick(_message);
-            return;
-        }
-
-        _draft.Tick(Status?.Head);
-        if (string.IsNullOrWhiteSpace(_message) && await Board.HeadMessageAsync(Repo, default) is { } message)
-        {
-            _message = _draft.Fill(_message, Status?.Head, message);
-        }
-    });
-
-    private static string Title(FileChange file) =>
-        CommitText.PathTitle(file.Path, file.OriginalPath);
-
-    /// <summary>A CSS class for the status letter: '?' is no valid class character.</summary>
-    private static string LetterClass(char letter) => letter == '?' ? "new" : letter.ToString();
-
-    private Task Commit(bool push) => GuardAsync(async () =>
-    {
-        var amend = _draft.On;
-        _committing = true;
-        try
-        {
-            var done = await Board.CommitAsync(Repo, _message.Trim(), push, default, amend, amend ? _draft.Head : null);
-            // An amend whose push failed is still done: HEAD is the new commit.
-            if (done || (amend && Status?.Head != _draft.Head))
-            {
-                _message = "";
-                _draft.Done();
-            }
-        }
-        finally
-        {
-            _committing = false;
-        }
-    });
-
-    private Task CreateBranch() => GuardAsync(async () =>
-    {
-        if (await Board.CreateBranchAsync(Repo, _newBranch.Trim(), default))
-        {
-            _newBranch = "";
-            // The new branch is the current one: a search it does not match would hide it, as if creating it failed (code review).
-            _branchSearch = "";
-        }
-    });
 }

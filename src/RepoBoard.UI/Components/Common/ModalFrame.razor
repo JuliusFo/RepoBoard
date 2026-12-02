@@ -10,8 +10,9 @@
 @* Shift+Tab before the first element goes to the stop at the end of the box, and from there to its last button: without a
    script the frame does not know that button (code review R2 – Shift+Tab went between guard and box only). *@
 <span class="focus-guard" tabindex="0" @onfocus="() => FocusQuietlyAsync(_tail)"></span>
+@* Its keys stay in it: Esc closes the dialog, not the detail view it was opened from as well (WP-29). *@
 <div class="dialog @Class" role="@(Alert ? "alertdialog" : "dialog")" aria-modal="true" aria-label="@Label" tabindex="-1" @ref="_box"
-     @onkeydown="OnKeyDown">
+     @onkeydown="OnKeyDown" @onkeydown:stopPropagation>
     @ChildContent
     @* Named, not aria-hidden: a focusable element hidden from screen readers is a known accessibility trap (code review R2). *@
     <span class="focus-guard" tabindex="0" aria-label="@Label" @ref="_tail"></span>

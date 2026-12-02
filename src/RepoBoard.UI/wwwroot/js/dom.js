@@ -170,3 +170,26 @@ export function menuKeys(id, top) {
     menu.style.top = Math.max(8, Math.min(top, window.innerHeight - height - 8)) + 'px';
   }).observe(menu);
 }
+
+/**
+ * ↑ and ↓ on a file's path in a list marked data-list-keys (the changed files, a commit's files; WP-29): the focus goes to the
+ * next or previous path of that list, which is clicked – its diff shows, as with the mouse. Delegated from the opened row or
+ * the detail view, whose lists are drawn anew with every status. Other keys, and the keys in a field, go on as before.
+ */
+export function listKeys(root) {
+  if (!root || root.dataset.listKeys === 'on') return;
+  root.dataset.listKeys = 'on';
+  root.addEventListener('keydown', e => {
+    if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+    const path = e.target instanceof Element ? e.target.closest('.path') : null;
+    const list = path?.closest('[data-list-keys]');
+    if (!list) return;
+    e.preventDefault();
+    const paths = [...list.querySelectorAll('.path')];
+    const next = paths[paths.indexOf(path) + (e.key === 'ArrowDown' ? 1 : -1)];
+    if (!next) return;
+    next.focus();
+    next.scrollIntoView({ block: 'nearest' });
+    next.click();
+  }, true); // captured: the diff and commit panes keep their keys to themselves (Esc), not from this
+}

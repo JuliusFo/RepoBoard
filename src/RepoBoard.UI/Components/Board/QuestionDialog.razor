@@ -1,0 +1,51 @@
+@* The open question of a repository's view (RepoQuestions): asked by one of its sections, answered here. *@
+@inherits BoardComponent
+@implements IDisposable
+
+@if (Questions.Open is { } question)
+{
+    <ConfirmDialog @key="question" Title="@question.Title" Text="@question.Text" Files="question.Files" ConfirmLabel="@question.Confirm"
+                   Danger="question.Danger"
+                   CancelLabel="@(question.Confirm.Length == 0 ? BoardText.Dialog_Close : question.Back ? BoardText.Dialog_Back : null)"
+                   OnConfirm="Confirm" OnCancel="Questions.Close" />
+}
+
+@code {
+    [Parameter, EditorRequired] public RepoQuestions Questions { get; set; } = null!;
+
+    private RepoQuestions? _heard;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_heard, Questions))
+        {
+            Unhear();
+            _heard = Questions;
+            _heard.Changed += OnChanged;
+        }
+    }
+
+    private void OnChanged() => Fire(() =>
+    {
+        StateHasChanged();
+        return Task.CompletedTask;
+    });
+
+    private Task Confirm() => GuardAsync(async () =>
+    {
+        if (Questions.Answer() is { Act: { } act })
+        {
+            await act();
+        }
+    });
+
+    private void Unhear()
+    {
+        if (_heard is not null)
+        {
+            _heard.Changed -= OnChanged;
+        }
+    }
+
+    public void Dispose() => Unhear();
+}
