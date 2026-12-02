@@ -237,18 +237,19 @@
         <section class="pane">
             <header>
                 <h3>@BoardText.Branches</h3>
-                @* Filters the list below by name; Esc empties it. Page state only, like the board's search. *@
-                <label class="search branch-search">
-                    @Icons.Search
-                    <input placeholder="@BoardText.BranchSearch_Placeholder" aria-label="@BoardText.BranchSearch_Placeholder"
-                           @bind="_branchSearch" @bind:event="oninput" @onkeydown="OnBranchSearchKey" />
-                </label>
                 <button class="btn small ghost" title="@BoardText.Branches_CleanUp_Hint" @onclick="() => _branchCleanup = true">@BoardText.Branches_CleanUp</button>
             </header>
             <form class="new-branch" @onsubmit="CreateBranch">
                 <input placeholder="@BoardText.NewBranch_Placeholder" @bind="_newBranch" @bind:event="oninput" />
                 <button class="btn small" type="submit" disabled="@string.IsNullOrWhiteSpace(_newBranch)">@Icons.Plus @BoardText.NewBranch_Create</button>
             </form>
+            @* Filters the list below by name; Esc empties it. Page state only, like the board's search. A line of its own: in the
+               header beside "Clean up …" a 1000 px window left it some 70 px (code review). *@
+            <label class="search branch-search">
+                @Icons.Search
+                <input placeholder="@BoardText.BranchSearch_Placeholder" aria-label="@BoardText.BranchSearch_Label"
+                       @bind="_branchSearch" @bind:event="oninput" @onkeydown="OnBranchSearchKey" />
+            </label>
             @if (Repo.Details is { } details)
             {
                 var mergeBlocker = OperationTools.MergeBlocker(Repo);
@@ -705,6 +706,8 @@
         if (await Board.CreateBranchAsync(Repo, _newBranch.Trim(), default))
         {
             _newBranch = "";
+            // The new branch is the current one: a search it does not match would hide it, as if creating it failed (code review).
+            _branchSearch = "";
         }
     });
 }

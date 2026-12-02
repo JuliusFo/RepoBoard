@@ -234,6 +234,9 @@
   <data name="BranchSearch_Placeholder" xml:space="preserve">
     <value>Branches filtern …</value>
   </data>
+  <data name="BranchSearch_Label" xml:space="preserve">
+    <value>Branches filtern</value>
+  </data>
   <data name="BranchSearch_NoMatch" xml:space="preserve">
     <value>Kein Branch passt zur Suche.</value>
   </data>
