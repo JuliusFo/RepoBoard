@@ -14,7 +14,7 @@
             </AfterHeader>
         </ChangeList>
         <CommitBox Repo="Repo" />
-        <StashSection Repo="Repo" Questions="_questions" Now="Now" Foldable="true" />
+        <StashSection Repo="Repo" Questions="_questions" Drafts="_drafts" Now="Now" Foldable="true" />
     </section>
 
     @if (selected is { } diff)
@@ -27,7 +27,7 @@
     }
     else
     {
-        <BranchList Repo="Repo" Questions="_questions" Now="Now" />
+        <BranchList Repo="Repo" Questions="_questions" Drafts="_drafts" Now="Now" />
         <HistoryList Repo="Repo" Now="Now" OnSelect="OpenCommit" />
     }
 </div>
@@ -42,6 +42,9 @@
 
     /// <summary>The open question of this row's sections (abort, discard, drop, delete …).</summary>
     private readonly RepoQuestions _questions = new();
+
+    /// <summary>Branch name, branch search and stash message typed in, kept while a diff or commit shows (code review WP-29, K3).</summary>
+    private readonly RepoDrafts _drafts = new();
 
     private ElementReference _root;
 

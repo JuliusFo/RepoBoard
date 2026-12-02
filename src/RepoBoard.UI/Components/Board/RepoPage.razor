@@ -97,12 +97,12 @@
                         </div>
                         break;
                     case RepoPageTab.Branches:
-                        <BranchList Repo="Repo" Questions="_questions" Now="Now" />
+                        <BranchList Repo="Repo" Questions="_questions" Drafts="_drafts" Now="Now" />
                         break;
                     default:
                         <section class="pane">
                             <header><h3>@TextFormat.Format(BoardText.Stash_Head, Repo.Details?.Stashes.Count ?? 0)</h3></header>
-                            <StashSection Repo="Repo" Questions="_questions" Now="Now" />
+                            <StashSection Repo="Repo" Questions="_questions" Drafts="_drafts" Now="Now" />
                         </section>
                         break;
                 }
@@ -127,6 +127,9 @@
     [Inject] private PanelLayout Layout { get; set; } = null!;
 
     private readonly RepoQuestions _questions = new();
+
+    /// <summary>Branch name, branch search and stash message typed in, kept over a change of tab (code review WP-29, K3).</summary>
+    private readonly RepoDrafts _drafts = new();
 
     private ElementReference _root;
 

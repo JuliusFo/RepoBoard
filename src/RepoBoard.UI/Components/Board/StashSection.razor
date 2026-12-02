@@ -9,7 +9,7 @@
 @if (!Foldable || stashes.Count > 0 || Status is { IsClean: false })
 {
     var open = !Foldable || Layout.StashOpen;
-    var createBlocker = StashTools.CreateBlocker(Repo, _stashUntracked);
+    var createBlocker = StashTools.CreateBlocker(Repo, Drafts.StashUntracked);
     var applyBlocker = StashTools.ApplyBlocker(Repo);
     <div class="stash">
         @if (Foldable)
@@ -23,9 +23,9 @@
         @if (open && Status is { IsClean: false })
         {
             <form class="stash-new" @onsubmit="StashChanges">
-                <input placeholder="@BoardText.Stash_Message_Placeholder" @bind="_stashMessage" @bind:event="oninput" @onkeydown:stopPropagation />
+                <input placeholder="@BoardText.Stash_Message_Placeholder" @bind="Drafts.StashMessage" @bind:event="oninput" @onkeydown:stopPropagation />
                 <label title="@BoardText.Stash_WithNew_Hint">
-                    <input type="checkbox" checked="@_stashUntracked" @onchange="e => _stashUntracked = e.Value is true" />
+                    <input type="checkbox" checked="@Drafts.StashUntracked" @onchange="e => Drafts.StashUntracked = e.Value is true" />
                     @BoardText.Stash_WithNew
                 </label>
                 <button class="btn small" type="submit" disabled="@(createBlocker is not null)"
@@ -101,8 +101,8 @@
 
     private RepoStatus? Status => Repo.Status;
 
-    private string _stashMessage = "";
-    private bool _stashUntracked;
+    /// <summary>The message and "with new files" of the next stash: the view's, so they stay over a change of tab (code review WP-29, K3).</summary>
+    [Parameter, EditorRequired] public RepoDrafts Drafts { get; set; } = null!;
 
     /// <summary>The stash entry whose files are shown (by its commit), and those files once read.</summary>
     private string? _openStash;
@@ -122,9 +122,9 @@
 
     private Task StashChanges() => GuardAsync(async () =>
     {
-        if (await Board.StashAsync(Repo, _stashMessage, _stashUntracked, default))
+        if (await Board.StashAsync(Repo, Drafts.StashMessage, Drafts.StashUntracked, default))
         {
-            _stashMessage = "";
+            Drafts.StashMessage = "";
         }
     });
 
