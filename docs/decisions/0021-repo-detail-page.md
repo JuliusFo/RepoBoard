@@ -1,6 +1,6 @@
 # ADR 0021: Detailansicht eines Repos als Seite über dem Board, kein zweites Fenster
 
-- Status: **Vorschlag (nicht bestätigt)**. Die Detailansicht selbst und ihr Zuschnitt sind Entscheidungen des Nutzers (2026-12-02, „Ja, wie empfohlen“ auf den Plan); dass sie eine Seite ist und kein Fenster, hat Claude empfohlen – der Nutzer hat den Plan damit freigegeben, die Form aber nicht eigens bestätigt.
+- Status: **akzeptiert** (Entscheidung des Nutzers, 2026-12-02: „ADR 0021 bestätigt“). Die Detailansicht selbst und ihr Zuschnitt hatte der Nutzer schon mit dem Plan entschieden („Ja, wie empfohlen“); die Form als Seite statt Fenster, von Claude empfohlen, bestätigte er nach dem Paket.
 - Datum: 2026-12-02
 - Paket: WP-29 (Protokoll `docs/work-packages/wp-29-repo-view.md`), Branch `wp/29-repo-view`
 - Bezug: WP-28 (Einstellungsseite, dasselbe Muster), ADR 0020 (HWND-WebView2, Airspace)

@@ -1,6 +1,6 @@
 # WP-29: Detailansicht eines Repos
 
-Branch `wp/29-repo-view`, 2026-12-02. ADR 0021 (Vorschlag).
+Branch `wp/29-repo-view`, 2026-12-02. ADR 0021.
 
 Wunsch des Nutzers (2026-12-02): Bei Merge-Konflikten, langen Dateilisten oder beim Durchsehen eines Merges ist die geöffnete Zeile „einfach nicht groß genug“; Idee des Nutzers: eine Detailansicht je Repo. Claude empfahl eine Seite über dem Board wie die Einstellungen statt eines zweiten Fensters; zwei Mockups (Konflikt, Commit durchsehen) gingen vorab an den Nutzer.
 
@@ -11,10 +11,10 @@ Wunsch des Nutzers (2026-12-02): Bei Merge-Konflikten, langen Dateilisten oder b
 4. **Worktrees** bekommen die Detailansicht ebenso.
 5. ↑/↓ durch die Dateiliste gehört ins Paket. **Nicht** im Paket: Diff ours/theirs einer Konfliktdatei, Umschalten auf den zweiten Elternteil eines Merge-Commits, ↑/↓ durch die Historie (Backlog).
 6. **Eine** Detailansicht zugleich, keine Reiter für mehrere Repos.
+7. **Seite statt Fenster** (ADR 0021): über Kopfzeile und Tabelle, Board `inert`, Aktivitätsprotokoll sichtbar, wie WP-28 – von Claude empfohlen, nach dem Paket bestätigt („ADR 0021 bestätigt“).
 
 ## Entscheidungen in der Umsetzung
 Vorschläge von Claude (nicht bestätigt), wo der Plan nichts sagte:
-- **Seite statt Fenster** (ADR 0021): über Kopfzeile und Tabelle, Board `inert`, Aktivitätsprotokoll sichtbar, wie WP-28.
 - **Aufbau:** Kopf (Zurück „Board“, Name und Pfad, Branch-Badge, Sync, Fetch/Pull/Push, Explorer/Terminal/VS Code); laufende Operation über die ganze Breite; links Änderungen mit Commit-Box, rechts Reiter **Diff**, **Historie**, **Branches**, **Stash (n)**. Die Änderungen falten sich zu einem schmalen Streifen mit Zählern (`PanelLayout.ChangesFolded`, für die Laufzeit gemerkt). Gefaltet bleibt die Commit-Box gezeichnet, nur versteckt: eine angefangene Nachricht bleibt.
 - **Erster Reiter:** Diff bei laufender Operation oder Änderungen, sonst Historie (`RepoPageTabs.Initial`). Ein Klick auf eine Datei wechselt in den Diff-Reiter; der Fokus bleibt in der Liste (↑/↓ gehen weiter, Esc geht zurück). Historie: Liste oben, darunter der gewählte Commit mit Dateien und Diff (markiert in der Liste).
 - **Zugänge:** Knopf (Maximize-Symbol) nach Explorer/Terminal/VS Code in der Zeile, erster Eintrag im Repo-Menü „Detailansicht“, „Konflikte lösen“ als Badge unter dem Branch, solange eine Operation Konflikte hat. Die Aktionsspalte ist dafür 36 px breiter.
@@ -44,5 +44,4 @@ Zwei Scratch-Repos: `conflict` (Merge mit zwei Konflikten, gestagte, geänderte 
 - **Nicht geprüft:** Detailansicht eines Worktrees (kein Worktree im Scratch – gleicher Weg über `Board.Repos[].Worktrees`), Schließen bei entferntem Repo, Klick auf eine Benachrichtigung, dunkles Theme.
 
 ## Offen
-- ADR 0021 (Seite statt Fenster) wartet auf die Bestätigung des Nutzers.
 - Backlog: Diff ours/theirs einer Konfliktdatei, zweiter Elternteil eines Merge-Commits, ↑/↓ durch die Historie, vorige/nächste Datei als Knöpfe im Diff-Kopf.
