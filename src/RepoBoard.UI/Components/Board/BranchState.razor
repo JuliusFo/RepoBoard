@@ -1,0 +1,39 @@
+@* The branch of a repository – or why there is none: missing folder, no status yet, detached HEAD – and an unfinished
+   operation. With conflicts open, the operation is a button to the detail view (WP-29). In the row and in the detail view's head. *@
+@inherits BoardComponent
+
+@if (Repo.Missing)
+{
+    <span class="badge danger">@BoardText.Missing</span>
+}
+else if (Repo.Status is not { } status)
+{
+    <span class="muted">…</span>
+}
+else if (status.IsDetached)
+{
+    <span class="badge warn" title="@BoardText.Detached_Hint">@TextFormat.Format(BoardText.Detached, CommitText.Short(status.Head))</span>
+}
+else
+{
+    <span class="badge branch-name @(CommitText.IsMainBranch(status.Branch) ? "main" : "feature")" title="@VisibleText.Of(status.Branch ?? "")">@Icons.Branch <span>@VisibleText.Of(status.Branch ?? "")</span></span>
+}
+@if (Repo.Operation is { } op)
+{
+    @if (OnResolve.HasDelegate && Repo.Status is { Conflicts: > 0 })
+    {
+        <button class="badge warn resolve" title="@TextFormat.Format(BoardText.RepoPage_Resolve_Hint, OperationText.Name(op))"
+                @onclick="OnResolve" @onclick:stopPropagation>@Icons.Warning @BoardText.RepoPage_Resolve</button>
+    }
+    else
+    {
+        <span class="badge warn">@TextFormat.Format(BoardText.OperationRunning, OperationText.Name(op))</span>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public RepoState Repo { get; set; } = null!;
+
+    /// <summary>"Resolve conflicts": the shell opens the detail view. None there – the view itself shows the operation.</summary>
+    [Parameter] public EventCallback OnResolve { get; set; }
+}

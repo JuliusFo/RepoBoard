@@ -1,0 +1,190 @@
+@* The detail view of one repository (WP-29, decision of the user, 2026-12-02): the opened row's sections over the whole
+   window – the head with branch, sync and actions, an unfinished operation across the page, the changes with the commit box
+   at the left (foldable to a strip), at the right a tab each for the diff, the history with a commit's files and diff, the
+   branches and the stash. It lies over the board like the settings page (WP-28): the board stays behind, inert, the activity
+   log in view. "Board" or Esc go back. *@
+@inherits BoardComponent
+@inject IJSRuntime JS
+
+@{
+    var selected = DiffSelection.Resolve(_diffTarget, Repo.Status);
+    var folded = Layout.ChangesFolded;
+}
+<div class="repo-page" role="region" aria-label="@TextFormat.Format(BoardText.RepoPage_Label, VisibleText.Of(Repo.Name))" tabindex="-1"
+     @ref="_root" @onkeydown="OnKeyDown">
+    <div class="repo-head">
+        <button class="btn ghost" title="@BoardText.RepoPage_Back_Hint" @onclick="OnBack">@Icons.Back @BoardText.RepoPage_Back</button>
+        <div class="repo-title">
+            <strong title="@VisibleText.Of(Repo.Name)">@VisibleText.Of(Repo.Name)</strong>
+            <small title="@VisibleText.Of(Repo.Path)">@VisibleText.Of(Repo.Path)</small>
+        </div>
+        <span class="branch"><BranchState Repo="Repo" /></span>
+        <span class="sync"><SyncState Repo="Repo" /></span>
+        <span class="spacer"></span>
+        <span class="actions">
+            <SyncButtons Repo="Repo" />
+            <OpenButtons Repo="Repo" />
+        </span>
+    </div>
+
+    @if (Repo.Error is { } error)
+    {
+        <div class="row-error">
+            @Icons.Warning <span>@error</span>
+            <button class="btn small ghost" title="@BoardText.HideError_Hint" @onclick="() => Board.ClearError(Repo)">@Icons.Close</button>
+        </div>
+    }
+
+    <OperationBar Repo="Repo" Questions="_questions" />
+
+    <div class="repo-body @(folded ? "folded" : "")">
+        @if (folded)
+        {
+            <button class="pane repo-strip" title="@BoardText.RepoPage_Unfold_Hint" aria-label="@BoardText.RepoPage_Unfold_Hint"
+                    @onclick="() => Layout.ChangesFolded = false">
+                @Icons.UnfoldLeft
+                <span class="strip-label">@BoardText.Changes</span>
+                <span class="changes strip-counts"><ChangeCounts Repo="Repo" /></span>
+            </button>
+        }
+        @* Folded, the changes stay drawn, only hidden: the commit box keeps the message typed into it. *@
+        <section class="pane repo-side @(folded ? "hidden" : "")">
+            <ChangeList Repo="Repo" Questions="_questions" Selected="selected" OnSelect="Select">
+                <Tools>
+                    <button class="btn small ghost icon-only" title="@BoardText.RepoPage_Fold_Hint" aria-label="@BoardText.RepoPage_Fold_Hint"
+                            @onclick="() => Layout.ChangesFolded = true">@Icons.FoldLeft</button>
+                </Tools>
+            </ChangeList>
+            <CommitBox Repo="Repo" />
+        </section>
+
+        <section class="repo-main">
+            <div class="tabs" role="tablist" aria-label="@BoardText.RepoPage_Tabs">
+                @foreach (var (tab, label) in Tabs)
+                {
+                    <button class="tab @(tab == _tab ? "active" : "")" role="tab" aria-selected="@(tab == _tab ? "true" : "false")"
+                            @onclick="() => _tab = tab">@label</button>
+                }
+            </div>
+            <div class="tab-body" role="tabpanel">
+                @switch (_tab)
+                {
+                    case RepoPageTab.Diff:
+                        if (selected is { } diff)
+                        {
+                            <DiffPanel Repo="Repo" Change="diff.Change" Staged="diff.Staged" OnClose="CloseDiff" />
+                        }
+                        else
+                        {
+                            <section class="pane">
+                                <p class="muted">@(Repo.Status is { IsClean: true } ? BoardText.NoChanges : BoardText.RepoPage_PickFile)</p>
+                            </section>
+                        }
+                        break;
+                    case RepoPageTab.History:
+                        <div class="history-split">
+                            <HistoryList Repo="Repo" Now="Now" Selected="@_commitId" OnSelect="OpenCommit" />
+                            @if (_commitId is { } commitId)
+                            {
+                                <CommitPanel Repo="Repo" Id="@commitId" OnClose="CloseCommit" OnOpen="OpenCommit" />
+                            }
+                            else
+                            {
+                                <section class="pane">
+                                    <p class="muted">@BoardText.RepoPage_PickCommit</p>
+                                </section>
+                            }
+                        </div>
+                        break;
+                    case RepoPageTab.Branches:
+                        <BranchList Repo="Repo" Questions="_questions" Now="Now" />
+                        break;
+                    default:
+                        <section class="pane">
+                            <header><h3>@TextFormat.Format(BoardText.Stash_Head, Repo.Details?.Stashes.Count ?? 0)</h3></header>
+                            <StashSection Repo="Repo" Questions="_questions" Now="Now" />
+                        </section>
+                        break;
+                }
+            </div>
+        </section>
+    </div>
+</div>
+
+@* Outside the page: Esc in a question must not go back to the board as well. *@
+<QuestionDialog Questions="_questions" />
+
+@code {
+    [Parameter, EditorRequired] public RepoState Repo { get; set; } = null!;
+
+    /// <summary>The shell's clock: dates count from it.</summary>
+    [Parameter] public DateTimeOffset Now { get; set; }
+
+    /// <summary>"Board" or Esc: the shell shows the board again, with the focus on this repository's row.</summary>
+    [Parameter, EditorRequired] public EventCallback OnBack { get; set; }
+
+    /// <summary>Whether the changes are folded to a strip; as left last time while the app runs.</summary>
+    [Inject] private PanelLayout Layout { get; set; } = null!;
+
+    private readonly RepoQuestions _questions = new();
+
+    private ElementReference _root;
+
+    private RepoPageTab _tab;
+    private bool _tabChosen;
+
+    /// <summary>The file whose diff the diff tab shows (page state only); resolved against each new status.</summary>
+    private DiffTarget? _diffTarget;
+
+    /// <summary>The commit the history tab shows below the list.</summary>
+    private string? _commitId;
+
+    private (RepoPageTab Tab, string Label)[] Tabs =>
+    [
+        (RepoPageTab.Diff, BoardText.RepoPage_Tab_Diff),
+        (RepoPageTab.History, BoardText.RepoPage_Tab_History),
+        (RepoPageTab.Branches, BoardText.Branches),
+        (RepoPageTab.Stash, TextFormat.Format(BoardText.Stash_Head, Repo.Details?.Stashes.Count ?? 0)),
+    ];
+
+    protected override void OnParametersSet()
+    {
+        if (!_tabChosen)
+        {
+            _tabChosen = true;
+            _tab = RepoPageTabs.Initial(Repo);
+        }
+
+        _diffTarget = DiffSelection.Next(_diffTarget, Repo.Status);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // The keys go to the page from the start: Esc goes back, Tab starts at its head.
+            await FocusQuietlyAsync(_root);
+            // ↑ and ↓ on a file of a list move to the next one.
+            await GuardAsync(() => ListKeys.InstallAsync(JS, _root));
+        }
+    }
+
+    private Task OnKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? OnBack.InvokeAsync() : Task.CompletedTask;
+
+    /// <summary>
+    /// A click on a file shows its diff in the diff tab; on the one shown, closes it. The focus stays in the list: ↑ and ↓
+    /// go on from there, and Esc goes back to the board.
+    /// </summary>
+    private void Select(FilePick pick)
+    {
+        _diffTarget = _diffTarget == pick.Target ? null : pick.Target;
+        _tab = RepoPageTab.Diff;
+    }
+
+    private void CloseDiff() => _diffTarget = null;
+
+    /// <summary>A click on a commit of the history, or on a parent in the commit shown, shows its details below the list.</summary>
+    private void OpenCommit(string id) => _commitId = id;
+
+    private void CloseCommit() => _commitId = null;
+}

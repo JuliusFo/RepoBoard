@@ -1362,4 +1362,51 @@ Log: {1}</value>
   <data name="Stash_Empty" xml:space="preserve">
     <value>No stash entries.</value>
   </data>
+  <data name="RepoPage_Open" xml:space="preserve">
+    <value>Detail view</value>
+  </data>
+  <data name="RepoPage_OpenCaption" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="RepoPage_Open_Hint" xml:space="preserve">
+    <value>Open in the detail view: changes, diff, history and branches over the whole window</value>
+  </data>
+  <data name="RepoPage_Resolve" xml:space="preserve">
+    <value>Resolve conflicts</value>
+  </data>
+  <data name="RepoPage_Resolve_Hint" xml:space="preserve">
+    <value>{0} in progress with conflicts: resolve them in the detail view</value>
+    <comment>{0} = the operation (merge, rebase, cherry-pick, revert)</comment>
+  </data>
+  <data name="RepoPage_Back" xml:space="preserve">
+    <value>Board</value>
+  </data>
+  <data name="RepoPage_Back_Hint" xml:space="preserve">
+    <value>Back to the board (Esc)</value>
+  </data>
+  <data name="RepoPage_Label" xml:space="preserve">
+    <value>Detail view of {0}</value>
+    <comment>{0} = the repository's name</comment>
+  </data>
+  <data name="RepoPage_Tabs" xml:space="preserve">
+    <value>Views</value>
+  </data>
+  <data name="RepoPage_Tab_Diff" xml:space="preserve">
+    <value>Diff</value>
+  </data>
+  <data name="RepoPage_Tab_History" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="RepoPage_PickFile" xml:space="preserve">
+    <value>Choose a file at the left to see its changes. ↑ and ↓ go through the list.</value>
+  </data>
+  <data name="RepoPage_PickCommit" xml:space="preserve">
+    <value>Choose a commit above to see its files and changes.</value>
+  </data>
+  <data name="RepoPage_Fold_Hint" xml:space="preserve">
+    <value>Fold the changes to a strip: more room for the diff</value>
+  </data>
+  <data name="RepoPage_Unfold_Hint" xml:space="preserve">
+    <value>Show the changes again</value>
+  </data>
 </root>

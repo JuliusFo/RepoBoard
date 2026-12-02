@@ -27,6 +27,9 @@
     var grouped = Board.Groups.Count > 0;
 }
 <QuickBar>
+    @* The detail view (WP-29): first, it is the one entry that is not about the board's order. *@
+    <QuickAction Icon="@(Icons.Fragment(Icons.Maximize))" Label="@BoardText.RepoPage_Open" Caption="@BoardText.RepoPage_OpenCaption"
+                 Title="@BoardText.RepoPage_Open_Hint" Unavailable="@(Repo.Missing ? BoardText.Missing : null)" OnClick="OpenPageAsync" />
     <QuickAction Icon="@(Icons.Fragment(Icons.MoveUp))" Label="@(grouped ? BoardText.RepoMenu_MoveUp : BoardText.RepoMenu_MoveUpNoGroups)"
                  Caption="@BoardText.GroupMenu_MoveUpCaption" Unavailable="@(place <= 0 ? BoardText.RepoMenu_IsFirst : null)" OnClick="() => MoveByAsync(-1)" />
     <QuickAction Icon="@(Icons.Fragment(Icons.MoveDown))" Label="@(grouped ? BoardText.RepoMenu_MoveDown : BoardText.RepoMenu_MoveDownNoGroups)"
@@ -69,6 +72,15 @@
 
     /// <summary>"New group …": the shell asks for the name.</summary>
     [Parameter] public EventCallback<RepoState> OnNewGroup { get; set; }
+
+    /// <summary>"Detail view" (WP-29): the shell shows it over the board.</summary>
+    [Parameter] public EventCallback<RepoState> OnOpenPage { get; set; }
+
+    private Task OpenPageAsync() => GuardAsync(async () =>
+    {
+        await OnClose.InvokeAsync();
+        await OnOpenPage.InvokeAsync(Repo);
+    });
 
     private Task MoveAsync(string? group) => GuardAsync(async () =>
     {

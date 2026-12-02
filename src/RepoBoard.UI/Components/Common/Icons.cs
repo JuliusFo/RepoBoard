@@ -49,6 +49,22 @@ internal static class Icons
     public static readonly MarkupString Rename = Svg(
         """<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>""");
 
+    /// <summary>Lucide <c>maximize-2</c>: opens a repository in the detail view, over the whole page (WP-29).</summary>
+    public static readonly MarkupString Maximize = Svg(
+        """<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>""");
+
+    /// <summary>Lucide <c>arrow-left</c>: back to the board from the detail view (WP-29; from FerretSharp's <c>Icons.cs</c>).</summary>
+    public static readonly MarkupString Back = Svg(
+        """<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>""");
+
+    /// <summary>Lucide <c>panel-left-close</c>: folds the working copy of the detail view to a strip (WP-29).</summary>
+    public static readonly MarkupString FoldLeft = Svg(
+        """<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>""");
+
+    /// <summary>Lucide <c>panel-left-open</c>: opens the folded working copy of the detail view again (WP-29).</summary>
+    public static readonly MarkupString UnfoldLeft = Svg(
+        """<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>""");
+
     /// <summary>Lucide <c>chevron-down</c>: an open row or panel.</summary>
     public static readonly MarkupString ChevronDown = Svg(
         """<path d="m6 9 6 6 6-6"/>""");
