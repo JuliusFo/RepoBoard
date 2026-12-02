@@ -1,0 +1,130 @@
+@* The branches of a repository: local, then only remote ones; switch, merge and rebase (WP-07), delete after a question
+   (WP-08, ADR 0017), a new branch, a search, "Clean up …". In the opened row, in the detail view (WP-29) a tab of its own. *@
+@inherits BoardComponent
+
+<section class="pane">
+    <header>
+        <h3>@BoardText.Branches</h3>
+        <button class="btn small ghost" title="@BoardText.Branches_CleanUp_Hint" @onclick="() => _branchCleanup = true">@BoardText.Branches_CleanUp</button>
+    </header>
+    <form class="new-branch" @onsubmit="CreateBranch">
+        <input placeholder="@BoardText.NewBranch_Placeholder" @bind="Drafts.NewBranch" @bind:event="oninput" @onkeydown:stopPropagation />
+        <button class="btn small" type="submit" disabled="@string.IsNullOrWhiteSpace(Drafts.NewBranch)">@Icons.Plus @BoardText.NewBranch_Create</button>
+    </form>
+    @* Filters the list below by name; Esc empties it. Page state only, like the board's search. A line of its own: in the
+       header beside "Clean up …" it had some 160 px in a 1000 px window (code review). Esc stays in the field: in the detail
+       view it would go back to the board (WP-29). *@
+    <label class="search branch-search">
+        @Icons.Search
+        <input placeholder="@BoardText.BranchSearch_Placeholder" aria-label="@BoardText.BranchSearch_Label"
+               @bind="Drafts.BranchSearch" @bind:event="oninput" @onkeydown="OnBranchSearchKey" @onkeydown:stopPropagation />
+    </label>
+    @if (Repo.Details is { } details)
+    {
+        var mergeBlocker = OperationTools.MergeBlocker(Repo);
+        var current = Repo.Status?.Branch ?? "HEAD";
+        var branches = BranchTools.Matching(details.Branches, Drafts.BranchSearch);
+        <div class="branch-list">
+            @if (branches.Count == 0 && details.Branches.Count > 0)
+            {
+                <p class="muted">@BoardText.BranchSearch_NoMatch</p>
+            }
+            @foreach (var branch in branches)
+            {
+                @* Keyed: the search and new branches move rows, and a focused "Merge" must stay with its branch. *@
+                <div @key="BranchTools.Key(branch)" class="branch-item @(branch.IsCurrent ? "current" : "") @(branch.IsRemote ? "remote" : "")">
+                    <span class="b-name" title="@VisibleText.Of(branch.Name)">@(branch.IsCurrent ? Icons.Check : Icons.Branch) @VisibleText.Of(branch.Name)</span>
+                    <span class="b-track">@RelativeTime.Track(branch)</span>
+                    <span class="b-when" title="@RelativeTime.Exact(branch.LastCommit)">@(branch.LastCommit is null ? "" : RelativeTime.Text(branch.LastCommit, Now))</span>
+                    @if (!branch.IsCurrent)
+                    {
+                        @* Merge and rebase show on hover (WP-07): with every branch at once the list would be all buttons. *@
+                        @* "Switch" stays at the right edge, where it stands without hover: the buttons that appear on hover come
+                           in to its left, so the mouse aiming at "Switch" never lands on delete. The DOM order is reversed
+                           (row-reverse in the CSS): Tab from "Switch" reaches the buttons that focus reveals. *@
+                        <span class="b-actions">
+                            <button class="btn small ghost" title="@BoardText.Switch_Hint" @onclick="() => GuardAsync(() => Board.SwitchAsync(Repo, branch, default))">@BoardText.Switch</button>
+                            <button class="btn small ghost b-more" disabled="@(mergeBlocker is not null)"
+                                    title="@(mergeBlocker ?? TextFormat.Format(BoardText.Branch_Rebase_Hint, VisibleText.Of(branch.Name), VisibleText.Of(current)))"
+                                    @onclick="() => GuardAsync(() => Board.RebaseAsync(Repo, branch, default))">@BoardText.Branch_Rebase</button>
+                            <button class="btn small ghost b-more" disabled="@(mergeBlocker is not null)"
+                                    title="@(mergeBlocker ?? TextFormat.Format(BoardText.Branch_Merge_Hint, VisibleText.Of(branch.Name), VisibleText.Of(current)))"
+                                    @onclick="() => GuardAsync(() => Board.MergeAsync(Repo, branch, default))">@BoardText.Branch_Merge</button>
+                            @* Deleting asks first, with what it would lose (WP-08, ADR 0017). *@
+                            <button class="btn small ghost icon-only danger-hover b-more b-delete" title="@(branch.IsRemote ? BoardText.Branch_DeleteRemote_Hint : BoardText.Branch_Delete_Hint)"
+                                    @onclick="() => AskDeleteBranch(branch)">@Icons.Trash</button>
+                        </span>
+                    }
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <p class="muted">@BoardText.Loading</p>
+    }
+</section>
+
+@if (_branchCleanup)
+{
+    <BranchCleanupDialog Repo="Repo" OnClose="() => _branchCleanup = false" />
+}
+
+@code {
+    [Parameter, EditorRequired] public RepoState Repo { get; set; } = null!;
+    [Parameter, EditorRequired] public RepoQuestions Questions { get; set; } = null!;
+
+    /// <summary>The shell's clock: a branch's last commit counts from it.</summary>
+    [Parameter] public DateTimeOffset Now { get; set; }
+
+    /// <summary>
+    /// The new branch's name and the search (the names that contain it show): the view's, so they stay while a diff or
+    /// another tab is shown instead of this list (code review WP-29, K3).
+    /// </summary>
+    [Parameter, EditorRequired] public RepoDrafts Drafts { get; set; } = null!;
+
+    /// <summary>Branch clean-up of this repository is open (WP-08).</summary>
+    private bool _branchCleanup;
+
+    private void OnBranchSearchKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            Drafts.BranchSearch = "";
+        }
+    }
+
+    /// <summary>
+    /// Delete a branch (WP-08, ADR 0017): a local one asks with what it would lose, read now – or says why it stays; a remote
+    /// one asks before it goes on the remote for everyone.
+    /// </summary>
+    private Task AskDeleteBranch(BranchInfo branch) => GuardAsync(async () =>
+    {
+        var ticket = Questions.Asking();
+        if (branch.IsRemote)
+        {
+            // Read when the question opens: the board deletes only this commit (code review WP-08).
+            var (remote, problem) = await Board.InspectRemoteBranchAsync(Repo, branch, default);
+            var (remoteText, remoteConfirm) = remote is null ? (problem!, "") : BranchTools.DeleteRemoteQuestion(remote);
+            Questions.Show(ticket, new RepoQuestion(TextFormat.Format(BoardText.Branch_DeleteRemoteTitle, branch.Name),
+                remoteText, remoteConfirm, null, remote is null ? null : () => Board.DeleteRemoteBranchAsync(remote, default)));
+            return;
+        }
+
+        var found = await Board.InspectBranchAsync(Repo, branch, default);
+        var candidate = found.Candidates[0];
+        var (text, confirm) = BranchTools.DeleteQuestion(candidate, found.DefaultBranch);
+        Questions.Show(ticket, new RepoQuestion(TextFormat.Format(BoardText.Branch_DeleteTitle, branch.Name), text, confirm,
+            null, () => Board.DeleteBranchAsync(candidate, default)));
+    });
+
+    private Task CreateBranch() => GuardAsync(async () =>
+    {
+        if (await Board.CreateBranchAsync(Repo, Drafts.NewBranch.Trim(), default))
+        {
+            Drafts.NewBranch = "";
+            // The new branch is the current one: a search it does not match would hide it, as if creating it failed (code review).
+            Drafts.BranchSearch = "";
+        }
+    });
+}

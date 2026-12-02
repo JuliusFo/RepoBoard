@@ -1,0 +1,38 @@
+@* How the branch stands to its upstream: ahead, behind, up to date, none, gone – and a skipped auto-pull. In the row and in
+   the detail view's head (WP-29). *@
+@inherits BoardComponent
+
+@if (Repo.Status is { IsDetached: false } s)
+{
+    if (!s.HasUpstream)
+    {
+        <span class="muted" title="@BoardText.NoUpstream_Hint">@BoardText.NoUpstream</span>
+    }
+    else if (s.UpstreamGone)
+    {
+        <span class="muted" title="@TextFormat.Format(BoardText.UpstreamGone_Hint, VisibleText.Of(s.Upstream ?? ""))">@BoardText.UpstreamGone</span>
+    }
+    else
+    {
+        if (s.Ahead > 0)
+        {
+            <span class="ahead" title="@TextFormat.Plural(s.Ahead, BoardText.Ahead_HintOne, BoardText.Ahead_HintOther, VisibleText.Of(s.Upstream ?? ""))">@Icons.Push@s.Ahead</span>
+        }
+        if (s.Behind > 0)
+        {
+            <span class="behind" title="@TextFormat.Plural(s.Behind, BoardText.Behind_HintOne, BoardText.Behind_HintOther, VisibleText.Of(s.Upstream ?? ""))">@Icons.Pull@s.Behind</span>
+        }
+        if (s is { Ahead: 0, Behind: 0 })
+        {
+            <span class="ok" title="@TextFormat.Format(BoardText.UpToDate_Hint, VisibleText.Of(s.Upstream ?? ""))">@Icons.Check @BoardText.UpToDate</span>
+        }
+    }
+}
+@if (Repo.AutoPullBlocked is { } blocked)
+{
+    <span class="blocked" title="@TextFormat.Format(SyncText.AutoPullSkipped, blocked)">@Icons.Warning</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public RepoState Repo { get; set; } = null!;
+}

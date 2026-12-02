@@ -1,0 +1,96 @@
+@* The commit message with "Commit" and "Commit and push", and "Amend last commit" (WP-09). In the opened row below the
+   files, in the detail view (WP-29) too. *@
+@inherits BoardComponent
+
+<div class="commit">
+    @* Esc in the field stays there: in the detail view it would go back to the board (WP-29). *@
+    <textarea rows="3" placeholder="@BoardText.CommitMessage_Placeholder" @bind="_message" @bind:event="oninput" @onkeydown:stopPropagation
+              disabled="@(Status is null || (Status.IsClean && !_draft.On))"></textarea>
+    @{
+        var amendBlocker = CommitTools.AmendBlocker(Repo);
+    }
+    <label class="amend" title="@(amendBlocker ?? BoardText.Amend_Hint)">
+        <input type="checkbox" checked="@_draft.On" disabled="@(amendBlocker is not null && !_draft.On)" @onchange="ToggleAmend" />
+        @BoardText.Amend_Label
+    </label>
+    @if (_draft.Note is { } note)
+    {
+        <p class="amend-note">@note</p>
+    }
+    @if (Repo.Operation is { } running)
+    {
+        <p class="amend-note">@TextFormat.Format(BoardText.Operation_CommitNote, OperationText.Name(running))</p>
+    }
+    <div class="commit-actions">
+        <button class="btn primary" disabled="@(!CanCommit)" @onclick="() => Commit(push: false)">
+            @(_draft.On ? BoardText.Amend_Commit
+                : Status is { Staged: > 0 } ? TextFormat.Format(BoardText.CommitStaged, Status.Staged) : BoardText.CommitAll)
+        </button>
+        <button class="btn" disabled="@(!CanCommit)" @onclick="() => Commit(push: true)">@(_draft.On ? BoardText.Amend_CommitPush : BoardText.CommitPush)</button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RepoState Repo { get; set; } = null!;
+
+    private string _message = "";
+
+    /// <summary>"Amend last commit" (WP-09): for which HEAD, with which message (review WP-09).</summary>
+    private readonly AmendDraft _draft = new();
+
+    /// <summary>A commit or amend of this box runs: the new HEAD it makes is no other session's.</summary>
+    private bool _committing;
+
+    private RepoStatus? Status => Repo.Status;
+
+    protected override void OnParametersSet()
+    {
+        if (!_committing)
+        {
+            // Another commit is the last one now: the message filled in belongs to the one before.
+            _message = _draft.Follow(_message, Status?.Head);
+        }
+    }
+
+    // While an operation is unfinished, "Continue" commits (WP-07): a commit in the middle of a rebase would be one too many.
+    private bool CanCommit => !string.IsNullOrWhiteSpace(_message) && Repo.Busy is null && Repo.Operation is null
+        && (_draft.On
+            ? CommitTools.AmendBlocker(Repo) is null && Status is { Conflicts: 0 }
+            : Status is { IsClean: false, Conflicts: 0 });
+
+    /// <summary>Amend starts from the last commit's message; unticked, an unedited one goes again.</summary>
+    private Task ToggleAmend(ChangeEventArgs e) => GuardAsync(async () =>
+    {
+        if (e.Value is not true)
+        {
+            _message = _draft.Untick(_message);
+            return;
+        }
+
+        _draft.Tick(Status?.Head);
+        if (string.IsNullOrWhiteSpace(_message) && await Board.HeadMessageAsync(Repo, default) is { } message)
+        {
+            _message = _draft.Fill(_message, Status?.Head, message);
+        }
+    });
+
+    private Task Commit(bool push) => GuardAsync(async () =>
+    {
+        var amend = _draft.On;
+        _committing = true;
+        try
+        {
+            var done = await Board.CommitAsync(Repo, _message.Trim(), push, default, amend, amend ? _draft.Head : null);
+            // An amend whose push failed is still done: HEAD is the new commit.
+            if (done || (amend && Status?.Head != _draft.Head))
+            {
+                _message = "";
+                _draft.Done();
+            }
+        }
+        finally
+        {
+            _committing = false;
+        }
+    });
+}

@@ -110,12 +110,15 @@ let doubleClickGuard = false;
  * The second click of a double click on a dialog's or a menu's button that closes it lands on the board behind it: with a
  * real mouse Blazor renders between the clicks, and the second one switched on the auto-fetch of the row below (review
  * 1.3.0, A13, reproduced with Invoke-RealClick -Clicks 2). Such a click (detail 2 or more, outside a dialog or menu, soon
- * after a click inside one) goes nowhere. Armed once, by the shell.
+ * after a click inside one) goes nowhere. The same after a click on what opens the detail view (data-opens-page, WP-29): the
+ * second click landed on the page drawn meanwhile (code review WP-29, K4, reproduced with a real double click). Armed once,
+ * by the shell.
  */
 export function guardDoubleClicks() {
   if (doubleClickGuard) return;
   doubleClickGuard = true;
-  const inside = target => target instanceof Element && target.closest('.dialog, .modal-backdrop, .popover, .popover-backdrop') !== null;
+  const inside = target =>
+    target instanceof Element && target.closest('.dialog, .modal-backdrop, .popover, .popover-backdrop, [data-opens-page]') !== null;
   let insideAt = -Infinity;
   const watch = e => {
     if (inside(e.target)) {
@@ -169,4 +172,52 @@ export function menuKeys(id, top) {
     const height = menu.getBoundingClientRect().height;
     menu.style.top = Math.max(8, Math.min(top, window.innerHeight - height - 8)) + 'px';
   }).observe(menu);
+}
+
+/**
+ * ↑ and ↓ on a file's path in a list marked data-list-keys (the changed files, a commit's files; WP-29): the focus goes to the
+ * next or previous path of that list, which is clicked – its diff shows, as with the mouse. Delegated from the opened row or
+ * the detail view, whose lists are drawn anew with every status. Other keys, and the keys in a field, go on as before.
+ */
+export function listKeys(root) {
+  if (!root || root.dataset.listKeys === 'on') return;
+  root.dataset.listKeys = 'on';
+  root.addEventListener('keydown', e => {
+    if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+    const path = e.target instanceof Element ? e.target.closest('.path') : null;
+    const list = path?.closest('[data-list-keys]');
+    if (!list) return;
+    e.preventDefault();
+    const paths = [...list.querySelectorAll('.path')];
+    const next = paths[paths.indexOf(path) + (e.key === 'ArrowDown' ? 1 : -1)];
+    if (!next) return;
+    next.focus();
+    next.scrollIntoView({ block: 'nearest' });
+    next.click();
+  }, true); // captured: the diff and commit panes keep their keys to themselves (Esc), not from this
+}
+
+/**
+ * The detail view keeps the keyboard (WP-29, E2E): when a question closes, or the button that had the focus goes with the
+ * status (an operation aborted), the focus falls to the body – outside the page, so Esc no longer went back. A key pressed
+ * there gives the page the focus first; Escape then reaches it as if pressed on it, Tab goes on from it. Not while a
+ * dialog or menu is open (they keep their keys), and gone with the page.
+ */
+export function pageKeys(root) {
+  if (!root || root.dataset.pageKeys === 'on') return;
+  root.dataset.pageKeys = 'on';
+  const onKey = e => {
+    if (!root.isConnected) {
+      document.removeEventListener('keydown', onKey, true);
+      return;
+    }
+    if (e.target !== document.body || e.isComposing || document.querySelector('.dialog, .popover')) return;
+    root.focus({ preventScroll: true });
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      root.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, code: e.code, bubbles: true, cancelable: true }));
+    }
+  };
+  document.addEventListener('keydown', onKey, true);
 }

@@ -1,7 +1,8 @@
 @* The diff of one changed file in the opened row (WP-05, ADR 0008): git's own diff, inline, read again with each new status. *@
 @inherits BoardComponent
 
-<section class="pane diff-pane" tabindex="-1" @ref="_pane" @onkeydown="OnKeyDown">
+@* Esc closes the diff and goes no further: in the detail view (WP-29) it would go back to the board as well. *@
+<section class="pane diff-pane" tabindex="-1" @ref="_pane" @onkeydown="OnKeyDown" @onkeydown:stopPropagation>
     <header>
         <h3 class="diff-title" title="@VisibleText.Of(Change.Path)">
             <span class="path">@VisibleText.Of(Change.Path)</span>

@@ -1,0 +1,61 @@
+@* An unfinished merge, rebase, cherry-pick or revert (WP-07, ADR 0015): its title, the conflicts still open, "Continue", and
+   "Skip" and "Abort" after a question with the files that may go back. In the opened row above the files, in the detail
+   view (WP-29) across the page. *@
+@inherits BoardComponent
+
+@if (Repo.Unfinished is { } op)
+{
+    var continueBlocker = OperationTools.ContinueBlocker(Repo);
+    var name = OperationText.Name(op.Kind);
+    <div class="operation-bar">
+        <div class="op-title">@Icons.Warning <span title="@VisibleText.Of(OperationTools.Title(op))">@VisibleText.Of(OperationTools.Title(op))</span></div>
+        <div class="op-line">
+            @if (Repo.Status is { Conflicts: > 0 } open)
+            {
+                <span class="op-state open">@TextFormat.Plural(open.Conflicts, BoardText.Operation_ConflictsOne, BoardText.Operation_ConflictsOther)</span>
+            }
+            else
+            {
+                <span class="op-state done">@Icons.Check @BoardText.Operation_AllResolved</span>
+            }
+            <span class="spacer"></span>
+            <button class="btn small primary" disabled="@(continueBlocker is not null || Repo.Busy is not null)"
+                    title="@(continueBlocker ?? BoardText.Operation_Continue_Hint)"
+                    @onclick="() => GuardAsync(() => Board.ContinueAsync(Repo, op.Kind, default))">@BoardText.Operation_Continue</button>
+            @if (OperationTools.CanSkip(op))
+            {
+                <button class="btn small" disabled="@(Repo.Status is null)" title="@BoardText.Operation_Skip_Hint" @onclick="() => Ask(abort: false, op)">@BoardText.Operation_Skip</button>
+            }
+            <button class="btn small danger-hover" disabled="@(Repo.Status is null)" title="@TextFormat.Format(BoardText.Operation_Abort_Hint, name)"
+                    @onclick="() => Ask(abort: true, op)">@BoardText.Operation_Abort</button>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public RepoState Repo { get; set; } = null!;
+    [Parameter, EditorRequired] public RepoQuestions Questions { get; set; } = null!;
+
+    /// <summary>
+    /// Abort or skip: asks with the files that may go back, as git sees them now; the board acts only if they still are (and
+    /// the operation is still the one shown, <see cref="OperationInfo.Key"/>).
+    /// </summary>
+    private Task Ask(bool abort, OperationInfo op) => GuardAsync(async () =>
+    {
+        var ticket = Questions.Asking();
+        if (await Board.DiscardedFilesAsync(Repo, default) is not { } files
+            || (abort ? await Board.AbortedCommitsAsync(Repo, default) : []) is not { } lost)
+        {
+            // Not silently: the click on Abort or Skip did nothing at all (code review R2).
+            Board.ReportError(Repo.Name, SyncText.Pick_Unknown);
+            return;
+        }
+
+        var name = OperationText.Name(op.Kind);
+        Questions.Show(ticket, abort
+            ? new RepoQuestion(TextFormat.Format(BoardText.Operation_AbortTitle, name), OperationTools.AbortText(op, lost),
+                TextFormat.Format(BoardText.Operation_AbortConfirm, name), files, () => Board.AbortAsync(Repo, op.Key, files, default), Back: true)
+            : new RepoQuestion(BoardText.Operation_SkipTitle, TextFormat.Format(BoardText.Operation_SkipText, OperationTools.SkippedCommit(op)),
+                BoardText.Operation_SkipConfirm, files, () => Board.SkipAsync(Repo, op.Key, files, default), Back: true));
+    });
+}

@@ -45,7 +45,8 @@
   --group-gray: #6c757d;
   --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
   --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --cols: 26px minmax(180px, 1.5fr) minmax(150px, 1.2fr) 110px minmax(120px, .9fr) 90px 72px 72px 330px;
+  /* The actions: 366 px since the detail view's button (WP-29); 330 px put fetch over the auto-pull switch. */
+  --cols: 26px minmax(180px, 1.5fr) minmax(150px, 1.2fr) 110px minmax(120px, .9fr) 90px 72px 72px 366px;
   color-scheme: light;
 }
 
@@ -171,7 +172,7 @@ code { font-family: var(--mono); font-size: 12px; }
 
 /* ---------- table ---------- */
 .board { flex: 1; overflow: auto; padding: 14px; }
-.table { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; min-width: 1270px; }
+.table { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; min-width: 1306px; }
 
 .row {
   display: grid; grid-template-columns: var(--cols); align-items: center; gap: 10px;
@@ -518,6 +519,51 @@ code { font-family: var(--mono); font-size: 12px; }
 .entry .tag { background: var(--hover); color: var(--muted); border-radius: 4px; padding: 0 5px; font-size: 10.5px; }
 .entry .text { white-space: pre-wrap; }
 .entry.err .text { color: var(--danger); }
+
+/* ---------- detail view (WP-29) ---------- */
+/* Over toolbar and table like the settings page (WP-28), not over the activity log; below dialogs and menus. The page does not
+   scroll: each pane scrolls its own list, so the diff and the commit box stay in view. */
+.repo-page {
+  position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 10px;
+  padding: 12px 14px 14px; background: var(--bg); outline: 0;
+}
+.repo-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex: none; }
+.repo-title { display: flex; flex-direction: column; min-width: 0; max-width: 380px; }
+.repo-title strong { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.repo-title small { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.repo-head .branch { flex-wrap: nowrap; }
+.repo-page > .row-error { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; flex: none; }
+.repo-page > .operation-bar { margin: 0; flex: none; }
+.repo-page .pane { max-height: none; min-height: 0; }
+.repo-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 12px; }
+.repo-body.folded { grid-template-columns: 44px minmax(0, 1fr); }
+.repo-side.hidden { display: none; }
+/* The working copy folded: a strip with its name and counts; a click opens it again. */
+.repo-strip {
+  align-items: center; gap: 10px; padding: 10px 0; font: inherit; color: var(--muted); cursor: pointer;
+}
+.repo-strip:hover { color: var(--text); background: var(--hover); }
+.strip-label { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.repo-strip .strip-counts { flex-direction: column; align-items: center; }
+.repo-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.tabs { display: flex; gap: 2px; flex: none; margin-bottom: 10px; border-bottom: 1px solid var(--border); }
+.tab {
+  height: 32px; padding: 0 14px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: transparent;
+  color: var(--muted); font-weight: 600;
+}
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tab-body > .pane { flex: 1; }
+/* The stash tab: the list takes the height of the page, not the row's 130 px (code review WP-29, K6). */
+.tab-body .stash { flex: 1; margin-top: 0; }
+.tab-body .stash-list { flex: 1; max-height: none; }
+/* The history above, the commit chosen in it below: its files and diff get the larger part. */
+.history-split { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(140px, 36%) minmax(0, 1fr); gap: 12px; }
+.commit-item.selected { background: var(--accent-weak); }
+/* "Resolve conflicts" in the row's branch column: the operation's badge as a button to the detail view. */
+.badge.resolve { border: 1px solid var(--warn); cursor: pointer; }
+.badge.resolve:hover { filter: brightness(1.08); }
 
 /* ---------- settings page (WP-28, from FerretSharp's settings page) ---------- */
 /* Over toolbar and table, which stay behind it (inert), not over the activity log; below dialogs and menus, which the page

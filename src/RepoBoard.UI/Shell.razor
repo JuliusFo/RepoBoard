@@ -1,6 +1,6 @@
 @* The one page (decision of the user: everything on one page): toolbar, filter chips, the table of all repositories, the activity log.
    The settings lie over it as a page of their own (WP-28, decision of the user): over toolbar and table, the board stays
-   behind, inert; the activity log stays in view. *@
+   behind, inert; the activity log stays in view. The detail view of one repository does the same (WP-29). *@
 @inherits BoardComponent
 @implements IAsyncDisposable
 @inject TimeProvider Time
@@ -11,12 +11,12 @@
     @* The board and the settings page share the space above the activity log, which stays in view (code review WP-28: errors of
        the page, such as a failed autostart, show there). *@
     <div class="workspace">
-        <div class="board-area" inert="@_settingsOpen" aria-hidden="@(_settingsOpen ? "true" : null)">
+        <div class="board-area" inert="@BoardHidden" aria-hidden="@(BoardHidden ? "true" : null)">
             <header class="topbar">
                 <div class="brand">Repo<span>Board</span></div>
                 <label class="search">
                     @Icons.Search
-                    <input placeholder="@BoardText.Search_Placeholder" @bind="_search" @bind:event="oninput" />
+                    <input placeholder="@BoardText.Search_Placeholder" @bind="_search" @bind:event="oninput" @ref="_searchInput" />
                 </label>
                 <nav class="chips">
                     @foreach (var kind in BoardFilter.Kinds)
@@ -93,14 +93,16 @@
                             @foreach (var repo in section.Shown)
                             {
                                 var worktreesOpen = _worktreesOpen.Contains(repo);
-                                <RepoRow @key="repo" Repo="repo" Now="now" Expanded="_expanded.Contains(repo)" OnToggle="() => Toggle(repo)"
-                                         ScrollRequest="repo == _scrollTo ? _scrollRequest : 0"
+                                <RepoRow @key="repo" Repo="repo" Now="now" Expanded="_details.IsRowOpen(repo)" Behind="BoardHidden" OnToggle="() => Toggle(repo)"
+                                         OnOpenPage="() => OpenPageAsync(repo)"
+                                         ScrollRequest="_focus.For(repo)"
                                          WorktreesOpen="worktreesOpen" OnToggleWorktrees="() => ToggleWorktrees(repo)"
                                          OnDragStart="e => DragRepoAsync(repo, e)"
                                          OnMenu="e => _repoMenu!.OpenAsync(e, repo)" OnNewGroup="r => _groupName = new(null, r)" />
                                 @foreach (var worktree in BoardFilter.VisibleWorktrees(repo, worktreesOpen, _filter, _search))
                                 {
-                                    <RepoRow @key="worktree" Repo="worktree" Now="now" Expanded="_expanded.Contains(worktree)" OnToggle="() => Toggle(worktree)"
+                                    <RepoRow @key="worktree" Repo="worktree" Now="now" Expanded="_details.IsRowOpen(worktree)" Behind="BoardHidden" OnToggle="() => Toggle(worktree)"
+                                             OnOpenPage="() => OpenPageAsync(worktree)" ScrollRequest="_focus.For(worktree)"
                                              OnRemoveWorktree="() => _worktreeDialog = new(repo, worktree)" />
                                 }
                                 @if (worktreesOpen && repo.Worktrees.Count > 0)
@@ -122,7 +124,7 @@
 
                     @* Right-click menus of a repository and of a group (WP-27, as FerretSharp): the same menus as behind their "⋯". *@
                     <ContextMenuHost @ref="_repoMenu" TItem="RepoState" Width="RepoMenu.Width" LabelOf="r => VisibleText.Of(r.Name)">
-                        <RepoMenu Repo="context" OnClose="() => _repoMenu!.Close()" OnNewGroup="r => _groupName = new(null, r)" />
+                        <RepoMenu Repo="context" OnClose="() => _repoMenu!.Close()" OnNewGroup="r => _groupName = new(null, r)" OnOpenPage="OpenPageAsync" />
                     </ContextMenuHost>
                     <ContextMenuHost @ref="_groupMenu" TItem="BoardSection" Width="GroupMenu.Width"
                                      LabelOf="s => s.Group is { } g ? VisibleText.Of(g.Name) : BoardText.Group_None">
@@ -132,6 +134,11 @@
                 }
             </main>
         </div>
+
+        @if (_details.Page is { } page)
+        {
+            <RepoPage @key="page" Repo="page" Now="Time.GetUtcNow()" OnBack="ClosePageAsync" />
+        }
 
         @if (_settingsOpen)
         {
@@ -181,7 +188,8 @@
 }
 
 @code {
-    private readonly HashSet<RepoState> _expanded = [];
+    /// <summary>The opened rows and the repository of the detail view (WP-29): the board reads details while either shows them.</summary>
+    private readonly DetailsDemand<RepoState> _details = new();
     private readonly HashSet<RepoState> _worktreesOpen = [];
     private WorktreeDialogRequest? _worktreeDialog;
     private ScanRequest? _scan;
@@ -191,6 +199,46 @@
 
     /// <summary>The settings page lies over the board (WP-28).</summary>
     private bool _settingsOpen;
+
+    /// <summary>A page lies over toolbar and table: they take no clicks or keys (inert).</summary>
+    private bool BoardHidden => _settingsOpen || _details.Page is not null;
+
+    /// <summary>The detail view of a repository (WP-29): from its row's button, its menu, or "Resolve conflicts".</summary>
+    private Task OpenPageAsync(RepoState repo) => GuardAsync(() => TellAsync(_details.ShowPage(repo)));
+
+    /// <summary>
+    /// Back to the board, the keyboard on the repository's row (as the settings page gives it back to the gear, code review
+    /// WP-28): the row takes the focus when it renders, and comes into view. A row the filter or the search hides now (its
+    /// changes committed under "Changes") gets no request – it took the focus whenever it showed again (code review WP-29,
+    /// M1): the keyboard goes to the search, after the render (the board is inert until then).
+    /// </summary>
+    private Task ClosePageAsync() => GuardAsync(async () =>
+    {
+        if (_details.Page is not { } page)
+        {
+            return;
+        }
+
+        await TellAsync(_details.ShowPage(null));
+        if (BoardSections.ShownRows(Sections(), _worktreesOpen.Contains, _filter, _search).Contains(page))
+        {
+            _focus.Ask(page);
+            return;
+        }
+
+        StateHasChanged();
+        await Task.Yield();
+        await FocusQuietlyAsync(_searchInput);
+    });
+
+    /// <summary>Tells the board whose details to read now, and whose no longer.</summary>
+    private async Task TellAsync(IReadOnlyList<(RepoState Repo, bool Wants)> changes)
+    {
+        foreach (var (repo, wants) in changes)
+        {
+            await Board.SetWantsDetailsAsync(repo, wants, default);
+        }
+    }
 
     private ElementReference _settingsButton;
 
@@ -245,8 +293,9 @@
     private string _search = "";
     private int _renderQueued;
     private ITimer? _clock;
-    private RepoState? _scrollTo;
-    private int _scrollRequest;
+    /// <summary>The row to take the focus with the next render (a notification, back from the detail view).</summary>
+    private readonly FocusRequest<RepoState> _focus = new();
+    private ElementReference _searchInput;
 
     private static string Label(BoardFilterKind kind) => kind switch
     {
@@ -279,6 +328,7 @@
         _filter = BoardFilterKind.All;
         _search = "";
         _settingsOpen = false; // the row is on the board, behind the settings page (WP-28)
+        await TellAsync(_details.ShowPage(null)); // and behind the detail view (WP-29)
         // A folded group would hide the row (WP-11).
         if (repo.Entry.Group is { } group && RepoGroup.Find(Board.Groups, group) is { Collapsed: true })
         {
@@ -289,13 +339,9 @@
             _ungroupedOpen = true;
         }
 
-        _scrollTo = repo;
-        _scrollRequest++;
+        _focus.Ask(repo);
         StateHasChanged();
-        if (_expanded.Add(repo))
-        {
-            await Board.SetWantsDetailsAsync(repo, true, default);
-        }
+        await TellAsync(_details.OpenRow(repo));
     });
 
     /// <summary>Changes come from any thread and in bursts: one render per burst.</summary>
@@ -312,11 +358,7 @@
         }
     }
 
-    private Task Toggle(RepoState repo) => GuardAsync(() =>
-    {
-        var open = _expanded.Add(repo) || !_expanded.Remove(repo);
-        return Board.SetWantsDetailsAsync(repo, open, default);
-    });
+    private Task Toggle(RepoState repo) => GuardAsync(() => TellAsync(_details.ToggleRow(repo)));
 
     /// <summary>A repository's worktrees start closed (decision of the user) and stay as set while the app runs.</summary>
     private void ToggleWorktrees(RepoState repo)
@@ -330,10 +372,12 @@
     /// <summary>
     /// An opened row that is no longer shown – its repository's worktrees or its group folded (WP-11), the filter or search
     /// changed, the worktree removed – is closed too: hidden, it would read branches and history with every status (review
-    /// WP-04).
+    /// WP-04). The detail view of a repository taken off the board, or of a worktree removed, closes as well (WP-29).
     /// </summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // The rows of this render have their request; one drawn later must not take it up (code review WP-29, M1).
+        _focus.Delivered();
         if (firstRender)
         {
             // The second click of a double click on a dialog's button lands nowhere (review 1.3.0, A13; dom.js).
@@ -341,15 +385,21 @@
         }
 
         var shown = BoardSections.ShownRows(Sections(), _worktreesOpen.Contains, _filter, _search);
-        var hidden = _expanded.Where(r => !shown.Contains(r)).ToList();
-        if (hidden.Count > 0)
+        var hidden = _details.Rows.Where(r => !shown.Contains(r)).ToList();
+        var pageGone = _details.Page is { } page && !Board.Repos.Any(r => r == page || r.Worktrees.Contains(page));
+        if (hidden.Count > 0 || pageGone)
         {
             await GuardAsync(async () =>
             {
                 foreach (var row in hidden)
                 {
-                    _expanded.Remove(row);
-                    await Board.SetWantsDetailsAsync(row, false, default);
+                    await TellAsync(_details.CloseRow(row));
+                }
+
+                if (pageGone)
+                {
+                    await TellAsync(_details.ShowPage(null));
+                    StateHasChanged();
                 }
             });
         }

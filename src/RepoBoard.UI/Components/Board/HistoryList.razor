@@ -1,0 +1,55 @@
+@* The history with its graph and refs (WP-09, ADR 0013), of HEAD or of all branches, 50 more on request; a click on a commit
+   shows its details. In the opened row, in the detail view (WP-29) above the chosen commit. *@
+@inherits BoardComponent
+
+<section class="pane history-pane">
+    <header>
+        <h3>@BoardText.RecentCommits</h3>
+        <label class="log-all" title="@BoardText.History_AllBranches_Hint">
+            <input type="checkbox" checked="@Repo.LogAll"
+                   @onchange="e => GuardAsync(() => Board.SetLogAsync(Repo, Repo.LogLength, e.Value is true, default))" />
+            @BoardText.History_AllBranches
+        </label>
+    </header>
+    @if (Repo.Details is null)
+    {
+        <p class="muted">@BoardText.Loading</p>
+    }
+    else if (Repo.Details.Log.Count == 0)
+    {
+        <p class="muted">@BoardText.NoCommits</p>
+    }
+    else
+    {
+        var history = Repo.Details;
+        var lanes = GraphDrawing.Lanes(history.Graph);
+        <div class="log">
+            @for (var i = 0; i < history.Log.Count; i++)
+            {
+                var commit = history.Log[i];
+                <HistoryRow @key="commit.Id" Commit="commit" Graph="history.Graph[i]" Lanes="lanes" Now="Now" Selected="commit.Id == Selected"
+                            OnSelect="() => OnSelect.InvokeAsync(commit.Id)" />
+            }
+            @if (history.HasMore && Repo.LogLength < BoardService.MaxLogLength)
+            {
+                <button class="btn small ghost load-more"
+                        @onclick="() => GuardAsync(() => Board.SetLogAsync(Repo, Repo.LogLength + BoardService.LogStep, Repo.LogAll, default))">
+                    @TextFormat.Format(BoardText.History_LoadMore, BoardService.LogStep)
+                </button>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public RepoState Repo { get; set; } = null!;
+
+    /// <summary>The shell's clock: commit dates count from it.</summary>
+    [Parameter] public DateTimeOffset Now { get; set; }
+
+    /// <summary>The full id of the commit shown below the list (the detail view), marked in it; null for none.</summary>
+    [Parameter] public string? Selected { get; set; }
+
+    /// <summary>A click on a commit: the view shows its details.</summary>
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+}

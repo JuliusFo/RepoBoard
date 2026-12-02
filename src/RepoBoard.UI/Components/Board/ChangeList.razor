@@ -1,0 +1,180 @@
+@* The changed files of a repository: conflicts with "Open" and "Resolved" (WP-07), staged and unstaged with a checkbox to
+   stage or unstage, "Discard" per file and for all (WP-06, ADR 0016); a click on a path shows its diff (WP-05). In the
+   opened row and in the detail view (WP-29). *@
+@inherits BoardComponent
+
+<header>
+    <h3>@BoardText.Changes</h3>
+    @if (Status is { IsClean: false })
+    {
+        var stageAll = StageAllPaths;
+        @* A closed button says why (review 0.5.0, A28). *@
+        <button class="btn small ghost" disabled="@(stageAll is null)" title="@(stageAll is null ? BoardText.StageAll_OnlyConflicts : null)"
+                @onclick="() => GuardAsync(() => Board.StageAsync(Repo, stageAll!, default))">@BoardText.StageAll</button>
+        var unstageAll = UnstageAllPaths;
+        <button class="btn small ghost" disabled="@(unstageAll is null)"
+                title="@(unstageAll is not null ? null : Repo.Operation is { } blocking ? OperationText.Running(blocking) : BoardText.UnstageAll_Nothing)"
+                @onclick="() => GuardAsync(() => Board.UnstageAsync(Repo, unstageAll!, default))">@BoardText.UnstageAll</button>
+    }
+    @Tools
+</header>
+@AfterHeader
+@if (Status is null)
+{
+    <p class="muted">@BoardText.Loading</p>
+}
+else if (Status.IsClean)
+{
+    <p class="muted">@BoardText.NoChanges</p>
+}
+else
+{
+    var staged = Status.Changes.Where(c => c.IsStaged).ToList();
+    var unstaged = Status.Changes.Where(c => c.IsUnstaged && !c.Conflict).ToList();
+    var conflicts = Status.Changes.Where(c => c.Conflict).ToList();
+    @* ↑ and ↓ on a path move to the next one and show its diff (dom.js listKeys, WP-29). *@
+    <div class="files" data-list-keys>
+        @if (conflicts.Count > 0)
+        {
+            <div class="files-head conflicts-head">@TextFormat.Format(BoardText.Conflicts_Head, conflicts.Count)</div>
+            @foreach (var file in conflicts)
+            {
+                var kind = OperationTools.ConflictKind(file);
+                <div class="file conflict @(IsSelected(file, false) ? "selected" : "")" @key="ConflictKey(file)">
+                    <span class="letter l-U" title="@kind">U</span>
+                    <button class="path" title="@($"{VisibleText.Of(file.Path)} – {kind}")" @onclick="e => Select(file, false, e)"><span>@VisibleText.Of(file.Path)</span></button>
+                    <button class="btn small ghost" disabled="@(file is { Index: 'D', WorkTree: 'D' })"
+                            title="@(file is { Index: 'D', WorkTree: 'D' } ? BoardText.Conflict_Open_BothDeleted : BoardText.Conflict_Open_Hint)"
+                            @onclick="() => Guard(() => Desktop.OpenInEditor(Repo.Path, file.Path))">@Icons.Code @BoardText.Conflict_Open</button>
+                    <button class="btn small ghost" title="@BoardText.Conflict_Resolved_Hint" disabled="@(Repo.Busy is not null)"
+                            @onclick="() => MarkResolved(file)">@BoardText.Conflict_Resolved</button>
+                </div>
+            }
+        }
+        @if (staged.Count > 0)
+        {
+            <div class="files-head">@TextFormat.Format(BoardText.Staged_Head, staged.Count)</div>
+            @foreach (var file in staged)
+            {
+                <div class="file @(IsSelected(file, true) ? "selected" : "")" @key="StagedKey(file)">
+                    <label title="@Title(file)">
+                        <input type="checkbox" checked @onchange="() => StageAsync(file, stage: false)" />
+                        <span class="letter l-@LetterClass(file.Letter(true))">@file.Letter(true)</span>
+                    </label>
+                    <button class="path" title="@BoardText.Diff_Show_Hint" @onclick="e => Select(file, true, e)"><span>@VisibleText.Of(file.Path)</span></button>
+                </div>
+            }
+        }
+        @if (unstaged.Count > 0)
+        {
+            var discardable = unstaged.Where(StashCheck.CanDiscard).ToList();
+            var trackedBlocker = StashTools.DiscardBlocker(Repo, tracked: true);
+            var newBlocker = StashTools.DiscardBlocker(Repo, tracked: false);
+            var discardAllBlocker = discardable.Any(f => !f.Untracked) ? trackedBlocker : newBlocker;
+            <div class="files-head with-action">
+                <span>@TextFormat.Format(BoardText.Unstaged_Head, unstaged.Count)</span>
+                @if (discardable.Count > 0)
+                {
+                    <button class="btn small ghost danger-hover" disabled="@(discardAllBlocker is not null)"
+                            title="@(discardAllBlocker ?? BoardText.Discard_All_Hint)" @onclick="() => AskDiscard(discardable)">@BoardText.Discard_All</button>
+                }
+            </div>
+            @foreach (var file in unstaged)
+            {
+                <div class="file @(IsSelected(file, false) ? "selected" : "")" @key="UnstagedKey(file)">
+                    <label title="@Title(file)">
+                        <input type="checkbox" @onchange="() => StageAsync(file, stage: true)" />
+                        <span class="letter l-@LetterClass(file.Letter(false))">@file.Letter(false)</span>
+                    </label>
+                    <button class="path" title="@BoardText.Diff_Show_Hint" @onclick="e => Select(file, false, e)"><span>@VisibleText.Of(file.Path)</span></button>
+                    @if (StashCheck.CanDiscard(file))
+                    {
+                        @* Shows on hover and focus, as merge and rebase in the branch list (WP-07). *@
+                        var discardBlocker = file.Untracked ? newBlocker : trackedBlocker;
+                        <button class="btn small ghost icon-only danger-hover f-discard" disabled="@(discardBlocker is not null)"
+                                title="@(discardBlocker ?? BoardText.Discard_Hint)" @onclick="() => AskDiscard([file])">@Icons.Undo</button>
+                    }
+                </div>
+            }
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public RepoState Repo { get; set; } = null!;
+    [Parameter, EditorRequired] public RepoQuestions Questions { get; set; } = null!;
+
+    /// <summary>The file whose diff is shown, resolved against the current status by the view.</summary>
+    [Parameter] public (FileChange Change, bool Staged)? Selected { get; set; }
+
+    /// <summary>A click on a path: the view opens its diff – or closes it, if it is the one shown.</summary>
+    [Parameter] public EventCallback<FilePick> OnSelect { get; set; }
+
+    /// <summary>More buttons at the end of the header (the detail view: fold the list away).</summary>
+    [Parameter] public RenderFragment? Tools { get; set; }
+
+    /// <summary>Between the header and the files (the opened row: the unfinished operation).</summary>
+    [Parameter] public RenderFragment? AfterHeader { get; set; }
+
+    private RepoStatus? Status => Repo.Status;
+
+    /// <summary>
+    /// Bumped after a stage or unstage git refused: the file's row gets a new key, so its checkbox shows the file's real
+    /// state again – Blazor leaves an unchanged <c>checked</c> as the click set it (review 0.4.0, A31).
+    /// </summary>
+    private int _fileRound;
+
+    private Task StageAsync(FileChange file, bool stage) => GuardAsync(async () =>
+    {
+        var done = stage ? await Board.StageAsync(Repo, [file.Path], default) : await Board.UnstageAsync(Repo, [file.Path], default);
+        if (!done)
+        {
+            _fileRound++;
+        }
+    });
+
+    // A row per file and side (a partly staged file is in both lists, which share one parent): without a key Blazor reuses
+    // the row of a file that moved to the other list for the next file – with the checkbox the click left ticked (E2E
+    // review WP-05; a click on it would have staged that next file).
+    private string StagedKey(FileChange file) => $"s{_fileRound}:{file.Path}";
+    private string UnstagedKey(FileChange file) => $"u{_fileRound}:{file.Path}";
+    private static string ConflictKey(FileChange file) => "c:" + file.Path;
+
+    private IReadOnlyList<string>? StageAllPaths => OperationTools.StageAllPaths(Repo);
+    private IReadOnlyList<string>? UnstageAllPaths => OperationTools.UnstageAllPaths(Repo);
+
+    private bool IsSelected(FileChange file, bool staged) =>
+        Selected is { } s && s.Staged == staged && s.Change.Path == file.Path;
+
+    // A click by keyboard (Enter, or ↑ ↓ through dom.js listKeys) has no click count.
+    private Task Select(FileChange file, bool staged, MouseEventArgs e) => OnSelect.InvokeAsync(new FilePick(new DiffTarget(file.Path, staged), e.Detail > 0));
+
+    /// <summary>Discard: asks with every file and where its changes go (ADR 0016); the board acts only on files that still have them.</summary>
+    private void AskDiscard(IReadOnlyList<FileChange> files) =>
+        Questions.Show(Questions.Asking(), new RepoQuestion(
+            TextFormat.Plural(files.Count, BoardText.Discard_TitleOne, BoardText.Discard_TitleOther), StashTools.DiscardText(files),
+            BoardText.Discard_Confirm, [.. files.Select(f => f.Path)], () => Board.DiscardChangesAsync(Repo, [.. files.Select(f => f.Path)], default)));
+
+    /// <summary>
+    /// "Resolved": stages the file, after a question if git still finds conflict markers in it – or cannot tell (review WP-07).
+    /// </summary>
+    private Task MarkResolved(FileChange file) => GuardAsync(async () =>
+    {
+        var ticket = Questions.Asking();
+        if (await Board.HasConflictMarkersAsync(Repo, file.Path, default) is var markers and not false)
+        {
+            var text = markers is true ? BoardText.Conflict_MarkersText : BoardText.Conflict_MarkersUnknownText;
+            Questions.Show(ticket, new RepoQuestion(BoardText.Conflict_MarkersTitle, TextFormat.Format(text, file.Path),
+                BoardText.Conflict_MarkersConfirm, null, () => Board.MarkResolvedAsync(Repo, file.Path, default), Danger: false));
+            return;
+        }
+
+        await Board.MarkResolvedAsync(Repo, file.Path, default);
+    });
+
+    private static string Title(FileChange file) =>
+        CommitText.PathTitle(file.Path, file.OriginalPath);
+
+    /// <summary>A CSS class for the status letter: '?' is no valid class character.</summary>
+    private static string LetterClass(char letter) => letter == '?' ? "new" : letter.ToString();
+}

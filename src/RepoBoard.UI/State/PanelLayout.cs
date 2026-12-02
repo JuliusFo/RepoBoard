@@ -24,4 +24,10 @@ public sealed class PanelLayout
             }
         }
     }
+
+    /// <summary>
+    /// The working copy at the left of the detail view (WP-29) is folded to a narrow strip, so a commit's files and diff get
+    /// the width. Only the detail view reads it; it opens again as it was left.
+    /// </summary>
+    public bool ChangesFolded { get; set; }
 }

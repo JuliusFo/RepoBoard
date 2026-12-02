@@ -1,0 +1,31 @@
+@* The changes of a repository as counts: ! conflicts, + staged, ~ changed, ? new – or "clean". In the row and on the folded
+   working copy of the detail view (WP-29). *@
+@inherits BoardComponent
+
+@if (Repo.Status is { IsClean: true })
+{
+    <span class="muted">@BoardText.Clean</span>
+}
+else if (Repo.Status is { } status)
+{
+    if (status.Conflicts > 0)
+    {
+        <span class="cnt conflict" title="@BoardText.Conflicts_Hint">!@status.Conflicts</span>
+    }
+    if (status.Staged > 0)
+    {
+        <span class="cnt staged" title="@BoardText.Staged_Hint">+@status.Staged</span>
+    }
+    if (status.Modified > 0)
+    {
+        <span class="cnt modified" title="@BoardText.Modified_Hint">~@status.Modified</span>
+    }
+    if (status.Untracked > 0)
+    {
+        <span class="cnt untracked" title="@BoardText.Untracked_Hint">?@status.Untracked</span>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public RepoState Repo { get; set; } = null!;
+}

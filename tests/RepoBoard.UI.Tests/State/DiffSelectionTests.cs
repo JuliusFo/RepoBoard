@@ -11,6 +11,23 @@ public sealed class DiffSelectionTests
         new(path, null, index, worktree, untracked, false);
 
     /// <summary>
+    /// A click on a file shows its diff; only a mouse click on the file shown closes it. From another tab of the detail view
+    /// (nothing shown) a click on the marked file showed an empty diff tab, and ↑ onto the marked file closed it (code review
+    /// WP-29, M2).
+    /// </summary>
+    [Theory]
+    [InlineData("a", "b", true, "b")] // another file
+    [InlineData(null, "a", true, "a")]
+    [InlineData("a", "a", true, null)] // the file shown, by mouse: closes
+    [InlineData("a", "a", false, "a")] // by keyboard (↑ ↓ Enter): stays
+    public void A_click_shows_the_file_and_only_a_mouse_click_on_the_one_shown_closes_it(string? shown, string picked, bool byMouse, string? expected)
+    {
+        var target = DiffSelection.Pick(shown is null ? null : new DiffTarget(shown, false), new FilePick(new DiffTarget(picked, false), byMouse));
+
+        Assert.Equal(expected, target?.Path);
+    }
+
+    /// <summary>
     /// The diff stays on its file while the status changes: on its side if the file is still there, on the other side
     /// after staging or unstaging, and it ends when the file is in neither list.
     /// </summary>

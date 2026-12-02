@@ -1199,4 +1199,52 @@ Log: {1}</value>
   <data name="GroupName_NothingToSave" xml:space="preserve">
     <value>Erst einen neuen Namen eingeben</value>
   </data>
+  <data name="Stash_Empty" xml:space="preserve">
+    <value>Keine Stash-Einträge.</value>
+  </data>
+  <data name="RepoPage_Open" xml:space="preserve">
+    <value>Detailansicht</value>
+  </data>
+  <data name="RepoPage_OpenCaption" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="RepoPage_Open_Hint" xml:space="preserve">
+    <value>In der Detailansicht öffnen: Änderungen, Diff, Historie und Branches im ganzen Fenster</value>
+  </data>
+  <data name="RepoPage_Resolve" xml:space="preserve">
+    <value>Konflikte lösen</value>
+  </data>
+  <data name="RepoPage_Resolve_Hint" xml:space="preserve">
+    <value>{0} läuft mit Konflikten: in der Detailansicht lösen</value>
+  </data>
+  <data name="RepoPage_Back" xml:space="preserve">
+    <value>Board</value>
+  </data>
+  <data name="RepoPage_Back_Hint" xml:space="preserve">
+    <value>Zurück zum Board (Esc)</value>
+  </data>
+  <data name="RepoPage_Label" xml:space="preserve">
+    <value>Detailansicht von {0}</value>
+  </data>
+  <data name="RepoPage_Tabs" xml:space="preserve">
+    <value>Ansichten</value>
+  </data>
+  <data name="RepoPage_Tab_Diff" xml:space="preserve">
+    <value>Diff</value>
+  </data>
+  <data name="RepoPage_Tab_History" xml:space="preserve">
+    <value>Historie</value>
+  </data>
+  <data name="RepoPage_PickFile" xml:space="preserve">
+    <value>Links eine Datei wählen, um ihre Änderungen zu sehen. ↑ und ↓ gehen durch die Liste.</value>
+  </data>
+  <data name="RepoPage_PickCommit" xml:space="preserve">
+    <value>Oben einen Commit wählen, um seine Dateien und Änderungen zu sehen.</value>
+  </data>
+  <data name="RepoPage_Fold_Hint" xml:space="preserve">
+    <value>Änderungen zu einer Leiste einklappen: mehr Platz für den Diff</value>
+  </data>
+  <data name="RepoPage_Unfold_Hint" xml:space="preserve">
+    <value>Änderungen wieder zeigen</value>
+  </data>
 </root>

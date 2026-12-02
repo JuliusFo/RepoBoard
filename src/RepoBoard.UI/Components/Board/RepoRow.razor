@@ -27,87 +27,11 @@
         <small title="@VisibleText.Of(Repo.Path)">@VisibleText.Of(Repo.Path)</small>
     </span>
 
-    <span class="branch">
-        @if (Repo.Missing)
-        {
-            <span class="badge danger">@BoardText.Missing</span>
-        }
-        else if (Status is null)
-        {
-            <span class="muted">…</span>
-        }
-        else if (Status.IsDetached)
-        {
-            <span class="badge warn" title="@BoardText.Detached_Hint">@TextFormat.Format(BoardText.Detached, CommitText.Short(Status.Head))</span>
-        }
-        else
-        {
-            <span class="badge branch-name @(CommitText.IsMainBranch(Status.Branch) ? "main" : "feature")" title="@VisibleText.Of(Status.Branch ?? "")">@Icons.Branch <span>@VisibleText.Of(Status.Branch ?? "")</span></span>
-        }
-        @if (Repo.Operation is { } op)
-        {
-            <span class="badge warn">@TextFormat.Format(BoardText.OperationRunning, OperationText.Name(op))</span>
-        }
-    </span>
+    <span class="branch"><BranchState Repo="Repo" OnResolve="OnOpenPage" /></span>
 
-    <span class="sync">
-        @if (Status is { IsDetached: false } s)
-        {
-            if (!s.HasUpstream)
-            {
-                <span class="muted" title="@BoardText.NoUpstream_Hint">@BoardText.NoUpstream</span>
-            }
-            else if (s.UpstreamGone)
-            {
-                <span class="muted" title="@TextFormat.Format(BoardText.UpstreamGone_Hint, VisibleText.Of(s.Upstream ?? ""))">@BoardText.UpstreamGone</span>
-            }
-            else
-            {
-                if (s.Ahead > 0)
-                {
-                    <span class="ahead" title="@TextFormat.Plural(s.Ahead, BoardText.Ahead_HintOne, BoardText.Ahead_HintOther, VisibleText.Of(s.Upstream ?? ""))">@Icons.Push@s.Ahead</span>
-                }
-                if (s.Behind > 0)
-                {
-                    <span class="behind" title="@TextFormat.Plural(s.Behind, BoardText.Behind_HintOne, BoardText.Behind_HintOther, VisibleText.Of(s.Upstream ?? ""))">@Icons.Pull@s.Behind</span>
-                }
-                if (s is { Ahead: 0, Behind: 0 })
-                {
-                    <span class="ok" title="@TextFormat.Format(BoardText.UpToDate_Hint, VisibleText.Of(s.Upstream ?? ""))">@Icons.Check @BoardText.UpToDate</span>
-                }
-            }
-        }
-        @if (Repo.AutoPullBlocked is { } blocked)
-        {
-            <span class="blocked" title="@TextFormat.Format(SyncText.AutoPullSkipped, blocked)">@Icons.Warning</span>
-        }
-    </span>
+    <span class="sync"><SyncState Repo="Repo" /></span>
 
-    <span class="changes">
-        @if (Status is { IsClean: true })
-        {
-            <span class="muted">@BoardText.Clean</span>
-        }
-        else if (Status is not null)
-        {
-            if (Status.Conflicts > 0)
-            {
-                <span class="cnt conflict" title="@BoardText.Conflicts_Hint">!@Status.Conflicts</span>
-            }
-            if (Status.Staged > 0)
-            {
-                <span class="cnt staged" title="@BoardText.Staged_Hint">+@Status.Staged</span>
-            }
-            if (Status.Modified > 0)
-            {
-                <span class="cnt modified" title="@BoardText.Modified_Hint">~@Status.Modified</span>
-            }
-            if (Status.Untracked > 0)
-            {
-                <span class="cnt untracked" title="@BoardText.Untracked_Hint">?@Status.Untracked</span>
-            }
-        }
-    </span>
+    <span class="changes"><ChangeCounts Repo="Repo" /></span>
 
     <span class="fetched @(RelativeTime.IsStale(Repo.LastFetch, Now) ? "stale" : "")" title="@RelativeTime.Exact(Repo.LastFetch)">@RelativeTime.Text(Repo.LastFetch, Now)</span>
 
@@ -124,28 +48,10 @@
     }
 
     <span class="actions" @onclick:stopPropagation>
-        @if (Repo.Busy is { } busy)
-        {
-            <span class="spinner"></span><span class="busy-text">@busy …</span>
-        }
-        else if (Repo.Missing)
-        {
-            @* Nothing to run in a folder that is gone (review 0.4.0, A17); a worktree's removal cleans up git's data about it. *@
-        }
-        else
-        {
-            @if (!Repo.IsWorktree)
-            {
-                <button class="btn small" title="@BoardText.Fetch_Hint" @onclick="() => GuardAsync(() => Board.FetchAsync(Repo, default))">@Icons.Fetch</button>
-            }
-            var pushOff = BoardFilter.PushOffReason(Status);
-            <button class="btn small @(Status is { Behind: > 0 } ? "hot" : "")" title="@BoardText.Pull_Hint" @onclick="() => GuardAsync(() => Board.PullAsync(Repo, default))">@Icons.Pull @BoardText.Pull</button>
-            <button class="btn small @(BoardFilter.HasToPush(Status) ? "hot" : "")" disabled="@(pushOff is not null)"
-                    title="@(pushOff ?? BoardText.Push_Hint)" @onclick="() => GuardAsync(() => Board.PushAsync(Repo, default))">@Icons.Push @BoardText.Push</button>
-        }
-        <button class="btn small ghost" title="@BoardText.OpenFolder_Hint" disabled="@Repo.Missing" @onclick="() => Guard(() => Desktop.OpenFolder(Repo.Path))">@Icons.Folder</button>
-        <button class="btn small ghost" title="@BoardText.OpenTerminal_Hint" disabled="@Repo.Missing" @onclick="() => Guard(() => Desktop.OpenTerminal(Repo.Path))">@Icons.Terminal</button>
-        <button class="btn small ghost" title="@BoardText.OpenEditor_Hint" disabled="@Repo.Missing" @onclick="() => Guard(() => Desktop.OpenInEditor(Repo.Path))">@Icons.Code</button>
+        <SyncButtons Repo="Repo" />
+        <OpenButtons Repo="Repo" />
+        @* The detail view (WP-29): everything of this row over the whole page. *@
+        <button class="btn small ghost" data-opens-page title="@BoardText.RepoPage_Open_Hint" disabled="@Repo.Missing" @onclick="OnOpenPage">@Icons.Maximize</button>
         @if (Repo.IsWorktree)
         {
             <button class="btn small ghost danger-hover" title="@BoardText.Worktree_Remove_Hint" disabled="@(Repo.Busy is not null)" @onclick="OnRemoveWorktree">@Icons.Trash</button>
@@ -155,7 +61,7 @@
             <button class="btn small ghost danger-hover" title="@BoardText.Remove_Hint" disabled="@(Repo.Busy is not null)" @onclick="() => GuardAsync(() => Board.RemoveAsync(Repo, default))">@Icons.RemoveFromBoard</button>
             <MenuButton Title="@BoardText.RepoMenu_Hint" MenuLabel="@VisibleText.Of(Repo.Name)" Width="RepoMenu.Width">
                 <ChildContent Context="menu">
-                    <RepoMenu Repo="Repo" OnClose="menu.Close" OnNewGroup="OnNewGroup" />
+                    <RepoMenu Repo="Repo" OnClose="menu.Close" OnNewGroup="OnNewGroup" OnOpenPage="_ => OnOpenPage.InvokeAsync()" />
                 </ChildContent>
             </MenuButton>
         }
@@ -172,14 +78,20 @@
 
 @if (Expanded)
 {
-    <RepoDetailsPanel Repo="Repo" Now="Now" />
+    <RepoDetailsPanel Repo="Repo" Now="Now" Behind="Behind" />
 }
 
 @code {
     [Parameter, EditorRequired] public RepoState Repo { get; set; } = null!;
     [Parameter] public DateTimeOffset Now { get; set; }
     [Parameter] public bool Expanded { get; set; }
+
+    /// <summary>A page (detail view, settings) lies over the board: the opened row asks nothing meanwhile (code review WP-29, K5).</summary>
+    [Parameter] public bool Behind { get; set; }
     [Parameter] public EventCallback OnToggle { get; set; }
+
+    /// <summary>The detail view of this repository (WP-29): the shell shows it over the board.</summary>
+    [Parameter] public EventCallback OnOpenPage { get; set; }
 
     /// <summary>A repository's worktree rows are shown (its count badge is a toggle).</summary>
     [Parameter] public bool WorktreesOpen { get; set; }
@@ -208,13 +120,11 @@
 
     private Task PointerDown(PointerEventArgs e) => CanDrag ? OnDragStart.InvokeAsync(e) : Task.CompletedTask;
 
-    /// <summary>Changes when the row is to come into view (a click on a notification); 0 = no request.</summary>
+    /// <summary>Changes when the row is to come into view (a click on a notification, back from the detail view); 0 = no request (<c>FocusRequest</c>).</summary>
     [Parameter] public int ScrollRequest { get; set; }
 
     private ElementReference _row;
     private int _scrolled;
-
-    private RepoStatus? Status => Repo.Status;
 
     /// <summary>Focusing scrolls the row into view – no script needed (the page allows none inline).</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)

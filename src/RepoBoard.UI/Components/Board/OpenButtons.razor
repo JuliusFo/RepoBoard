@@ -1,0 +1,10 @@
+@* The repository's folder in Explorer, a terminal there, VS Code. In the row and in the detail view's head (WP-29). *@
+@inherits BoardComponent
+
+<button class="btn small ghost" title="@BoardText.OpenFolder_Hint" disabled="@Repo.Missing" @onclick="() => Guard(() => Desktop.OpenFolder(Repo.Path))">@Icons.Folder</button>
+<button class="btn small ghost" title="@BoardText.OpenTerminal_Hint" disabled="@Repo.Missing" @onclick="() => Guard(() => Desktop.OpenTerminal(Repo.Path))">@Icons.Terminal</button>
+<button class="btn small ghost" title="@BoardText.OpenEditor_Hint" disabled="@Repo.Missing" @onclick="() => Guard(() => Desktop.OpenInEditor(Repo.Path))">@Icons.Code</button>
+
+@code {
+    [Parameter, EditorRequired] public RepoState Repo { get; set; } = null!;
+}

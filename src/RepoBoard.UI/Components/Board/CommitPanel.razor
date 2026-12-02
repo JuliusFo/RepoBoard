@@ -2,7 +2,8 @@
    the chosen one; revert and cherry-pick. In place of branches and history, like a file's diff (WP-05). *@
 @inherits BoardComponent
 
-<section class="pane diff-pane commit-pane" tabindex="-1" @ref="_pane" @onkeydown="OnKeyDown">
+@* Esc closes the commit and goes no further: in the detail view (WP-29) it would go back to the board as well. *@
+<section class="pane diff-pane commit-pane" tabindex="-1" @ref="_pane" @onkeydown="OnKeyDown" @onkeydown:stopPropagation>
     <header>
         <h3 class="diff-title" title="@(_commit is null ? null : VisibleText.Of(_commit.Subject))">
             <code>@(_commit?.ShortId ?? CommitText.Short(Id))</code> @(_commit is null ? null : VisibleText.Of(_commit.Subject))
@@ -65,7 +66,8 @@
         }
 
         <div class="commit-split">
-            <div class="files">
+            @* ↑ and ↓ on a path go to the next file (dom.js listKeys, WP-29). *@
+            <div class="files" data-list-keys>
                 @if (commit.Files.Count == 0)
                 {
                     <p class="muted">@BoardText.Commit_NoFiles</p>

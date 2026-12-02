@@ -63,7 +63,8 @@ Ideen und Themen, die nicht zum aktuellen Paket gehören – nach Bereich. Gepla
 - Konflikt vorher erkennen (`git merge-tree --write-tree`, wie WP-17) statt erst beim Revert/Cherry-Pick.
 - `git log --topo-order` geht ohne Commit-Graph-Datei die ganze Historie durch, mit jedem Status bei offener Zeile: bei sehr großen Repos messen; ggf. nur neu lesen, wenn sich HEAD oder Refs geändert haben.
 - Graph: Spuren nach links rücken lassen (wie `git log --graph`), mehr als acht Spuren (seitlich scrollen), Spuren je Branch einfärben statt je Spalte.
-- Commit-Details: Tastatur (↑/↓ durch die Historie), Commit-ID kopieren, „im Terminal zeigen“, Suche in der Historie (mit WP-16).
+- Umschalten auf den zweiten Elternteil eines Merge-Commits (Dateien und Diff gegen `^2` statt `^1`) – in der Detailansicht nicht in WP-29 (Entscheidung des Nutzers, 2026-12-02).
+- Commit-Details: Tastatur (↑/↓ durch die Historie; in WP-29 bewusst nicht dabei, nur ↑/↓ durch die Dateien), Commit-ID kopieren, „im Terminal zeigen“, Suche in der Historie (mit WP-16).
 - „Alle Branches“ je Repo merken (ein neues Feld in `config.json`, ohne neue Version – wie `color`, ADR 0018).
 - Commit, Amend, Revert und Cherry-Pick laufen mit 30 s Zeitlimit (`Local`): wartet eine gpg-Passphrase (pinentry) oder ein langer `pre-commit`-Hook länger, bricht `GitRunner` git mitten im Schreiben ab – für Befehle, die signieren oder Hooks starten, ein längeres Limit (Review WP-09, vorher schon da; der Fast-Forward läuft seit Review 0.4.0 mit 3 min).
 
@@ -72,7 +73,8 @@ Ideen und Themen, die nicht zum aktuellen Paket gehören – nach Bereich. Gepla
 - Konfliktdatei im Mergetool öffnen (`git mergetool -- <pfad>`): wartet, bis das Werkzeug zu ist, und nimmt ohne `merge.tool` vimdiff (hängt ohne Konsole) – nur bei gesetztem `merge.tool` und dann in einem Terminalfenster? Der Befehlstext müsste aus `GitClient` kommen (ADR 0002). Nicht in WP-07 (Entscheidung des Nutzers, 2026-11-28).
 - „Unsere/ihre Version nehmen“ (`checkout --ours/--theirs -- <pfad>`): überschreibt eine teilweise gelöste Datei im Worktree – eigene Methode, Rückfrage, ADR (`CLAUDE.md` §2). Nicht in WP-07.
 - Nachricht beim Fortsetzen bearbeiten (heute die von git vorbereitete, `GIT_EDITOR=:`); auch die Nachricht eines selbst gestarteten Merges.
-- Diff einer Konfliktdatei (combined diff, `git diff` auf dem unmerged Pfad) statt nur des Hinweises.
+- Diff einer Konfliktdatei (combined diff, `git diff` auf dem unmerged Pfad) statt nur des Hinweises; in der Detailansicht (WP-29) ours/theirs nebeneinander. Nicht in WP-29 (Entscheidung des Nutzers, 2026-12-02).
+- Detailansicht (WP-29): Knöpfe „vorige/nächste Datei“ im Diff-Kopf (heute nur ↑/↓ in der Liste); zwei Repos nebeneinander bräuchten ein zweites Fenster (ADR 0021).
 - Interaktiver Rebase (Commits umsortieren, squashen, umbenennen).
 - Merge/Rebase in mehreren Repos auf einmal (mit WP-15).
 - „Mergen“ und „Rebasen“ erscheinen nur beim Überfahren eines Branches; immer sichtbar oder in ein Menü? (Vorschlag, nicht bestätigt.)
@@ -133,3 +135,8 @@ Ideen und Themen, die nicht zum aktuellen Paket gehören – nach Bereich. Gepla
 - `PushTargetTests`: die vier Fälle über `GitClient.ParsePushesElsewhere` als reine Theory, zwei echte git-Fälle behalten (C14, optional).
 - Fetch, Prüfen und Fast-Forward stehen seit R3 auf einem gemeinsamen `PullPlanAsync`; der Fast-Forward selbst samt Notiz steht noch in Pull, Auto-Pull und „Alles aktualisieren“ (B1, Rest).
 - `MenuButton.OpenAsync`/`ContextMenuHost.OpenAsync` laufen ohne `Guard`: `JsModule` fängt „Seite weg“, ein anderer JS-Fehler käme in die Fehlerleiste (B9, Rest; Bausteine erben nicht von `BoardComponent`).
+
+## Aus Code-Review WP-29 (vorher schon da)
+
+- `ConfirmDialog` ignoriert `MouseEventArgs.Detail >= 2` am Bestätigungsknopf nicht: eine Rückfrage, die sofort erscheint (Verwerfen), könnte der zweite Klick eines Doppelklicks beantworten (vgl. Review 0.5.0, A7).
+- `Repo.Error` wird in Zeile und Detailansicht ohne `VisibleText` gezeigt – eine git-Meldung mit Pfad oder Branch-Namen könnte Richtungszeichen enthalten (Review 0.4.0, A24).
