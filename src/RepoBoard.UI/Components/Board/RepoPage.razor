@@ -174,12 +174,12 @@
     private Task OnKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? OnBack.InvokeAsync() : Task.CompletedTask;
 
     /// <summary>
-    /// A click on a file shows its diff in the diff tab; on the one shown, closes it. The focus stays in the list: ↑ and ↓
-    /// go on from there, and Esc goes back to the board.
+    /// A click on a file shows its diff in the diff tab; a mouse click on the one shown there closes it – from another tab
+    /// it shows it again. The focus stays in the list: ↑ and ↓ go on from there, and Esc goes back to the board.
     /// </summary>
     private void Select(FilePick pick)
     {
-        _diffTarget = _diffTarget == pick.Target ? null : pick.Target;
+        _diffTarget = DiffSelection.Pick(_tab == RepoPageTab.Diff ? _diffTarget : null, pick);
         _tab = RepoPageTab.Diff;
     }
 

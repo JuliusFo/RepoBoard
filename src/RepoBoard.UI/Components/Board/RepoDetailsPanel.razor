@@ -89,10 +89,10 @@
         }
     }
 
-    /// <summary>A click on a file opens its diff; on the open one, closes it.</summary>
+    /// <summary>A click on a file opens its diff; a mouse click on the open one closes it.</summary>
     private void Select(FilePick pick)
     {
-        _diffTarget = _diffTarget == pick.Target ? null : pick.Target;
+        _diffTarget = DiffSelection.Pick(_diffTarget, pick);
         _focusDiff = _diffTarget is not null && pick.ByMouse;
     }
 

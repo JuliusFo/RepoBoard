@@ -15,6 +15,14 @@ public sealed record FilePick(DiffTarget Target, bool ByMouse);
 public static class DiffSelection
 {
     /// <summary>
+    /// The target after a click on a file: its diff. A mouse click on the file whose diff <paramref name="shown"/> closes it.
+    /// <paramref name="shown"/> is null while no diff shows – in the detail view another tab (the file is still marked in the
+    /// list, and a click on it to go back showed an empty tab, code review WP-29, M2). ↑ ↓ and Enter never close: ↑ onto the
+    /// marked file closed its diff.
+    /// </summary>
+    public static DiffTarget? Pick(DiffTarget? shown, FilePick pick) => pick.ByMouse && shown == pick.Target ? null : pick.Target;
+
+    /// <summary>
     /// The change <paramref name="target"/> points at in <paramref name="status"/>, and the side to show. Staging or
     /// unstaging moves a file to the other side – the diff follows it there. A file that is in neither list any more
     /// (committed, reverted) ends the selection: null.
