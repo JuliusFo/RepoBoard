@@ -93,7 +93,7 @@
                             @foreach (var repo in section.Shown)
                             {
                                 var worktreesOpen = _worktreesOpen.Contains(repo);
-                                <RepoRow @key="repo" Repo="repo" Now="now" Expanded="_details.IsRowOpen(repo)" OnToggle="() => Toggle(repo)"
+                                <RepoRow @key="repo" Repo="repo" Now="now" Expanded="_details.IsRowOpen(repo)" Behind="BoardHidden" OnToggle="() => Toggle(repo)"
                                          OnOpenPage="() => OpenPageAsync(repo)"
                                          ScrollRequest="_focus.For(repo)"
                                          WorktreesOpen="worktreesOpen" OnToggleWorktrees="() => ToggleWorktrees(repo)"
@@ -101,7 +101,7 @@
                                          OnMenu="e => _repoMenu!.OpenAsync(e, repo)" OnNewGroup="r => _groupName = new(null, r)" />
                                 @foreach (var worktree in BoardFilter.VisibleWorktrees(repo, worktreesOpen, _filter, _search))
                                 {
-                                    <RepoRow @key="worktree" Repo="worktree" Now="now" Expanded="_details.IsRowOpen(worktree)" OnToggle="() => Toggle(worktree)"
+                                    <RepoRow @key="worktree" Repo="worktree" Now="now" Expanded="_details.IsRowOpen(worktree)" Behind="BoardHidden" OnToggle="() => Toggle(worktree)"
                                              OnOpenPage="() => OpenPageAsync(worktree)" ScrollRequest="_focus.For(worktree)"
                                              OnRemoveWorktree="() => _worktreeDialog = new(repo, worktree)" />
                                 }

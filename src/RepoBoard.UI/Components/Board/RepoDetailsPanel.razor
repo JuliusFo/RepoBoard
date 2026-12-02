@@ -63,7 +63,18 @@
 
     private bool _focusCommit;
 
-    protected override void OnParametersSet() => _diffTarget = DiffSelection.Next(_diffTarget, Repo.Status);
+    /// <summary>A page (detail view, settings) lies over the board: this row cannot be used.</summary>
+    [Parameter] public bool Behind { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _diffTarget = DiffSelection.Next(_diffTarget, Repo.Status);
+        if (Behind)
+        {
+            // A question still reading would show over the page, not usable (code review WP-29, K5).
+            _questions.Cancel();
+        }
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

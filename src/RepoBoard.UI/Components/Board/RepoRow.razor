@@ -78,13 +78,16 @@
 
 @if (Expanded)
 {
-    <RepoDetailsPanel Repo="Repo" Now="Now" />
+    <RepoDetailsPanel Repo="Repo" Now="Now" Behind="Behind" />
 }
 
 @code {
     [Parameter, EditorRequired] public RepoState Repo { get; set; } = null!;
     [Parameter] public DateTimeOffset Now { get; set; }
     [Parameter] public bool Expanded { get; set; }
+
+    /// <summary>A page (detail view, settings) lies over the board: the opened row asks nothing meanwhile (code review WP-29, K5).</summary>
+    [Parameter] public bool Behind { get; set; }
     [Parameter] public EventCallback OnToggle { get; set; }
 
     /// <summary>The detail view of this repository (WP-29): the shell shows it over the board.</summary>

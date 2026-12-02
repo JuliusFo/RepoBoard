@@ -50,6 +50,16 @@ public sealed class RepoQuestions
         return question;
     }
 
+    /// <summary>
+    /// The view went behind a page (the detail view, the settings): a question still reading never shows, an open one
+    /// closes. Shown late, it lay over the page and could not be used – the board behind is inert (code review WP-29, K5).
+    /// </summary>
+    public void Cancel()
+    {
+        _asked++;
+        Close();
+    }
+
     /// <summary>The user cancelled.</summary>
     public void Close()
     {

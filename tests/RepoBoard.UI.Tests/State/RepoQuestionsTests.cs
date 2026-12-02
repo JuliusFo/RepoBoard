@@ -74,4 +74,23 @@ public sealed class RepoQuestionsTests
 
         Assert.Null(questions.Open);
     }
+
+    /// <summary>
+    /// "Abort" in the row, the detail view opened while its question still read: the question came after, over the page,
+    /// in the inert board – visible, not usable (code review WP-29, K5, reproduced). Behind a page nothing asked shows.
+    /// </summary>
+    [Fact]
+    public void A_view_gone_behind_a_page_shows_no_question()
+    {
+        var questions = new RepoQuestions();
+        var reading = questions.Asking();
+
+        questions.Cancel();
+        questions.Show(reading, Question("late"));
+        Assert.Null(questions.Open);
+
+        questions.Show(questions.Asking(), Question("open"));
+        questions.Cancel();
+        Assert.Null(questions.Open);
+    }
 }
