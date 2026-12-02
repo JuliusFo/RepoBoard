@@ -135,3 +135,8 @@ Ideen und Themen, die nicht zum aktuellen Paket gehören – nach Bereich. Gepla
 - `PushTargetTests`: die vier Fälle über `GitClient.ParsePushesElsewhere` als reine Theory, zwei echte git-Fälle behalten (C14, optional).
 - Fetch, Prüfen und Fast-Forward stehen seit R3 auf einem gemeinsamen `PullPlanAsync`; der Fast-Forward selbst samt Notiz steht noch in Pull, Auto-Pull und „Alles aktualisieren“ (B1, Rest).
 - `MenuButton.OpenAsync`/`ContextMenuHost.OpenAsync` laufen ohne `Guard`: `JsModule` fängt „Seite weg“, ein anderer JS-Fehler käme in die Fehlerleiste (B9, Rest; Bausteine erben nicht von `BoardComponent`).
+
+## Aus Code-Review WP-29 (vorher schon da)
+
+- `ConfirmDialog` ignoriert `MouseEventArgs.Detail >= 2` am Bestätigungsknopf nicht: eine Rückfrage, die sofort erscheint (Verwerfen), könnte der zweite Klick eines Doppelklicks beantworten (vgl. Review 0.5.0, A7).
+- `Repo.Error` wird in Zeile und Detailansicht ohne `VisibleText` gezeigt – eine git-Meldung mit Pfad oder Branch-Namen könnte Richtungszeichen enthalten (Review 0.4.0, A24).

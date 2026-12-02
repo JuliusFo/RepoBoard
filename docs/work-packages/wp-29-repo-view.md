@@ -45,3 +45,17 @@ Zwei Scratch-Repos: `conflict` (Merge mit zwei Konflikten, gestagte, geänderte 
 
 ## Offen
 - Backlog: Diff ours/theirs einer Konfliktdatei, zweiter Elternteil eines Merge-Commits, ↑/↓ durch die Historie, vorige/nächste Datei als Knöpfe im Diff-Kopf.
+
+## Nachtrag: Code-Review (2026-12-02)
+Unabhängiger Reviewer-Agent über f17fe49..476e50d, zwei Durchgänge. Entscheidung des Nutzers: „Alle beheben“; nach dem zweiten Durchgang zu Nr. 8 „Ja, beheben“. Zu Nr. 1 kam keine Antwort auf die Rückfrage, umgesetzt ist der Vorschlag (Fokus ins Suchfeld statt Filter zurücksetzen).
+1. M – Nach dem Zurück blieb die Fokus-Anfrage der Zeile stehen: neu gezeichnet (Suche, Filter, Gruppe) nahm sie den Fokus erneut, auch aus dem Suchfeld. Behoben: `FocusRequest<T>`, die Shell verwirft die Anfrage nach dem Render; ist die Zeile ausgefiltert, geht der Fokus ins Suchfeld. Test; E2E: Suche tippen und leeren, Fokus bleibt im Feld; Zeile beim Zurück ausgefiltert (Änderung von außen gestasht), Fokus im Suchfeld.
+2. M – Klick auf die markierte Datei aus einem anderen Reiter zeigte einen leeren Diff-Reiter; ↑ auf die markierte Datei schloss ihren Diff. Behoben: `DiffSelection.Pick` – nur ein Mausklick im Diff-Reiter schließt. Test; E2E.
+3. K – Seit der Aufteilung gingen neuer Branch-Name, Branch-Suche und Stash-Nachricht bei Diff oder Reiterwechsel verloren. Behoben: `RepoDrafts` in Zeile bzw. Seite. E2E.
+4. K (Verdacht, nachgestellt mit echtem Doppelklick) – Der zweite Klick auf „Konflikte lösen“ bzw. den Zeilenknopf landete in der gerade gezeichneten Seite. Behoben: `data-opens-page` zählt für `guardDoubleClicks`. E2E: zweiter Klick verworfen.
+5. K (Verdacht, nachgestellt) – „Abbrechen“ in der Zeile und gleich danach die Detailansicht: die Rückfrage erschien über der Seite im inerten Board. Behoben: `RepoQuestions.Cancel`, die Zeile verwirft ihre Fragen, solange eine Seite über dem Board liegt (`Behind`). Test; E2E vorher/nachher.
+6. K – Der Stash-Reiter zeigte nur 130 px Liste. Behoben (CSS); E2E mit 12 Einträgen.
+7. K – Die Regel in `ui.md` zu Dialogen der Seite stimmte nicht (der Aufräumen-Dialog steht in ihr). Berichtigt.
+8. K (2. Durchgang) – Mit der Tastatur ging ein Diff in der Zeile kaum noch zu (Fokus bleibt seit WP-29 in der Liste, Enter schließt seit Nr. 2 nicht mehr). Behoben: Esc auf der Dateiliste schließt Diff bzw. Commit. E2E mit echten Tasten.
+- Verworfen (2. Durchgang): Fokus des Ersatzwegs von Nr. 1 nach `Task.Yield` statt in `OnAfterRender` – im E2E nicht nachstellbar, dasselbe Muster wie beim Schließen der Einstellungen.
+- Vorher schon da: `ConfirmDialog` ignoriert den zweiten Klick eines Doppelklicks am Bestätigungsknopf nicht; `Repo.Error` ohne `VisibleText` (Zeile und Seite).
+- Tests: 942 grün; jeder neue Test scheitert ohne seinen Fix (kurz gebrochen und laufen lassen).
