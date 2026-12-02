@@ -33,4 +33,5 @@ Entscheidung des Nutzers: „All, incl. @key“; den zweiten Durchgang selbstst�
 4. Kein Protokoll → behoben: diese Datei.
 5. `Trim()` je Branch → behoben: einmal.
 6. (vorher schon da) Zeilen ohne `@key`, Fokus auf „Mergen“ wanderte zu einem anderen Branch → behoben, E2E reproduziert und mit Fix geprüft; Schlüssel mit `l:`/`r:` getestet.
+- Zweiter Durchgang: `docs/architecture.md` nannte noch das Feld im Kopf, CHANGELOG und Regel waren enger als der Fehler (jeder fokussierte Knopf, auch bei gelöschten Branches und nach einem Fetch) → beide angepasst.
 - Verworfen: `role="status"` an der Leermeldung – die App nutzt es nirgends, auch nicht an der gleichen Meldung des Boards.

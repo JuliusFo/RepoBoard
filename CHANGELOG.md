@@ -11,7 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ### Fixed
 
-- With the keyboard on a branch’s “Merge” or “Rebase”, a branch created meanwhile (in another window or terminal) no longer moves the focus to the button of another branch.
+- With the keyboard on a branch’s button (Switch, Merge, Rebase, Delete), a branch created or deleted meanwhile (in another window or terminal, or by a fetch) no longer moves the focus to another branch’s button.
 
 ## [1.4.0] - 2026-12-02
 
