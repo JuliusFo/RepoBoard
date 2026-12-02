@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-02
+
 ### Security
 
 - “Scan folder” lets git itself read each repository’s configuration and index – from an empty git folder of RepoBoard’s own, never in the repository – instead of its own reader, which read them differently from git four times; a value like `"/"/host/share` for a file on another computer’s share no longer passes. A proxy, a certificate authority of the repository’s own, `sslVerify = false`, a bundle URI and a gc hook are no longer called harmless: with a proxy and `sslVerify = false` a repository from an archive could pass your GitHub token to whoever runs the proxy. A nested repository at a submodule entry without `.gitmodules` (its fsmonitor ran on the first status), a quoted object folder on a share and a `.git` naming a neighbouring repository are named too.

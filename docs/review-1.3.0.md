@@ -5,7 +5,7 @@ Auftrag des Nutzers (2026-12-01): „/complete-code-review“ – ein Gesamt-Rev
 
 Acht parallele Agenten nach Themen, nur lesend, auf `29b22c7` (= Tag v1.3.0): Git/Auto-Sync (GI), Zustand/Nebenläufigkeit (ST), UI/CSS (UI), Host/Prozesse/Build (PH), Sicherheit (SE), Wiederverwendung/toter Code (RE), Tests (TE), Doku (DO). Befunde aus `docs/backlog.md` sind nur genannt, wenn ihre Umsetzung fehlt oder fehlerhaft ist. Doppelte Befunde sind zusammengeführt (alle IDs genannt). **Nachgeprüft** = zusätzlich von Hand im Code bestätigt, **nachgestellt** = mit git 2.41 in einem Wegwerf-Repo reproduziert; sonst die Einschätzung des Agenten.
 
-**Stand:** umgesetzt mit R3 (`docs/work-packages/r3-review-1.3.md`, Branch `wp/r3-review-1.3`), noch ohne Release; E2E mit echter Maus und Taste (A13 dabei nachgestellt und behoben); im Backlog: B10 (Entscheidung), Rest von B1 und B9, C14.
+**Stand:** umgesetzt mit R3 (`docs/work-packages/r3-review-1.3.md`, Branch `wp/r3-review-1.3`), Release 1.4.0; E2E mit echter Maus und Taste (A13 dabei nachgestellt und behoben); im Backlog: B10 (Entscheidung), Rest von B1 und B9, C14.
 
 Schwere: **S** falsche Daten, Datenverlust, Sicherheitslücke, Hänger · **M** falsches Verhalten in realistischen Fällen oder klare Wartungslast · **K** Kleinkram.
 
