@@ -117,7 +117,7 @@
 
     private Task PointerDown(PointerEventArgs e) => CanDrag ? OnDragStart.InvokeAsync(e) : Task.CompletedTask;
 
-    /// <summary>Changes when the row is to come into view (a click on a notification); 0 = no request.</summary>
+    /// <summary>Changes when the row is to come into view (a click on a notification, back from the detail view); 0 = no request (<c>FocusRequest</c>).</summary>
     [Parameter] public int ScrollRequest { get; set; }
 
     private ElementReference _row;
