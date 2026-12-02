@@ -555,6 +555,9 @@ code { font-family: var(--mono); font-size: 12px; }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 .tab-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .tab-body > .pane { flex: 1; }
+/* The stash tab: the list takes the height of the page, not the row's 130 px (code review WP-29, K6). */
+.tab-body .stash { flex: 1; margin-top: 0; }
+.tab-body .stash-list { flex: 1; max-height: none; }
 /* The history above, the commit chosen in it below: its files and diff get the larger part. */
 .history-split { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(140px, 36%) minmax(0, 1fr); gap: 12px; }
 .commit-item.selected { background: var(--accent-weak); }
