@@ -10,7 +10,7 @@
     <NeutralLanguage>en</NeutralLanguage>
     <!-- Only the UI languages: no satellite folders of other cultures from packages (WPF, WebView2). -->
     <SatelliteResourceLanguages>en;de</SatelliteResourceLanguages>
-    <Version>1.4.0</Version>
+    <Version>1.5.0</Version>
   </PropertyGroup>
 
 </Project>
