@@ -1,6 +1,6 @@
 # Feature: Suche in der Branch-Liste
 
-Branch `claude/branch-list-search-c2c1d9` (PR #38), 2026-12-02, noch nicht released.
+Branch `claude/branch-list-search-c2c1d9` (PR #38), 2026-12-02, Release 1.5.0.
 
 Wunsch des Nutzers: „Ich hätte gerne dass man in der Branch-Liste auch suchen kann.“
 

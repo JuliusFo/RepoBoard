@@ -1,6 +1,6 @@
 # WP-29: Detailansicht eines Repos
 
-Branch `wp/29-repo-view`, 2026-12-02. ADR 0021.
+Branch `wp/29-repo-view` (PR #39), 2026-12-02, Release 1.5.0. ADR 0021.
 
 Wunsch des Nutzers (2026-12-02): Bei Merge-Konflikten, langen Dateilisten oder beim Durchsehen eines Merges ist die geöffnete Zeile „einfach nicht groß genug“; Idee des Nutzers: eine Detailansicht je Repo. Claude empfahl eine Seite über dem Board wie die Einstellungen statt eines zweiten Fensters; zwei Mockups (Konflikt, Commit durchsehen) gingen vorab an den Nutzer.
 
